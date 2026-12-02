@@ -8,5 +8,7 @@ opencv-python-headless
 numpy
 fashn
 gradio_client
-google-genai>=2.25.0
-python-dotenv>=1.0
+google-genai
+python-dotenv
+torch
+transformers
