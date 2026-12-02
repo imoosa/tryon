@@ -3,12 +3,18 @@
     "id": "289cff722b1a",
     "name": "Classic Brown Floral & Paan",
     "filename": "classic_brown_floral.jpg",
+    "placement": "both",
+    "notes": "",
+    "enabled": true,
     "created_at": 1796188661
   },
   {
-    "id": "63f8d4c058e2",
-    "name": "B515Ce379F34",
-    "filename": "b515ce379f34.jpg",
-    "created_at": 1796188661
+    "id": "7c6f6a6538f4",
+    "name": "Dd7C02B52D6B",
+    "filename": "dd7c02b52d6b.jpg",
+    "placement": "both",
+    "notes": "",
+    "enabled": true,
+    "created_at": 1796206374
   }
 ]

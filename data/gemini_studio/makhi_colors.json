@@ -1,0 +1,107 @@
+[
+  {
+    "id": "classic-brown",
+    "name": "Classic Brown",
+    "hex": "#7A3E26",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "deep-maroon",
+    "name": "Deep Maroon",
+    "hex": "#6E1D2A",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "emerald",
+    "name": "Emerald",
+    "hex": "#1F5C42",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "royal-navy",
+    "name": "Royal Navy",
+    "hex": "#1C345E",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "antique-gold",
+    "name": "Antique Gold",
+    "hex": "#B88A3E",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "charcoal",
+    "name": "Charcoal",
+    "hex": "#242629",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "silver-grey",
+    "name": "Silver Grey",
+    "hex": "#7C858E",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "deep-teal",
+    "name": "Deep Teal",
+    "hex": "#1A6068",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "copper-rust",
+    "name": "Copper Rust",
+    "hex": "#A84A28",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "plum-wine",
+    "name": "Plum Wine",
+    "hex": "#5B2347",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "olive-sage",
+    "name": "Olive Sage",
+    "hex": "#556B45",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "cobalt-blue",
+    "name": "Cobalt Blue",
+    "hex": "#27579A",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "warm-taupe",
+    "name": "Warm Taupe",
+    "hex": "#8C7765",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "crimson",
+    "name": "Crimson",
+    "hex": "#A6242F",
+    "enabled": true,
+    "created_at": 1796206374
+  },
+  {
+    "id": "ivory-cream",
+    "name": "Ivory Cream",
+    "hex": "#D8CCB4",
+    "enabled": true,
+    "created_at": 1796206374
+  }
+]

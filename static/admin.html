@@ -1,1 +1,1019 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin • Bohra Style Studio</title><link rel="stylesheet" href="/static/style.css"></head><body><header class="top"><a class="brand" href="/"><span class="brandmark">✦</span><span>BOHRA <b>STYLE</b><small>ADMIN CATALOGUE</small></span></a><nav><a href="/">← Customer Studio</a></nav></header><main class="adminwrap"><div class="adminhead"><div><p class="eyebrow">SHOP MANAGEMENT</p><h1>Garment Catalogue</h1><p>Only enabled items appear in the customer's selection tabs.</p></div><div class="keyfield"><label>Admin password</label><input id="password" type="password" placeholder="Enter admin password" value=""><button id="signin" class="primary">Unlock</button></div></div><div id="adminbody" class="hidden"><div class="adminlayout"><section class="panel"><h2>Add catalogue item</h2><form id="addform"><label>Item type<select name="kind" id="kind"><option value="garment">Kurta saya garment photo</option></select></label><label>Display name<input name="name" required maxlength="70" placeholder="e.g. Premium Ivory Cotton"></label><label>Base / embroidery colour<input type="color" name="color" value="#F3EEE5"></label><label>Image upload<input type="file" name="image" accept="image/*" required></label><p class="help">Upload a clean flat-lay or ghost-mannequin photo of the full kurta and saya, front view, plain background.</p><button class="primary" type="submit">+ Add to catalogue</button><p id="msg" class="help"></p></form></section><section class="panel"><div class="section-row"><h2>Current items</h2><button class="textbutton" id="refresh">Refresh</button></div><div id="adminlist"></div></section></div></div><div id="locked" class="locked">Enter the admin password and click Unlock to manage fabrics and designs. Demo default password: <code>demo123</code> (change before deployment).</div></main><script src="/static/admin.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Panel · Bohra Kurta Saya Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #101b17;
+    --surface: #182822;
+    --surface-2: #20352d;
+    --surface-3: #13201b;
+    --border: #2d463c;
+    --cream: #f5f1e6;
+    --muted: #a6b8af;
+    --gold: #cfa357;
+    --gold-soft: rgba(207, 163, 87, 0.16);
+    --ok: #38b272;
+    --ok-soft: rgba(56, 178, 114, 0.16);
+    --err: #e0615c;
+    --err-soft: rgba(224, 97, 92, 0.15);
+    --radius: 16px;
+    --shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: radial-gradient(circle at top right, #1b3129 0%, var(--bg) 55%);
+    color: var(--cream);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  a { color: inherit; }
+
+  /* Header */
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 24px;
+    background: rgba(16, 27, 23, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+  }
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #e0ba72, #a97b32);
+    color: #12201b;
+    display: grid;
+    place-items: center;
+    font: 700 20px 'Playfair Display', Georgia, serif;
+    box-shadow: 0 6px 18px rgba(207, 163, 87, 0.3);
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    margin: 0;
+    font: 600 18px/1.15 'Playfair Display', Georgia, serif;
+    letter-spacing: 0.2px;
+  }
+  .brand small {
+    display: block;
+    font-size: 11px;
+    color: var(--gold);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* Buttons & pills */
+  .btn {
+    padding: 10px 16px;
+    border-radius: 11px;
+    font-weight: 600;
+    font-size: 13.5px;
+    background: var(--surface-2);
+    color: var(--cream);
+    border: 1px solid var(--border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    text-decoration: none;
+    transition: 0.16s ease;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--gold); background: #284238; }
+  .btn.primary {
+    background: linear-gradient(135deg, #dfb86d, #b28336);
+    color: #13201b;
+    border-color: transparent;
+    font-weight: 700;
+  }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn.danger {
+    background: var(--err-soft);
+    color: #ffb8b5;
+    border-color: rgba(224, 97, 92, 0.38);
+  }
+  .btn.danger:hover:not(:disabled) { background: rgba(224, 97, 92, 0.28); border-color: var(--err); }
+  .btn.sm { padding: 7px 12px; font-size: 12.5px; border-radius: 9px; }
+
+  /* Layout */
+  .container {
+    max-width: 1340px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  /* Lock screen */
+  .lock-wrap {
+    max-width: 440px;
+    margin: 72px auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 32px 28px;
+    box-shadow: var(--shadow);
+    text-align: center;
+  }
+  .lock-icon {
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 14px;
+    border-radius: 16px;
+    background: var(--gold-soft);
+    border: 1px solid rgba(207, 163, 87, 0.4);
+    display: grid;
+    place-items: center;
+    font-size: 26px;
+  }
+  .lock-wrap h2 {
+    margin: 0 0 8px;
+    font: 600 24px 'Playfair Display', Georgia, serif;
+  }
+  .lock-wrap p {
+    margin: 0 0 20px;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .lock-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: left;
+  }
+
+  /* Stats strip */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    transition: 0.16s ease;
+  }
+  .stat-card:hover { border-color: var(--gold); transform: translateY(-1px); }
+  .stat-card.active {
+    border-color: var(--gold);
+    background: linear-gradient(145deg, #21372f, #172721);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+  .stat-ico {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--gold-soft);
+    border: 1px solid rgba(207, 163, 87, 0.3);
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .stat-meta small {
+    display: block;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .stat-meta strong {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--cream);
+    margin-top: 2px;
+  }
+  .stat-meta span {
+    font-size: 12px;
+    color: var(--gold);
+  }
+
+  /* Navigation Tabs */
+  .nav-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+  }
+  .nav-tab {
+    flex: 1;
+    min-width: 155px;
+    padding: 11px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: 0.16s ease;
+  }
+  .nav-tab:hover { color: var(--cream); background: rgba(255, 255, 255, 0.04); }
+  .nav-tab.active {
+    background: linear-gradient(135deg, #dfb86d, #b28336);
+    color: #13201b;
+    font-weight: 700;
+  }
+  .tab-count {
+    font-size: 11.5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.22);
+  }
+  .nav-tab.active .tab-count { background: rgba(19, 32, 27, 0.2); color: #13201b; }
+
+  /* Tab sections */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .split-layout {
+    display: grid;
+    grid-template-columns: 370px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .card-head h2 {
+    margin: 0;
+    font: 600 20px 'Playfair Display', Georgia, serif;
+  }
+  .card-sub {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* Forms */
+  .form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+  .field-group label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-3);
+    color: var(--cream);
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .input:focus { border-color: var(--gold); }
+  select.input option { background: #16241f; color: var(--cream); }
+
+  /* Dropzone */
+  .dropzone {
+    position: relative;
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    background: var(--surface-3);
+    min-height: 175px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    overflow: hidden;
+    transition: 0.16s ease;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--gold);
+    background: rgba(207, 163, 87, 0.08);
+  }
+  .dropzone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .dropzone img.dz-preview {
+    max-width: 100%;
+    max-height: 170px;
+    border-radius: 10px;
+    object-fit: contain;
+    display: none;
+    background: #fff;
+    padding: 4px;
+  }
+  .dropzone.has-img img.dz-preview { display: block; }
+  .dropzone.has-img .dz-empty { display: none; }
+  .dz-empty .dz-ico { font-size: 30px; margin-bottom: 4px; }
+  .dz-empty strong { display: block; font-size: 13.5px; color: var(--cream); }
+  .dz-empty span { font-size: 12px; color: var(--muted); }
+
+  /* Toolbar above grids */
+  .grid-toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .search-box {
+    flex: 1;
+    min-width: 180px;
+  }
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .fpill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .fpill.active {
+    background: var(--gold-soft);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* Item Grids (Embroidery & Fabrics) */
+  .item-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+  }
+  .item-card {
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: 0.16s ease;
+  }
+  .item-card:hover { border-color: rgba(207, 163, 87, 0.65); }
+  .item-card.hidden-item { opacity: 0.58; }
+  .item-media {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    background: #f2efe7;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .item-media.fabric-media { background: #0c1411; }
+  .item-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .item-media.emb-media img {
+    object-fit: contain;
+    padding: 6px;
+  }
+  .status-chip {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    backdrop-filter: blur(6px);
+  }
+  .status-chip.on {
+    background: rgba(20, 48, 34, 0.85);
+    color: #8bf0b8;
+    border: 1px solid rgba(56, 178, 114, 0.5);
+  }
+  .status-chip.off {
+    background: rgba(34, 24, 24, 0.86);
+    color: #ffbbb8;
+    border: 1px solid rgba(224, 97, 92, 0.45);
+  }
+  .item-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+  .item-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--cream);
+    line-height: 1.3;
+  }
+  .item-tag {
+    display: inline-flex;
+    align-self: flex-start;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--gold-soft);
+    color: var(--gold);
+    font-weight: 600;
+  }
+  .item-note {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+  .item-actions {
+    margin-top: auto;
+    padding-top: 8px;
+    display: flex;
+    gap: 6px;
+  }
+  .item-actions .btn { flex: 1; }
+
+  /* Makhi Color Studio Preview & Grid */
+  .makhi-live-preview {
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    background: linear-gradient(135deg, #fbfaf7, #ede9df);
+    padding: 18px 16px;
+    color: #1f2b26;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .makhi-collar-demo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .makhi-swatch-big {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    flex-shrink: 0;
+  }
+  .makhi-piping-strip {
+    height: 10px;
+    border-radius: 999px;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--makhi-c, #7A3E26) 0px,
+      var(--makhi-c, #7A3E26) 8px,
+      rgba(255, 255, 255, 0.25) 8px,
+      rgba(255, 255, 255, 0.25) 10px
+    );
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  }
+  .color-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .color-input-row input[type="color"] {
+    width: 52px;
+    height: 42px;
+    padding: 2px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-3);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .quick-dots {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .qdot {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    transition: transform 0.14s ease;
+  }
+  .qdot:hover { transform: scale(1.14); border-color: #fff; }
+
+  .makhi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 12px;
+  }
+  .makhi-card {
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: 0.16s ease;
+  }
+  .makhi-card:hover { border-color: rgba(207, 163, 87, 0.65); }
+  .makhi-card.hidden-item { opacity: 0.55; }
+  .makhi-card-top {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .makhi-circle {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.38);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+    flex-shrink: 0;
+  }
+  .makhi-card-info strong {
+    display: block;
+    font-size: 13.5px;
+    color: var(--cream);
+  }
+  .makhi-card-info code {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .makhi-fabric-bar {
+    background: #f5f2ea;
+    border-radius: 8px;
+    padding: 7px 9px;
+  }
+  .makhi-mini-line {
+    height: 6px;
+    border-radius: 999px;
+  }
+
+  /* Master & API Grid */
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .master-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .master-slot {
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+  .master-slot img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: 10px;
+    background: #0b1310;
+  }
+
+  .empty-state {
+    grid-column: 1 / -1;
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--muted);
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.14);
+  }
+  .empty-state strong { display: block; color: var(--cream); margin-bottom: 4px; font-size: 15px; }
+
+  .hidden { display: none !important; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #14241e;
+    border: 1px solid var(--gold);
+    color: var(--cream);
+    padding: 11px 20px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: 0.24s ease;
+    z-index: 120;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { border-color: var(--err); color: #ffd4d2; }
+
+  @media (max-width: 1024px) {
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .split-layout, .settings-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    header.topbar { padding: 12px 14px; }
+    .container { padding: 14px; }
+    .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-card { padding: 12px; gap: 10px; }
+    .master-pair { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/">
+    <div class="brand-mark">B</div>
+    <div>
+      <h1>Bohra Kurta Saya Studio</h1>
+      <small>Shop Admin Panel</small>
+    </div>
+  </a>
+  <div class="top-actions">
+    <a class="btn sm" href="/">← Customer Studio</a>
+    <button class="btn sm hidden" id="btn-refresh-all">↻ Refresh</button>
+    <button class="btn sm hidden" id="btn-lock">🔒 Lock</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ==================== LOCK SCREEN ==================== -->
+  <section id="lock-screen" class="lock-wrap">
+    <div class="lock-icon">🔐</div>
+    <h2>Shop Admin Access</h2>
+    <p>Sign in to upload embroidery designs, manage Makhi thread colors, add fabrics, and configure the master Kurta Saya outfit.</p>
+    <form id="login-form" class="lock-form">
+      <div class="field-group">
+        <label for="admin-password">Admin Password</label>
+        <input class="input" id="admin-password" type="password" placeholder="Enter admin password" autocomplete="current-password" required>
+      </div>
+      <button class="btn primary" type="submit" id="btn-unlock">Unlock Admin Panel</button>
+      <div id="login-err" style="font-size:12.5px;color:#ffb8b5;min-height:18px;text-align:center"></div>
+      <small style="color:var(--muted);font-size:12px;text-align:center">Default demo password: <code>demo123</code> (set <code>ADMIN_PASSWORD</code> in environment to change)</small>
+    </form>
+  </section>
+
+  <!-- ==================== ADMIN WORKSPACE ==================== -->
+  <main id="admin-workspace" class="hidden">
+
+    <!-- Overview Stat Cards -->
+    <div class="stats-grid">
+      <button class="stat-card active" data-tab-jump="embroidery">
+        <div class="stat-ico">🪡</div>
+        <div class="stat-meta">
+          <small>Embroidery Designs</small>
+          <strong id="stat-emb-count">0</strong>
+          <span id="stat-emb-sub">0 visible in studio</span>
+        </div>
+      </button>
+      <button class="stat-card" data-tab-jump="makhi">
+        <div class="stat-ico">🎨</div>
+        <div class="stat-meta">
+          <small>Makhi Colors</small>
+          <strong id="stat-makhi-count">0</strong>
+          <span id="stat-makhi-sub">0 visible in studio</span>
+        </div>
+      </button>
+      <button class="stat-card" data-tab-jump="fabrics">
+        <div class="stat-ico">🧵</div>
+        <div class="stat-meta">
+          <small>Fabrics</small>
+          <strong id="stat-fab-count">0</strong>
+          <span id="stat-fab-sub">0 visible in studio</span>
+        </div>
+      </button>
+      <button class="stat-card" data-tab-jump="settings">
+        <div class="stat-ico">👔</div>
+        <div class="stat-meta">
+          <small>Master Outfit &amp; AI</small>
+          <strong id="stat-api-status">Checking…</strong>
+          <span id="stat-master-sub">Master Front &amp; Back</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Primary Tab Navigation -->
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="embroidery">🪡 Embroidery Upload <span class="tab-count" id="tc-emb">0</span></button>
+      <button class="nav-tab" data-tab="makhi">🎨 Makhi Colors <span class="tab-count" id="tc-makhi">0</span></button>
+      <button class="nav-tab" data-tab="fabrics">🧵 Fabric Upload <span class="tab-count" id="tc-fab">0</span></button>
+      <button class="nav-tab" data-tab="settings">👔 Master Outfit &amp; API</button>
+    </nav>
+
+    <!-- ==================== TAB 1: EMBROIDERY UPLOAD ==================== -->
+    <section class="tab-panel active" id="panel-embroidery">
+      <div class="split-layout">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Upload Embroidery</h2>
+              <p class="card-sub">Collar strips, cuffs, or back Paan motif images shown in Customer Studio.</p>
+            </div>
+          </div>
+          <form id="form-emb" class="form-stack">
+            <div class="field-group">
+              <label>Embroidery Pattern Image *</label>
+              <div class="dropzone" id="dz-emb">
+                <input type="file" id="emb-file" accept="image/*" required>
+                <img class="dz-preview" id="emb-preview" alt="Embroidery preview">
+                <div class="dz-empty">
+                  <div class="dz-ico">🪡</div>
+                  <strong>Click or drop embroidery image</strong>
+                  <span>JPG, PNG or WebP · flat clear photo works best</span>
+                </div>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="emb-name">Design Name *</label>
+              <input class="input" id="emb-name" type="text" maxlength="80" placeholder="e.g. Royal Gold Floral & Paan" required>
+            </div>
+            <div class="field-group">
+              <label for="emb-placement">Placement Zone</label>
+              <select class="input" id="emb-placement">
+                <option value="both">Collar, Cuffs &amp; Back Paan (Recommended)</option>
+                <option value="front">Front Collar &amp; Cuffs Only</option>
+                <option value="back">Back Paan &amp; Collar Only</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="emb-notes">Stitch / Thread Note (Optional)</label>
+              <input class="input" id="emb-notes" type="text" maxlength="120" placeholder="e.g. Classic brown resham thread work">
+            </div>
+            <button class="btn primary" type="submit" id="btn-emb-submit">＋ Upload Embroidery Design</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Embroidery Catalogue</h2>
+              <p class="card-sub">Visible designs appear immediately in the Customer Studio Embroidery tab.</p>
+            </div>
+          </div>
+          <div class="grid-toolbar">
+            <input class="input search-box" id="search-emb" type="search" placeholder="Search embroidery designs…">
+          </div>
+          <div class="item-grid" id="grid-emb"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MAKHI COLORS ==================== -->
+    <section class="tab-panel" id="panel-makhi">
+      <div class="split-layout">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Add Makhi Color</h2>
+              <p class="card-sub">Create thread shades for hand-stitched Saya &amp; Kurta Makhi piping.</p>
+            </div>
+          </div>
+          <form id="form-makhi" class="form-stack">
+            <div class="makhi-live-preview">
+              <div class="makhi-collar-demo">
+                <div class="makhi-swatch-big" id="makhi-live-circle" style="background:#7A3E26"></div>
+                <div>
+                  <strong id="makhi-live-name" style="display:block;font-size:15px">Classic Brown</strong>
+                  <span style="font-size:12px;color:#52615a">Preview on crisp white Kurta Saya edge · <code id="makhi-live-hex">#7A3E26</code></span>
+                </div>
+              </div>
+              <div class="makhi-piping-strip" id="makhi-live-strip" style="--makhi-c:#7A3E26"></div>
+            </div>
+
+            <div class="field-group">
+              <label for="makhi-name">Color Name *</label>
+              <input class="input" id="makhi-name" type="text" maxlength="50" placeholder="e.g. Royal Burgundy, Sage Green" required>
+            </div>
+            <div class="field-group">
+              <label for="makhi-hex">Thread Color (Picker &amp; Hex) *</label>
+              <div class="color-input-row">
+                <input type="color" id="makhi-picker" value="#7A3E26" aria-label="Pick makhi color">
+                <input class="input" id="makhi-hex" type="text" value="#7A3E26" maxlength="7" style="font-family:monospace;text-transform:uppercase" required>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>Quick Shade Starters</label>
+              <div class="quick-dots" id="makhi-quick-dots"></div>
+            </div>
+            <button class="btn primary" type="submit" id="btn-makhi-submit">＋ Add Makhi Color</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Makhi Color Palette</h2>
+              <p class="card-sub">All active colors are shown right here and synced to the Customer Studio.</p>
+            </div>
+            <button class="btn sm" id="btn-reset-makhi" title="Restore the 15 default Bohra Makhi shades">↺ Restore Defaults</button>
+          </div>
+          <div class="grid-toolbar">
+            <input class="input search-box" id="search-makhi" type="search" placeholder="Search Makhi colors by name or hex…">
+          </div>
+          <div class="makhi-grid" id="grid-makhi"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: FABRIC UPLOAD ==================== -->
+    <section class="tab-panel" id="panel-fabrics">
+      <div class="split-layout">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Upload Fabric</h2>
+              <p class="card-sub">Add cotton, lawn, linen, or jacquard swatches for Kurta &amp; Saya try-on.</p>
+            </div>
+          </div>
+          <form id="form-fab" class="form-stack">
+            <div class="field-group">
+              <label>Fabric Swatch Photo *</label>
+              <div class="dropzone" id="dz-fab">
+                <input type="file" id="fab-file" accept="image/*" required>
+                <img class="dz-preview" id="fab-preview" alt="Fabric preview">
+                <div class="dz-empty">
+                  <div class="dz-ico">🧵</div>
+                  <strong>Click or drop fabric swatch photo</strong>
+                  <span>Close-up flat photo showing true color &amp; weave</span>
+                </div>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="fab-name">Fabric Name *</label>
+              <input class="input" id="fab-name" type="text" maxlength="80" placeholder="e.g. Pure White Giza Cotton" required>
+            </div>
+            <div class="field-group">
+              <label for="fab-cat">Applies To</label>
+              <select class="input" id="fab-cat">
+                <option value="saya_kurta">Full Kurta &amp; Saya (Both)</option>
+                <option value="saya">Saya Only (Outer Robe)</option>
+                <option value="kurta">Kurta Only (Inner)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="fab-notes">Weave / Material Notes (Optional)</label>
+              <input class="input" id="fab-notes" type="text" maxlength="120" placeholder="e.g. Breathable Swiss cotton, subtle self-stripe">
+            </div>
+            <button class="btn primary" type="submit" id="btn-fab-submit">＋ Upload Fabric Swatch</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Fabric Catalogue</h2>
+              <p class="card-sub">Customers can pick any visible fabric in the Studio to preview it live.</p>
+            </div>
+          </div>
+          <div class="grid-toolbar">
+            <input class="input search-box" id="search-fab" type="search" placeholder="Search fabrics…">
+            <div class="filter-pills" id="fab-filters">
+              <button class="fpill active" data-cat="all">All</button>
+              <button class="fpill" data-cat="saya_kurta">Full Set</button>
+              <button class="fpill" data-cat="saya">Saya</button>
+              <button class="fpill" data-cat="kurta">Kurta</button>
+            </div>
+          </div>
+          <div class="item-grid" id="grid-fab"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: MASTER OUTFIT & API ==================== -->
+    <section class="tab-panel" id="panel-settings">
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Master Kurta Saya Outfit</h2>
+              <p class="card-sub">The base plain white Kurta Saya reference used to dress every customer.</p>
+            </div>
+          </div>
+          <div class="master-pair">
+            <div class="master-slot">
+              <strong>Master Front Outfit</strong>
+              <img id="adm-master-front" alt="Master Front Outfit">
+              <button class="btn sm primary" id="btn-adm-master-front">Upload Front Outfit</button>
+              <input type="file" id="file-adm-master-front" accept="image/*" hidden>
+            </div>
+            <div class="master-slot">
+              <strong>Master Back (Optional)</strong>
+              <img id="adm-master-back" alt="Master Back Outfit">
+              <button class="btn sm" id="btn-adm-master-back">Upload Back Outfit</button>
+              <input type="file" id="file-adm-master-back" accept="image/*" hidden>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Gemini AI Settings</h2>
+              <p class="card-sub">Configure API key, image model, and output resolution saved in <code>.env</code>.</p>
+            </div>
+          </div>
+          <div class="form-stack">
+            <div class="field-group">
+              <label for="adm-api-key">Gemini API Key</label>
+              <div style="display:flex;gap:8px">
+                <input class="input" id="adm-api-key" type="password" placeholder="Paste Gemini API key to update" autocomplete="off">
+                <button class="btn sm" type="button" id="btn-adm-toggle-key">Show</button>
+              </div>
+              <small id="adm-key-hint" style="display:block;margin-top:6px;color:var(--muted);font-size:12px"></small>
+            </div>
+            <div class="field-group">
+              <label for="adm-model">Image Model</label>
+              <select class="input" id="adm-model"></select>
+            </div>
+            <div class="field-group">
+              <label for="adm-size">Output Resolution</label>
+              <select class="input" id="adm-size">
+                <option value="1K">1K — Fast &amp; Crisp (Recommended)</option>
+                <option value="2K">2K — Ultra Sharp Zoom Detail</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:4px">
+              <button class="btn primary" id="btn-adm-save-cfg" style="flex:1">Save Settings</button>
+              <button class="btn" id="btn-adm-test-cfg">Test Connection</button>
+            </div>
+            <div id="adm-cfg-msg" style="font-size:13px;color:var(--muted);min-height:18px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/static/admin.js"></script>
+</body>
+</html>

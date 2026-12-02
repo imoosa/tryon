@@ -594,24 +594,25 @@
   }
   .tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 12px 14px 0;
-    gap: 8px;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 12px 10px 0;
+    gap: 4px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
   .tab-btn {
-    padding: 12px 10px 14px;
+    padding: 11px 6px 13px;
     background: transparent;
     color: var(--muted);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     border-bottom: 3px solid transparent;
     transition: 0.18s ease;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 5px;
+    white-space: nowrap;
   }
   .tab-btn:hover { color: var(--cream); }
   .tab-btn.active {
@@ -973,6 +974,7 @@
     </div>
     <div class="header-actions">
       <button class="pill" id="btn-new-session" style="display:none">↻ New Customer</button>
+      <a class="pill" href="/admin" style="text-decoration:none">⚙ Admin Panel</a>
       <button class="pill" id="btn-api-status">
         <span class="dot" id="api-dot"></span>
         <span id="api-label">Setup &amp; Gemini API Key</span>
@@ -1127,17 +1129,18 @@
         </div>
       </div>
 
-      <!-- Right Side Panel: Embroidery Design + Makhi Color Tabs -->
+      <!-- Right Side Panel: Embroidery Design + Makhi Color + Fabric Tabs -->
       <aside class="side-panel">
         <div class="tabs">
-          <button class="tab-btn active" id="tab-btn-embroidery">🪡 Embroidery Design</button>
-          <button class="tab-btn" id="tab-btn-makhi">🎨 Makhi Color</button>
+          <button class="tab-btn active" id="tab-btn-embroidery">🪡 Embroidery</button>
+          <button class="tab-btn" id="tab-btn-makhi">🎨 Makhi</button>
+          <button class="tab-btn" id="tab-btn-fabric">🧵 Fabric</button>
         </div>
 
         <!-- TAB 1: EMBROIDERY DESIGNS -->
         <div class="tab-body active" id="tab-embroidery">
           <div class="hint-banner">
-            Click any embroidery design below to apply it on the collar / back motif and <strong>auto-zoom</strong> to showcase the stitchwork.
+            Click any embroidery design below to apply it on the collar / back motif and <strong>auto-zoom</strong> to showcase the stitchwork. Manage all designs in <a href="/admin" style="color:var(--gold);font-weight:700">Admin Panel</a>.
           </div>
 
           <!-- Upload New Embroidery Design -->
@@ -1174,8 +1177,20 @@
           </div>
         </div>
 
+        <!-- TAB 3: FABRICS -->
+        <div class="tab-body" id="tab-fabric">
+          <div class="hint-banner">
+            Pick a <strong>Fabric</strong> swatch uploaded in the <a href="/admin" style="color:var(--gold);font-weight:700">Admin Panel</a> to preview different cotton, lawn, or linen weaves.
+          </div>
+          <div class="emb-grid" id="fabric-grid"></div>
+        </div>
+
         <!-- Side Panel Footer -->
         <div class="side-footer">
+          <div class="summary-row">
+            <span>Fabric:</span>
+            <span class="summary-pill" id="sum-fabric">Original White</span>
+          </div>
           <div class="summary-row">
             <span>Embroidery:</span>
             <span class="summary-pill" id="sum-emb">Plain (None)</span>
@@ -1299,6 +1314,8 @@ const MAKHI_PRESETS = [
 const state = {
   config: null,
   embroideries: [],
+  fabrics: [],
+  makhiColors: [],
   camStream: null,
   facingMode: 'user',
   camDeviceId: null,
@@ -1316,6 +1333,7 @@ const state = {
   originalUrls: {},
   currentUrls: {},
   currentView: 'front',
+  selectedFabricId: '',
   selectedEmbroideryId: '',
   selectedMakhiHex: '',
   selectedMakhiName: 'Plain White',
@@ -1719,12 +1737,13 @@ $('btn-dress').onclick = async () => {
     state.originalUrls = data.original_urls || {};
     state.currentUrls = { ...state.baseUrls };
     state.currentView = 'front';
+    state.selectedFabricId = '';
     state.selectedEmbroideryId = '';
     state.selectedMakhiHex = '';
     state.selectedMakhiName = 'Plain White';
 
     enterStudioScreen();
-    toast('Kurta Saya ready! Click any Embroidery or Makhi Color to showcase.');
+    toast('Kurta Saya ready! Click any Embroidery, Makhi Color, or Fabric to showcase.');
   } catch (e) {
     $('capture-status').className = 'status-box err';
     $('capture-status').textContent = e.message;
@@ -1747,6 +1766,7 @@ function enterStudioScreen() {
   updateSummary();
   renderEmbroideryGrid();
   renderMakhiSwatches();
+  renderFabricGrid();
   showStageImage(state.currentUrls[state.currentView]);
   setZoomMode('full', false);
 }
@@ -1930,8 +1950,8 @@ async function switchView(view) {
   showStageImage(state.currentUrls[view] || state.baseUrls[view]);
   setZoomMode(state.zoomMode === 'custom' ? 'full' : state.zoomMode, false);
 
-  // If user has already selected an embroidery or makhi color, auto-apply it to this view too!
-  if (state.selectedEmbroideryId || state.selectedMakhiHex) {
+  // If user has already selected a fabric, embroidery, or makhi color, auto-apply it to this view too!
+  if (state.selectedFabricId || state.selectedEmbroideryId || state.selectedMakhiHex) {
     await applyCustomization(state.zoomMode === 'full' ? null : state.zoomMode);
   }
 }
@@ -1944,16 +1964,20 @@ $('view-back-btn').onclick = () => switchView('back');
 function selectSideTab(tab) {
   $('tab-btn-embroidery').classList.toggle('active', tab === 'embroidery');
   $('tab-btn-makhi').classList.toggle('active', tab === 'makhi');
+  $('tab-btn-fabric').classList.toggle('active', tab === 'fabric');
   $('tab-embroidery').classList.toggle('active', tab === 'embroidery');
   $('tab-makhi').classList.toggle('active', tab === 'makhi');
+  $('tab-fabric').classList.toggle('active', tab === 'fabric');
 
   // Auto-zoom showcase immediately to match the selected side panel tab!
   if (state.sessionId) {
-    setZoomMode(tab === 'makhi' ? 'makhi' : 'embroidery', true);
+    if (tab === 'fabric') setZoomMode('full', false);
+    else setZoomMode(tab === 'makhi' ? 'makhi' : 'embroidery', true);
   }
 }
 $('tab-btn-embroidery').onclick = () => selectSideTab('embroidery');
 $('tab-btn-makhi').onclick = () => selectSideTab('makhi');
+$('tab-btn-fabric').onclick = () => selectSideTab('fabric');
 
 // ==================== EMBROIDERY CATALOGUE ====================
 
@@ -2047,20 +2071,76 @@ $('form-emb-upload').onsubmit = async e => {
   }
 };
 
+// ==================== FABRIC CATALOGUE ====================
+
+async function loadFabrics() {
+  const data = await apiJson('/api/gemini/fabrics');
+  state.fabrics = data.items || [];
+  renderFabricGrid();
+}
+
+function renderFabricGrid() {
+  const grid = $('fabric-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  const defaultBtn = document.createElement('button');
+  defaultBtn.className = 'emb-card' + (!state.selectedFabricId ? ' selected' : '');
+  defaultBtn.innerHTML = `
+    <div class="emb-thumb" style="border:1px dashed var(--border)">Original White<br>(Master Fabric)</div>
+    <div class="name">Default White</div>
+  `;
+  defaultBtn.onclick = () => pickFabric('');
+  grid.appendChild(defaultBtn);
+
+  for (const item of state.fabrics) {
+    const card = document.createElement('button');
+    card.className = 'emb-card' + (state.selectedFabricId === item.id ? ' selected' : '');
+    card.innerHTML = `
+      <img class="emb-thumb" src="${item.image_url}" alt="" style="object-fit:cover;padding:0">
+      <div class="name"></div>
+    `;
+    card.querySelector('.name').textContent = item.name;
+    card.onclick = () => pickFabric(item.id);
+    grid.appendChild(card);
+  }
+}
+
+async function pickFabric(fabricId) {
+  state.selectedFabricId = fabricId;
+  renderFabricGrid();
+  updateSummary();
+  setZoomMode('full', false);
+  await applyCustomization(null);
+}
+
 // ==================== MAKHI COLOR TAB ====================
+
+async function loadMakhiColors() {
+  try {
+    const data = await apiJson('/api/gemini/makhi-colors');
+    const items = data.items || [];
+    state.makhiColors = [{ name: 'Plain White', hex: '' }, ...items.map(c => ({ name: c.name, hex: c.hex }))];
+  } catch (_) {
+    state.makhiColors = MAKHI_PRESETS;
+  }
+  renderMakhiSwatches();
+}
 
 function renderMakhiSwatches() {
   const wrap = $('makhi-swatches');
   wrap.innerHTML = '';
-  for (const sw of MAKHI_PRESETS) {
+  const list = state.makhiColors.length ? state.makhiColors : MAKHI_PRESETS;
+  for (const sw of list) {
     const btn = document.createElement('button');
     const isSel = state.selectedMakhiHex.toUpperCase() === sw.hex.toUpperCase();
     btn.className = 'swatch-btn' + (isSel ? ' selected' : '');
     const bg = sw.hex || 'linear-gradient(135deg,#ffffff 45%,#dfe5e2 55%)';
     btn.innerHTML = `
       <span class="swatch-circle" style="background:${bg}"></span>
-      <span>${sw.name}</span>
+      <span></span>
     `;
+    btn.querySelector('span:last-child').textContent = sw.name;
     btn.onclick = () => pickMakhiColor(sw.hex, sw.name);
     wrap.appendChild(btn);
   }
@@ -2106,9 +2186,11 @@ async function applyCustomization(focusAfter = null) {
   const reqId = ++customizeSeq;
   state.customizing = true;
 
+  const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
   $('loading-title').textContent = 'Applying with Gemini…';
   $('loading-sub').textContent = [
+    fab ? `Fabric: ${fab.name}` : null,
     emb ? `Embroidery: ${emb.name}` : null,
     state.selectedMakhiHex ? `Makhi: ${state.selectedMakhiName}` : null,
   ].filter(Boolean).join(' · ') || 'Restoring plain white base';
@@ -2118,6 +2200,7 @@ async function applyCustomization(focusAfter = null) {
   try {
     const fd = new FormData();
     fd.append('view', state.currentView);
+    fd.append('fabric_id', state.selectedFabricId);
     fd.append('embroidery_id', state.selectedEmbroideryId);
     fd.append('makhi_color', state.selectedMakhiHex);
     fd.append('makhi_color_name', state.selectedMakhiName);
@@ -2147,7 +2230,9 @@ async function applyCustomization(focusAfter = null) {
 }
 
 function updateSummary() {
+  const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
+  if ($('sum-fabric')) $('sum-fabric').textContent = fab ? fab.name : 'Original White';
   $('sum-emb').textContent = emb ? emb.name : 'Plain (None)';
   if (state.selectedMakhiHex) {
     $('sum-makhi').innerHTML = `<span style="width:11px;height:11px;border-radius:50%;background:${state.selectedMakhiHex};border:1px solid #fff6;display:inline-block"></span> ${state.selectedMakhiName}`;
@@ -2171,8 +2256,7 @@ $('modal-qr').onclick = e => { if (e.target === $('modal-qr')) $('modal-qr').cla
 
 (async () => {
   try {
-    await Promise.all([loadConfig(), loadEmbroideries()]);
-    renderMakhiSwatches();
+    await Promise.all([loadConfig(), loadEmbroideries(), loadFabrics(), loadMakhiColors()]);
     updateCaptureChips();
   } catch (e) {
     toast('Failed to initialize studio: ' + e.message, true);

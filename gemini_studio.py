@@ -22,7 +22,7 @@ from typing import Any, Optional
 
 import qrcode
 from dotenv import load_dotenv
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image, ImageOps
@@ -41,12 +41,45 @@ load_dotenv(ENV_PATH)
 STUDIO_DATA = ROOT / "data" / "gemini_studio"
 MASTER_DIR = STUDIO_DATA / "master"
 EMB_DIR = STUDIO_DATA / "embroideries"
+FABRICS_DIR = STUDIO_DATA / "fabrics"
 SAMPLES_DIR = STUDIO_DATA / "samples"
 SESSIONS_DIR = STUDIO_DATA / "sessions"
 EMB_META_FILE = EMB_DIR / "catalog.json"
+FABRICS_META_FILE = FABRICS_DIR / "catalog.json"
+MAKHI_COLORS_FILE = STUDIO_DATA / "makhi_colors.json"
 
-for _p in (MASTER_DIR, EMB_DIR, SAMPLES_DIR, SESSIONS_DIR):
+for _p in (MASTER_DIR, EMB_DIR, FABRICS_DIR, SAMPLES_DIR, SESSIONS_DIR):
     _p.mkdir(parents=True, exist_ok=True)
+
+DEFAULT_MAKHI_COLORS: list[dict[str, Any]] = [
+    {"id": "classic-brown", "name": "Classic Brown", "hex": "#7A3E26", "enabled": True},
+    {"id": "deep-maroon", "name": "Deep Maroon", "hex": "#6E1D2A", "enabled": True},
+    {"id": "emerald", "name": "Emerald", "hex": "#1F5C42", "enabled": True},
+    {"id": "royal-navy", "name": "Royal Navy", "hex": "#1C345E", "enabled": True},
+    {"id": "antique-gold", "name": "Antique Gold", "hex": "#B88A3E", "enabled": True},
+    {"id": "charcoal", "name": "Charcoal", "hex": "#242629", "enabled": True},
+    {"id": "silver-grey", "name": "Silver Grey", "hex": "#7C858E", "enabled": True},
+    {"id": "deep-teal", "name": "Deep Teal", "hex": "#1A6068", "enabled": True},
+    {"id": "copper-rust", "name": "Copper Rust", "hex": "#A84A28", "enabled": True},
+    {"id": "plum-wine", "name": "Plum Wine", "hex": "#5B2347", "enabled": True},
+    {"id": "olive-sage", "name": "Olive Sage", "hex": "#556B45", "enabled": True},
+    {"id": "cobalt-blue", "name": "Cobalt Blue", "hex": "#27579A", "enabled": True},
+    {"id": "warm-taupe", "name": "Warm Taupe", "hex": "#8C7765", "enabled": True},
+    {"id": "crimson", "name": "Crimson", "hex": "#A6242F", "enabled": True},
+    {"id": "ivory-cream", "name": "Ivory Cream", "hex": "#D8CCB4", "enabled": True},
+]
+
+FABRIC_CATEGORIES = {
+    "saya_kurta": "Full Kurta & Saya",
+    "saya": "Saya Only",
+    "kurta": "Kurta Only",
+}
+
+EMB_PLACEMENTS = {
+    "both": "Collar, Cuffs & Back Paan",
+    "front": "Front Collar & Cuffs",
+    "back": "Back Paan & Collar",
+}
 
 ALLOWED_MODELS = {
     "gemini-nano-banana-2.1": "Nano Banana 2.1 (Recommended — fast, high fidelity)",
@@ -273,10 +306,10 @@ def _detect_zoom_anchors(im: Image.Image, view: str) -> dict[str, dict[str, floa
 
 
 # ---------------------------------------------------------------------------
-# Embroidery catalogue persistence
+# Embroidery, Fabric & Makhi Color catalogue persistence
 # ---------------------------------------------------------------------------
 
-def _load_embroideries() -> list[dict[str, Any]]:
+def _load_embroideries(include_disabled: bool = False) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     if EMB_META_FILE.exists():
         try:
@@ -303,21 +336,40 @@ def _load_embroideries() -> list[dict[str, Any]]:
                 "id": uuid.uuid4().hex[:12],
                 "name": pretty,
                 "filename": img_path.name,
+                "placement": "both",
+                "notes": "",
+                "enabled": True,
                 "created_at": int(time.time()),
             }
         )
         changed = True
 
-    if changed or not EMB_META_FILE.exists():
-        EMB_META_FILE.write_text(json.dumps(items, indent=2), encoding="utf-8")
+    normalized: list[dict[str, Any]] = []
+    for it in items:
+        entry = {
+            "id": it["id"],
+            "name": it["name"],
+            "filename": it["filename"],
+            "placement": it.get("placement") if it.get("placement") in EMB_PLACEMENTS else "both",
+            "notes": (it.get("notes") or "").strip(),
+            "enabled": bool(it.get("enabled", True)),
+            "created_at": it.get("created_at", int(time.time())),
+        }
+        normalized.append(entry)
 
-    return [
+    if changed or not EMB_META_FILE.exists():
+        EMB_META_FILE.write_text(json.dumps(normalized, indent=2), encoding="utf-8")
+
+    out = [
         {
             **it,
+            "placement_label": EMB_PLACEMENTS.get(it["placement"], EMB_PLACEMENTS["both"]),
             "image_url": f"/api/gemini/embroideries/{it['id']}/image",
         }
-        for it in items
+        for it in normalized
+        if include_disabled or it["enabled"]
     ]
+    return out
 
 
 def _save_embroideries(items: list[dict[str, Any]]) -> None:
@@ -326,6 +378,9 @@ def _save_embroideries(items: list[dict[str, Any]]) -> None:
             "id": it["id"],
             "name": it["name"],
             "filename": it["filename"],
+            "placement": it.get("placement") if it.get("placement") in EMB_PLACEMENTS else "both",
+            "notes": (it.get("notes") or "").strip(),
+            "enabled": bool(it.get("enabled", True)),
             "created_at": it.get("created_at", int(time.time())),
         }
         for it in items
@@ -334,10 +389,142 @@ def _save_embroideries(items: list[dict[str, Any]]) -> None:
 
 
 def _find_embroidery(emb_id: str) -> Optional[dict[str, Any]]:
-    for it in _load_embroideries():
+    for it in _load_embroideries(include_disabled=True):
         if it["id"] == emb_id:
             return it
     return None
+
+
+def _load_fabrics(include_disabled: bool = False) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if FABRICS_META_FILE.exists():
+        try:
+            items = json.loads(FABRICS_META_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            items = []
+
+    items = [it for it in items if (FABRICS_DIR / it["filename"]).is_file()]
+    known_files = {it["filename"] for it in items}
+
+    changed = False
+    for img_path in sorted(FABRICS_DIR.glob("*")):
+        if img_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+            continue
+        if img_path.name in known_files:
+            continue
+        pretty = img_path.stem.replace("_", " ").replace("-", " ").title()
+        items.append(
+            {
+                "id": uuid.uuid4().hex[:12],
+                "name": pretty,
+                "filename": img_path.name,
+                "category": "saya_kurta",
+                "notes": "",
+                "enabled": True,
+                "created_at": int(time.time()),
+            }
+        )
+        changed = True
+
+    normalized: list[dict[str, Any]] = []
+    for it in items:
+        cat = it.get("category") if it.get("category") in FABRIC_CATEGORIES else "saya_kurta"
+        normalized.append(
+            {
+                "id": it["id"],
+                "name": it["name"],
+                "filename": it["filename"],
+                "category": cat,
+                "notes": (it.get("notes") or "").strip(),
+                "enabled": bool(it.get("enabled", True)),
+                "created_at": it.get("created_at", int(time.time())),
+            }
+        )
+
+    if changed or not FABRICS_META_FILE.exists():
+        FABRICS_META_FILE.write_text(json.dumps(normalized, indent=2), encoding="utf-8")
+
+    return [
+        {
+            **it,
+            "category_label": FABRIC_CATEGORIES.get(it["category"], FABRIC_CATEGORIES["saya_kurta"]),
+            "image_url": f"/api/gemini/fabrics/{it['id']}/image",
+        }
+        for it in normalized
+        if include_disabled or it["enabled"]
+    ]
+
+
+def _save_fabrics(items: list[dict[str, Any]]) -> None:
+    clean = [
+        {
+            "id": it["id"],
+            "name": it["name"],
+            "filename": it["filename"],
+            "category": it.get("category") if it.get("category") in FABRIC_CATEGORIES else "saya_kurta",
+            "notes": (it.get("notes") or "").strip(),
+            "enabled": bool(it.get("enabled", True)),
+            "created_at": it.get("created_at", int(time.time())),
+        }
+        for it in items
+    ]
+    FABRICS_META_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+
+
+def _find_fabric(fabric_id: str) -> Optional[dict[str, Any]]:
+    for it in _load_fabrics(include_disabled=True):
+        if it["id"] == fabric_id:
+            return it
+    return None
+
+
+def _load_makhi_colors(include_disabled: bool = False) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if MAKHI_COLORS_FILE.exists():
+        try:
+            items = json.loads(MAKHI_COLORS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            items = []
+    if not items and not MAKHI_COLORS_FILE.exists():
+        now = int(time.time())
+        items = [{**c, "created_at": now} for c in DEFAULT_MAKHI_COLORS]
+        MAKHI_COLORS_FILE.write_text(json.dumps(items, indent=2), encoding="utf-8")
+
+    normalized: list[dict[str, Any]] = []
+    for it in items:
+        hx = (it.get("hex") or "").strip().upper()
+        if not re.fullmatch(r"#[0-9A-F]{6}", hx):
+            continue
+        normalized.append(
+            {
+                "id": it.get("id") or uuid.uuid4().hex[:10],
+                "name": (it.get("name") or hx).strip()[:50],
+                "hex": hx,
+                "enabled": bool(it.get("enabled", True)),
+                "created_at": it.get("created_at", int(time.time())),
+            }
+        )
+    return [it for it in normalized if include_disabled or it["enabled"]]
+
+
+def _save_makhi_colors(items: list[dict[str, Any]]) -> None:
+    clean = [
+        {
+            "id": it["id"],
+            "name": it["name"],
+            "hex": it["hex"].upper(),
+            "enabled": bool(it.get("enabled", True)),
+            "created_at": it.get("created_at", int(time.time())),
+        }
+        for it in items
+    ]
+    MAKHI_COLORS_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+
+
+def _check_admin_password(pw: Optional[str]) -> None:
+    expected = os.environ.get("ADMIN_PASSWORD", "demo123")
+    if not pw or pw != expected:
+        raise HTTPException(401, "Incorrect admin password.")
 
 
 # ---------------------------------------------------------------------------
@@ -392,32 +579,60 @@ def _build_customize_prompt(
     embroidery_name: Optional[str],
     makhi_color: Optional[str],
     makhi_color_name: Optional[str],
+    fabric_name: Optional[str] = None,
+    fabric_category: Optional[str] = None,
+    fabric_notes: Optional[str] = None,
 ) -> str:
+    has_fabric = bool(fabric_name)
     has_emb = bool(embroidery_name)
     has_makhi = bool(makhi_color)
     color_label = (
         f"{makhi_color_name} ({makhi_color})" if makhi_color_name else (makhi_color or "")
     )
+    fabric_img_num = 2 if has_fabric else None
+    emb_img_num = (3 if has_fabric else 2) if has_emb else None
+
+    def _fabric_instruction(v: str) -> str:
+        cat = fabric_category or "saya_kurta"
+        if v == "front":
+            target_area = {
+                "saya_kurta": "BOTH the outer open-front saya robe AND the inner kurta (keeping izar trousers natural/complementary)",
+                "saya": "ONLY the outer open-front saya robe (keeping the inner kurta plain crisp white)",
+                "kurta": "ONLY the inner kurta underneath (keeping the outer open-front saya robe plain crisp white)",
+            }.get(cat, "the kurta and saya")
+        else:
+            target_area = (
+                "the visible outer saya robe from the back"
+                if cat in ("saya_kurta", "saya")
+                else "any visible inner kurta collar/hem while keeping the outer back saya crisp white"
+            )
+        note_str = f" ({fabric_notes})" if fabric_notes else ""
+        return (
+            f"FABRIC (from Image {fabric_img_num} — '{fabric_name}'{note_str}): Look closely at the fabric color, weave, "
+            f"texture, and subtle pattern in Image {fabric_img_num}. Re-render {target_area} in that EXACT fabric material, "
+            "preserving all natural tailoring seams, draping folds, shadows, and lighting from Image 1."
+        )
 
     if view == "front":
         parts = [
             "Image 1 is a full-length FRONT photograph of a customer wearing a plain white traditional Dawoodi Bohra Kurta Saya.",
-            "Edit Image 1 ONLY on the designated embroidery and makhi trim zones of the garment. "
+            "Edit Image 1 ONLY on the designated garment fabric, embroidery, and makhi trim zones. "
             "Keep the customer's face, glasses, topi, beard, hands, body shape, posture, trousers, feet, "
-            "the entire room/wall/floor background, lighting, and all white kurta-saya fabric folds 100% IDENTICAL to Image 1.",
+            "the entire room/wall/floor background, lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
         ]
+        if has_fabric:
+            parts.append(_fabric_instruction("front"))
         if has_emb:
             parts.append(
-                f"EMBROIDERY (from Image 2 — '{embroidery_name}'): Look closely at the embroidery pattern, motifs, stitch density, "
-                "and thread colors in Image 2. Apply that EXACT border/strip embroidery design cleanly onto the standing collar band "
-                "of the white saya (wrapping naturally around the left and right collar panels) and as a matching neat embroidered trim "
-                "along the outer edges of both sleeve cuffs. If Image 2 has a narrow border strip and a large heart/paan motif, use ONLY "
-                "the strip/border embroidery on the front collar and cuffs (do NOT paste the large back paan motif onto the front chest). "
-                "Keep the rest of the white kurta and saya fabric completely clean white."
+                f"EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery pattern, motifs, stitch density, "
+                f"and thread colors in Image {emb_img_num}. Apply that EXACT border/strip embroidery design cleanly onto the standing collar band "
+                "of the saya (wrapping naturally around the left and right collar panels) and as a matching neat embroidered trim "
+                f"along the outer edges of both sleeve cuffs. If Image {emb_img_num} has a narrow border strip and a large heart/paan motif, use ONLY "
+                "the strip/border embroidery on the front collar and cuffs (do NOT paste the large back paan motif onto the front chest)."
             )
         else:
             parts.append(
-                "EMBROIDERY: Keep the standing saya collar plain white with NO embroidery pattern."
+                "EMBROIDERY: Keep the standing saya collar free of any embroidery pattern."
             )
 
         if has_makhi:
@@ -426,11 +641,11 @@ def _build_customize_prompt(
                 f"piping trim about 3–5 mm wide) in exact color {color_label} neatly running along BOTH vertical front opening edges "
                 "of the open-front saya (from the bottom of the collar straight down the front edges to the hem), along the inner kurta "
                 "placket/neck opening edge, and edging the sleeve cuffs. Make the thread sheen, tiny stitch texture, and shadows "
-                "completely photorealistic against the white fabric."
+                "completely photorealistic."
             )
         else:
             parts.append(
-                "MAKHI: Keep the front saya opening edges and placket plain white with no colored makhi trim."
+                "MAKHI: Keep the front saya opening edges and placket clean with no colored makhi trim."
             )
 
         parts.append(
@@ -441,22 +656,24 @@ def _build_customize_prompt(
     # Back view customization
     parts = [
         "Image 1 is a full-length BACK photograph of a customer wearing a plain white traditional Dawoodi Bohra Saya.",
-        "Edit Image 1 ONLY on the garment embroidery and makhi trim zones. "
+        "Edit Image 1 ONLY on the designated garment fabric, embroidery, and makhi trim zones. "
         "Keep the customer's head/topi, posture, arms, hands, trousers, feet, the entire room/wall/floor background, "
-        "lighting, and all white saya fabric folds 100% IDENTICAL to Image 1.",
+        "lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
     ]
+    if has_fabric:
+        parts.append(_fabric_instruction("back"))
     if has_emb:
         parts.append(
-            f"BACK EMBROIDERY (from Image 2 — '{embroidery_name}'): Look closely at the embroidery design in Image 2. "
-            "If Image 2 shows a heart-shaped / leaf-shaped (paan) or central ornamental motif, embroider that EXACT motif "
-            "centered neatly on the upper back of the white saya (just below the back collar, between the shoulder blades, "
+            f"BACK EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery design in Image {emb_img_num}. "
+            f"If Image {emb_img_num} shows a heart-shaped / leaf-shaped (paan) or central ornamental motif, embroider that EXACT motif "
+            "centered neatly on the upper back of the saya (just below the back collar, between the shoulder blades, "
             "appropriately sized ~12–16 cm and conforming naturally to the cloth folds). "
-            "Also wrap the matching strip/border embroidery from Image 2 cleanly across the back of the standing collar band "
-            "and along the visible edges of both sleeve cuffs. Keep all other white saya fabric completely plain white."
+            f"Also wrap the matching strip/border embroidery from Image {emb_img_num} cleanly across the back of the standing collar band "
+            "and along the visible edges of both sleeve cuffs."
         )
     else:
         parts.append(
-            "BACK EMBROIDERY: Keep the back collar and upper back panel completely plain white with NO embroidery."
+            "BACK EMBROIDERY: Keep the back collar and upper back panel free of any embroidery."
         )
 
     if has_makhi:
@@ -467,7 +684,7 @@ def _build_customize_prompt(
         )
     else:
         parts.append(
-            "MAKHI: Keep the back collar edge and cuff edges plain white with no colored makhi trim."
+            "MAKHI: Keep the back collar edge and cuff edges clean with no colored makhi trim."
         )
 
     parts.append(
@@ -615,41 +832,93 @@ def get_sample(name: str):
     return FileResponse(p, media_type="image/jpeg")
 
 
+@router.post("/api/gemini/admin/verify")
+def verify_admin_login(x_admin_password: Optional[str] = Header(None)):
+    _check_admin_password(x_admin_password)
+    return {"ok": True}
+
+
 @router.get("/api/gemini/embroideries")
-def list_embroideries():
-    return {"items": _load_embroideries()}
+def list_embroideries(all: bool = False):
+    return {"items": _load_embroideries(include_disabled=all)}
 
 
 @router.post("/api/gemini/embroideries")
 async def upload_embroidery(
     name: str = Form(...),
     image: UploadFile = File(...),
+    placement: str = Form("both"),
+    notes: str = Form(""),
 ):
     clean_name = name.strip()[:80]
     if not clean_name:
         raise HTTPException(400, "Please enter a name for this embroidery design.")
+    clean_placement = placement if placement in EMB_PLACEMENTS else "both"
+    clean_notes = notes.strip()[:120]
     im = await _read_uploaded_image(image, max_side=1400)
     emb_id = uuid.uuid4().hex[:12]
     fname = f"{emb_id}.jpg"
     im.save(EMB_DIR / fname, format="JPEG", quality=93)
-    items = _load_embroideries()
+    items = _load_embroideries(include_disabled=True)
     entry = {
         "id": emb_id,
         "name": clean_name,
         "filename": fname,
+        "placement": clean_placement,
+        "notes": clean_notes,
+        "enabled": True,
         "created_at": int(time.time()),
     }
     items.append(entry)
     _save_embroideries(items)
     return {
         "ok": True,
-        "item": {**entry, "image_url": f"/api/gemini/embroideries/{emb_id}/image"},
+        "item": {
+            **entry,
+            "placement_label": EMB_PLACEMENTS[clean_placement],
+            "image_url": f"/api/gemini/embroideries/{emb_id}/image",
+        },
+    }
+
+
+@router.patch("/api/gemini/embroideries/{emb_id}")
+def update_embroidery(
+    emb_id: str,
+    enabled: Optional[bool] = Form(None),
+    name: Optional[str] = Form(None),
+    placement: Optional[str] = Form(None),
+    notes: Optional[str] = Form(None),
+):
+    items = _load_embroideries(include_disabled=True)
+    found = None
+    for it in items:
+        if it["id"] == emb_id:
+            if enabled is not None:
+                it["enabled"] = bool(enabled)
+            if name is not None and name.strip():
+                it["name"] = name.strip()[:80]
+            if placement is not None and placement in EMB_PLACEMENTS:
+                it["placement"] = placement
+            if notes is not None:
+                it["notes"] = notes.strip()[:120]
+            found = it
+            break
+    if not found:
+        raise HTTPException(404, "Embroidery design not found.")
+    _save_embroideries(items)
+    return {
+        "ok": True,
+        "item": {
+            **found,
+            "placement_label": EMB_PLACEMENTS.get(found["placement"], EMB_PLACEMENTS["both"]),
+            "image_url": f"/api/gemini/embroideries/{emb_id}/image",
+        },
     }
 
 
 @router.delete("/api/gemini/embroideries/{emb_id}")
 def delete_embroidery(emb_id: str):
-    items = _load_embroideries()
+    items = _load_embroideries(include_disabled=True)
     kept = []
     removed = None
     for it in items:
@@ -678,6 +947,200 @@ def get_embroidery_image(emb_id: str):
     if not p.is_file():
         raise HTTPException(404, "Embroidery image missing.")
     return FileResponse(p, media_type="image/jpeg")
+
+
+# ---------------------------------------------------------------------------
+# Fabrics catalogue routes
+# ---------------------------------------------------------------------------
+
+@router.get("/api/gemini/fabrics")
+def list_fabrics(all: bool = False):
+    return {"items": _load_fabrics(include_disabled=all)}
+
+
+@router.post("/api/gemini/fabrics")
+async def upload_fabric(
+    name: str = Form(...),
+    image: UploadFile = File(...),
+    category: str = Form("saya_kurta"),
+    notes: str = Form(""),
+):
+    clean_name = name.strip()[:80]
+    if not clean_name:
+        raise HTTPException(400, "Please enter a name for this fabric.")
+    clean_cat = category if category in FABRIC_CATEGORIES else "saya_kurta"
+    clean_notes = notes.strip()[:120]
+    im = await _read_uploaded_image(image, max_side=1400)
+    fabric_id = uuid.uuid4().hex[:12]
+    fname = f"{fabric_id}.jpg"
+    im.save(FABRICS_DIR / fname, format="JPEG", quality=93)
+    items = _load_fabrics(include_disabled=True)
+    entry = {
+        "id": fabric_id,
+        "name": clean_name,
+        "filename": fname,
+        "category": clean_cat,
+        "notes": clean_notes,
+        "enabled": True,
+        "created_at": int(time.time()),
+    }
+    items.append(entry)
+    _save_fabrics(items)
+    return {
+        "ok": True,
+        "item": {
+            **entry,
+            "category_label": FABRIC_CATEGORIES[clean_cat],
+            "image_url": f"/api/gemini/fabrics/{fabric_id}/image",
+        },
+    }
+
+
+@router.patch("/api/gemini/fabrics/{fabric_id}")
+def update_fabric(
+    fabric_id: str,
+    enabled: Optional[bool] = Form(None),
+    name: Optional[str] = Form(None),
+    category: Optional[str] = Form(None),
+    notes: Optional[str] = Form(None),
+):
+    items = _load_fabrics(include_disabled=True)
+    found = None
+    for it in items:
+        if it["id"] == fabric_id:
+            if enabled is not None:
+                it["enabled"] = bool(enabled)
+            if name is not None and name.strip():
+                it["name"] = name.strip()[:80]
+            if category is not None and category in FABRIC_CATEGORIES:
+                it["category"] = category
+            if notes is not None:
+                it["notes"] = notes.strip()[:120]
+            found = it
+            break
+    if not found:
+        raise HTTPException(404, "Fabric not found.")
+    _save_fabrics(items)
+    return {
+        "ok": True,
+        "item": {
+            **found,
+            "category_label": FABRIC_CATEGORIES.get(found["category"], FABRIC_CATEGORIES["saya_kurta"]),
+            "image_url": f"/api/gemini/fabrics/{fabric_id}/image",
+        },
+    }
+
+
+@router.delete("/api/gemini/fabrics/{fabric_id}")
+def delete_fabric(fabric_id: str):
+    items = _load_fabrics(include_disabled=True)
+    kept = []
+    removed = None
+    for it in items:
+        if it["id"] == fabric_id:
+            removed = it
+        else:
+            kept.append(it)
+    if not removed:
+        raise HTTPException(404, "Fabric not found.")
+    p = FABRICS_DIR / removed["filename"]
+    if p.is_file():
+        try:
+            p.unlink()
+        except OSError:
+            pass
+    _save_fabrics(kept)
+    return {"ok": True}
+
+
+@router.get("/api/gemini/fabrics/{fabric_id}/image")
+def get_fabric_image(fabric_id: str):
+    it = _find_fabric(fabric_id)
+    if not it:
+        raise HTTPException(404, "Fabric not found.")
+    p = FABRICS_DIR / it["filename"]
+    if not p.is_file():
+        raise HTTPException(404, "Fabric image missing.")
+    return FileResponse(p, media_type="image/jpeg")
+
+
+# ---------------------------------------------------------------------------
+# Makhi Color palette routes
+# ---------------------------------------------------------------------------
+
+@router.get("/api/gemini/makhi-colors")
+def list_makhi_colors(all: bool = False):
+    return {"items": _load_makhi_colors(include_disabled=all)}
+
+
+@router.post("/api/gemini/makhi-colors")
+def add_makhi_color(
+    name: str = Form(...),
+    hex: str = Form(...),
+):
+    clean_name = name.strip()[:50]
+    clean_hex = hex.strip().upper()
+    if not clean_name:
+        raise HTTPException(400, "Please enter a name for this Makhi color.")
+    if not re.fullmatch(r"#[0-9A-F]{6}", clean_hex):
+        raise HTTPException(422, "Makhi color must be a valid hex code like #7A3E26.")
+    items = _load_makhi_colors(include_disabled=True)
+    entry = {
+        "id": uuid.uuid4().hex[:10],
+        "name": clean_name,
+        "hex": clean_hex,
+        "enabled": True,
+        "created_at": int(time.time()),
+    }
+    items.append(entry)
+    _save_makhi_colors(items)
+    return {"ok": True, "item": entry}
+
+
+@router.patch("/api/gemini/makhi-colors/{color_id}")
+def update_makhi_color(
+    color_id: str,
+    enabled: Optional[bool] = Form(None),
+    name: Optional[str] = Form(None),
+    hex: Optional[str] = Form(None),
+):
+    items = _load_makhi_colors(include_disabled=True)
+    found = None
+    for it in items:
+        if it["id"] == color_id:
+            if enabled is not None:
+                it["enabled"] = bool(enabled)
+            if name is not None and name.strip():
+                it["name"] = name.strip()[:50]
+            if hex is not None and hex.strip():
+                hx = hex.strip().upper()
+                if not re.fullmatch(r"#[0-9A-F]{6}", hx):
+                    raise HTTPException(422, "Invalid hex color.")
+                it["hex"] = hx
+            found = it
+            break
+    if not found:
+        raise HTTPException(404, "Makhi color not found.")
+    _save_makhi_colors(items)
+    return {"ok": True, "item": found}
+
+
+@router.delete("/api/gemini/makhi-colors/{color_id}")
+def delete_makhi_color(color_id: str):
+    items = _load_makhi_colors(include_disabled=True)
+    kept = [it for it in items if it["id"] != color_id]
+    if len(kept) == len(items):
+        raise HTTPException(404, "Makhi color not found.")
+    _save_makhi_colors(kept)
+    return {"ok": True}
+
+
+@router.post("/api/gemini/makhi-colors/reset")
+def reset_makhi_colors():
+    now = int(time.time())
+    items = [{**c, "created_at": now} for c in DEFAULT_MAKHI_COLORS]
+    _save_makhi_colors(items)
+    return {"ok": True, "items": items}
 
 
 @router.post("/api/gemini/session/dress")
@@ -772,6 +1235,7 @@ async def create_dressed_session(
 async def customize_session(
     session_id: str,
     view: str = Form("front"),
+    fabric_id: str = Form(""),
     embroidery_id: str = Form(""),
     makhi_color: str = Form(""),
     makhi_color_name: str = Form(""),
@@ -788,6 +1252,7 @@ async def customize_session(
     if not base_path.is_file():
         raise HTTPException(404, "Base dressed image not found.")
 
+    fab_id = fabric_id.strip()
     emb_id = embroidery_id.strip()
     color = makhi_color.strip()
     color_name = makhi_color_name.strip()[:40]
@@ -795,12 +1260,18 @@ async def customize_session(
     if color and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise HTTPException(422, "Makhi color must be a valid hex code like #7A3E26.")
 
-    # Plain base look (no embroidery and no makhi color) -> instant base image!
-    if not emb_id and not color:
+    # Plain base look (no fabric, no embroidery, no makhi color) -> instant base image!
+    if not fab_id and not emb_id and not color:
         url = f"/api/gemini/session/{session_id}/image/base_{view}"
         meta.setdefault("latest_urls", {})[view] = url
         _write_session_meta(session_id, meta)
         return {"ok": True, "cached": True, "image_url": url, "view": view}
+
+    fab_item = None
+    if fab_id:
+        fab_item = _find_fabric(fab_id)
+        if not fab_item:
+            raise HTTPException(404, "Selected fabric no longer exists.")
 
     emb_item = None
     if emb_id:
@@ -810,7 +1281,7 @@ async def customize_session(
 
     model = _get_model()
     size = _get_image_size()
-    cache_src = f"{session_id}|{view}|{emb_id}|{color.upper()}|{model}|{size}"
+    cache_src = f"{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}"
     render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
     render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -826,6 +1297,8 @@ async def customize_session(
     def _run_edit() -> Image.Image:
         base_im = Image.open(base_path).convert("RGB")
         imgs = [base_im]
+        if fab_item:
+            imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
         if emb_item:
             imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
         prompt = _build_customize_prompt(
@@ -833,6 +1306,9 @@ async def customize_session(
             embroidery_name=emb_item["name"] if emb_item else None,
             makhi_color=color.upper() if color else None,
             makhi_color_name=color_name or None,
+            fabric_name=fab_item["name"] if fab_item else None,
+            fabric_category=fab_item["category"] if fab_item else None,
+            fabric_notes=fab_item.get("notes") if fab_item else None,
         )
         ar = _closest_aspect_ratio(base_im.width, base_im.height)
         return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
