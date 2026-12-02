@@ -998,8 +998,11 @@
           <div class="cam-placeholder" id="cam-placeholder">
             <div class="big-icon">📷</div>
             <p style="margin:0 0 14px;color:var(--cream);font-weight:600">Standee Portrait Camera</p>
-            <p style="margin:0 0 18px;font-size:13.5px">Start the camera to click full-length <strong>Front</strong> and <strong>Back</strong> photos, or upload photos on the right.</p>
-            <button class="btn primary" id="btn-start-cam">Open Standee Camera</button>
+            <p style="margin:0 0 18px;font-size:13.5px">Start the Front or Back camera to click full-length <strong>Front</strong> and <strong>Back</strong> photos, or upload photos on the right.</p>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+              <button class="btn primary" id="btn-start-cam">Open Front Camera</button>
+              <button class="btn" id="btn-start-back-cam">Open Back Camera</button>
+            </div>
           </div>
           <div class="standee-guide" id="cam-guide" data-label="Stand facing the camera (Front)"></div>
           <div class="countdown" id="cam-count"></div>
@@ -1008,6 +1011,7 @@
         <div class="cam-controls">
           <button class="btn primary" id="btn-snap-front" disabled>📸 Click Front Photo (3s)</button>
           <button class="btn" id="btn-snap-back" disabled>📸 Click Back Photo (3s)</button>
+          <button class="btn sm" id="btn-switch-cam" title="Switch between Front and Back camera" disabled>🔄 Back Camera</button>
           <button class="btn sm" id="btn-mirror" title="Toggle mirror preview" disabled>⇄ Mirror</button>
           <button class="btn sm" id="btn-stop-cam" disabled>Stop Camera</button>
         </div>
@@ -1296,6 +1300,8 @@ const state = {
   config: null,
   embroideries: [],
   camStream: null,
+  facingMode: 'user',
+  camDeviceId: null,
   mirrored: true,
   frontBlob: null,
   backBlob: null,
@@ -1504,24 +1510,102 @@ function setSlotPhoto(side, blob) {
   updateCaptureChips();
 }
 
-async function startCamera() {
+async function openCameraStream(mode, prevDeviceId = null) {
+  const attempts = [
+    { video: { facingMode: { exact: mode }, width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: false },
+  ];
+
+  // Fallback by deviceId (helps on phones/tablets where exact facingMode fails or has multiple rear lenses)
+  if (navigator.mediaDevices?.enumerateDevices) {
+    try {
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      const wantBack = mode === 'environment';
+      const rx = wantBack ? /back|rear|environment/i : /front|user|face/i;
+      const matched = cams.find(c => c.deviceId && c.deviceId !== prevDeviceId && rx.test(c.label || ''))
+        || cams.find(c => c.deviceId && c.deviceId !== prevDeviceId);
+      if (matched) {
+        attempts.push({
+          video: { deviceId: { exact: matched.deviceId }, width: { ideal: 1080 }, height: { ideal: 1920 } },
+          audio: false,
+        });
+      }
+    } catch (_) {}
+  }
+
+  attempts.push(
+    { video: { facingMode: { ideal: mode }, width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: false },
+    { video: true, audio: false },
+  );
+
+  let lastErr = null;
+  for (const constraints of attempts) {
+    try {
+      return await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (err) {
+      lastErr = err;
+      if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) throw err;
+    }
+  }
+  throw lastErr || new Error('Camera unavailable');
+}
+
+async function startCamera(desiredFacing, notifySwitch = false) {
+  const mode = desiredFacing || state.facingMode || 'user';
+  const prevDeviceId = state.camDeviceId;
+  if (state.camStream) {
+    state.camStream.getTracks().forEach(t => t.stop());
+    state.camStream = null;
+  }
   try {
-    state.camStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 1080 }, height: { ideal: 1920 } },
-      audio: false,
-    });
+    state.camStream = await openCameraStream(mode, notifySwitch ? prevDeviceId : null);
+    const track = state.camStream.getVideoTracks()[0];
+    const settings = track?.getSettings ? track.getSettings() : {};
+    state.camDeviceId = settings.deviceId || null;
+
+    let actualFacing = mode;
+    if (settings.facingMode === 'environment' || settings.facingMode === 'user') {
+      actualFacing = settings.facingMode;
+    } else if (/back|rear|environment/i.test(track?.label || '')) {
+      actualFacing = 'environment';
+    } else if (/front|user|face/i.test(track?.label || '')) {
+      actualFacing = 'user';
+    }
+    state.facingMode = actualFacing;
+    state.mirrored = (actualFacing === 'user');
+
     const v = $('cam-video');
     v.srcObject = state.camStream;
+    v.classList.toggle('mirrored', state.mirrored);
     v.hidden = false;
+    await v.play().catch(() => {});
+
     $('cam-placeholder').style.display = 'none';
     $('cam-guide').classList.add('on');
     $('btn-snap-front').disabled = false;
     $('btn-snap-back').disabled = false;
+    $('btn-switch-cam').disabled = false;
+    $('btn-switch-cam').textContent = actualFacing === 'environment' ? '🔄 Front Camera' : '🔄 Back Camera';
     $('btn-mirror').disabled = false;
     $('btn-stop-cam').disabled = false;
+
+    if (notifySwitch) {
+      if (prevDeviceId && state.camDeviceId && prevDeviceId === state.camDeviceId) {
+        toast('Only one camera detected on this device.');
+      } else {
+        toast(actualFacing === 'environment' ? 'Switched to Back Camera' : 'Switched to Front Camera');
+      }
+    }
   } catch (e) {
+    stopCamera();
     toast('Camera unavailable — please upload Front & Back photos instead.', true);
   }
+}
+
+async function switchCamera() {
+  if (!state.camStream) return;
+  const nextFacing = state.facingMode === 'environment' ? 'user' : 'environment';
+  $('btn-switch-cam').disabled = true;
+  await startCamera(nextFacing, true);
 }
 
 function stopCamera() {
@@ -1529,11 +1613,14 @@ function stopCamera() {
     state.camStream.getTracks().forEach(t => t.stop());
     state.camStream = null;
   }
+  state.camDeviceId = null;
+  $('cam-video').srcObject = null;
   $('cam-video').hidden = true;
   $('cam-placeholder').style.display = 'block';
   $('cam-guide').classList.remove('on');
   $('btn-snap-front').disabled = true;
   $('btn-snap-back').disabled = true;
+  $('btn-switch-cam').disabled = true;
   $('btn-mirror').disabled = true;
   $('btn-stop-cam').disabled = true;
 }
@@ -1542,6 +1629,7 @@ async function captureFromCamera(side) {
   if (!state.camStream) return;
   $('btn-snap-front').disabled = true;
   $('btn-snap-back').disabled = true;
+  $('btn-switch-cam').disabled = true;
   $('cam-guide').dataset.label = side === 'front' ? 'Hold still — Front Photo' : 'Hold still — Back Photo';
   for (let i = 3; i > 0; i--) {
     $('cam-count').textContent = i;
@@ -1562,11 +1650,16 @@ async function captureFromCamera(side) {
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.93));
   setSlotPhoto(side, blob);
   toast(side === 'front' ? 'Front photo captured! Now turn for Back photo or click Dress.' : 'Back photo captured!');
-  $('btn-snap-front').disabled = false;
-  $('btn-snap-back').disabled = false;
+  if (state.camStream) {
+    $('btn-snap-front').disabled = false;
+    $('btn-snap-back').disabled = false;
+    $('btn-switch-cam').disabled = false;
+  }
 }
 
-$('btn-start-cam').onclick = startCamera;
+$('btn-start-cam').onclick = () => startCamera('user', false);
+$('btn-start-back-cam').onclick = () => startCamera('environment', false);
+$('btn-switch-cam').onclick = switchCamera;
 $('btn-stop-cam').onclick = stopCamera;
 $('btn-snap-front').onclick = () => captureFromCamera('front');
 $('btn-snap-back').onclick = () => captureFromCamera('back');

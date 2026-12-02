@@ -1,10 +1,27 @@
-const $=id=>document.getElementById(id);let garment=null,stream=null;
+const $=id=>document.getElementById(id);let garment=null,stream=null,facingMode='user';
 const show=n=>document.querySelectorAll('.s').forEach(s=>s.classList.toggle('on',s.id==='s-'+n));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function load(){const d=await (await fetch('/api/catalog')).json();
  $('grid').innerHTML=d.garments.map(g=>`<button class="card" data-id="${g.id}"><img src="${g.image_url}" alt=""><span>${g.name.replace(/</g,'&lt;')}</span></button>`).join('')||'<p>No garments yet. Add garment photos in /admin.</p>';
  $('grid').querySelectorAll('.card').forEach(b=>b.onclick=()=>{garment=b.dataset.id;$('grid').querySelectorAll('.card').forEach(x=>x.classList.toggle('sel',x===b));$('open').disabled=$('up').disabled=false});}
-$('open').onclick=async()=>{$('err').textContent=$('err2').textContent='';try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1080},height:{ideal:1920}},audio:false});$('v').srcObject=stream;show('cam')}catch(e){$('err2').textContent='Camera unavailable. Use Upload a photo instead.'}};
+async function openCam(mode){
+ stop();
+ const tries=[
+  {video:{facingMode:{exact:mode},width:{ideal:1080},height:{ideal:1920}},audio:false},
+  {video:{facingMode:{ideal:mode},width:{ideal:1080},height:{ideal:1920}},audio:false},
+  {video:true,audio:false}
+ ];
+ let lastErr=null;
+ for(const c of tries){try{stream=await navigator.mediaDevices.getUserMedia(c);break}catch(e){lastErr=e;if(e?.name==='NotAllowedError'||e?.name==='SecurityError')throw e}}
+ if(!stream)throw lastErr||Error('Camera unavailable');
+ const s=stream.getVideoTracks()[0]?.getSettings?.()||{};
+ facingMode=(s.facingMode==='environment'||s.facingMode==='user')?s.facingMode:mode;
+ $('v').srcObject=stream;$('v').classList.toggle('mirrored',facingMode==='user');
+ $('flip').textContent=facingMode==='environment'?'Switch to front cam':'Switch to back cam';
+ await $('v').play().catch(()=>{});
+}
+$('open').onclick=async()=>{$('err').textContent=$('err2').textContent='';try{await openCam(facingMode);show('cam')}catch(e){$('err2').textContent='Camera unavailable. Use Upload a photo instead.'}};
+$('flip').onclick=async()=>{$('err').textContent='';$('flip').disabled=true;try{await openCam(facingMode==='environment'?'user':'environment')}catch(e){$('err').textContent='Could not switch camera.'}finally{$('flip').disabled=false}};
 $('up').onclick=()=>$('file').click();
 $('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(f)submit(f,'pick')};
 $('back').onclick=()=>{stop();show('pick')};
