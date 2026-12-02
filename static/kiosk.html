@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bohra Style Studio</title>
+<style>
+:root{--ink:#23312b;--olive:#49664e;--cream:#f8f7f3;--gold:#b58a51}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--ink);color:var(--cream);font:18px 'DM Sans',system-ui,sans-serif;overflow:hidden}
+h1{font:500 44px/1.15 'Playfair Display',Georgia,serif;margin:0 0 10px}p{margin:0;color:#c9d3cb}
+.s{display:none;height:100%;padding:28px;flex-direction:column;gap:18px}.s.on{display:flex}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:18px 26px;background:var(--cream);color:var(--ink);cursor:pointer}button:disabled{opacity:.4}
+button.ghost{background:transparent;color:var(--cream);border:1px solid #5b7262}
+#grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;align-content:start}
+.card{padding:8px;background:#2e4037;border:2px solid transparent;border-radius:12px;text-align:left;color:var(--cream)}.card.sel{border-color:var(--gold)}
+.card img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:#1b2621}.card span{display:block;margin-top:8px;font-size:15px;font-weight:600}
+#cam{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:#000}#cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#guide{position:absolute;inset:6% 22%;border:3px dashed #ffffff88;border-radius:40% 40% 10% 10%}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:700 160px 'Playfair Display',serif;text-shadow:0 4px 30px #000}
+.row{display:flex;gap:12px}.row>*{flex:1}
+#res{flex:1;min-height:0;display:flex;gap:22px;align-items:center;justify-content:center}#res img.r{max-height:100%;max-width:62%;border-radius:14px}#qrbox{text-align:center}#qrbox img{width:230px;background:#fff;padding:8px;border-radius:10px}
+#err,#err2{color:#ffb4a2;min-height:24px}
+@media(prefers-reduced-motion:no-preference){.spin{animation:p 1.4s ease-in-out infinite}@keyframes p{50%{opacity:.35}}}
+</style></head><body>
+<section class="s on" id="s-pick"><div><h1>Pick your kurta saya</h1><p>Choose a style, then take your photo.</p></div><p id="demo" style="color:#ffb4a2"></p><div id="grid"></div><div id="err2"></div><div class="row"><button id="open" disabled>Open camera</button><button class="ghost" id="up" disabled>Upload a photo</button><input type="file" id="file" accept="image/*" hidden></div></section>
+<section class="s" id="s-cam"><div><h1>Stand inside the outline</h1><p>Full body, arms slightly away from your sides, facing the camera.</p></div><div id="cam"><video id="v" autoplay playsinline muted></video><div id="guide"></div><div id="count"></div></div><div id="err"></div><div class="row"><button class="ghost" id="back">Change style</button><button id="snap">Capture the moment</button></div></section>
+<section class="s" id="s-wait" style="justify-content:center;text-align:center"><h1 class="spin">Dressing you in your kurta saya…</h1><p>This takes up to a minute.</p></section>
+<section class="s" id="s-res"><div id="res"><img class="r" id="out" alt="Your look"><div id="qrbox"><h1 style="font-size:32px">Scan to take it with you</h1><img id="qr" alt="QR code"></div></div><button id="again">Start over</button></section>
+<script src="/static/kiosk.js"></script></body></html>

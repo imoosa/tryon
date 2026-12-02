@@ -1,0 +1,7 @@
+const $=id=>document.getElementById(id);let password='';
+async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{...(opts.headers||{}),'X-Admin-Password':password}});if(!r.ok){const j=await r.json().catch(()=>({}));throw Error(j.detail||'Request failed');}return r.json();}
+async function refresh(){const d=await api('/api/admin/catalog');$('adminlist').innerHTML=d.items.map(a=>`<div class="adminitem"><img src="${a.image_url}" alt=""><div><strong>${esc(a.name)}</strong><small>${a.kind} · ${a.enabled?'Visible to customers':'Hidden'}</small></div><button data-id="${a.id}">${a.enabled?'Hide':'Show'}</button></div>`).join('')||'No items yet';$('adminlist').querySelectorAll('button').forEach(b=>b.onclick=async()=>{try{await api('/api/admin/toggle/'+b.dataset.id,{method:'POST'});refresh()}catch(e){alert(e.message)}})}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+$('signin').onclick=async()=>{password=$('password').value;try{await refresh();$('locked').classList.add('hidden');$('adminbody').classList.remove('hidden')}catch(e){alert('Could not unlock: '+e.message)}};
+$('refresh').onclick=refresh;
+$('addform').onsubmit=async e=>{e.preventDefault();$('msg').textContent='Uploading…';try{await api('/api/admin/add',{method:'POST',body:new FormData(e.target)});$('msg').textContent='Uploaded successfully. Item is now visible in the customer catalogue.';e.target.reset();refresh()}catch(e){$('msg').textContent=e.message;}};
