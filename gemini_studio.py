@@ -29,7 +29,6 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image, ImageOps
 
 import local_customizer as lc
-import studio_layers as layers
 
 try:
     import cv2
@@ -754,7 +753,7 @@ def _read_session_meta(session_id: str) -> dict[str, Any]:
 
 def _write_session_meta(session_id: str, meta: dict[str, Any]) -> None:
     d = _session_dir(session_id)
-    layers.save_json(d / "meta.json", meta)
+    (d / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -1245,45 +1244,10 @@ def list_stored_sessions():
 
 
 def _has_makhi_layer(sdir: Path, view: str) -> bool:
-    path = sdir / f"placement_{view}.json"
-    return path.is_file() and any(z["kind"] == "makhi" for z in json.loads(path.read_text())["zones"])
-
-
-def _placement_files(session_id, view):
-    meta = _read_session_meta(session_id)
-    if view not in ("front", "back") or view not in meta["views"]:
-        raise HTTPException(404, "View unavailable.")
-    outfit = meta.get("outfit_id") or "legacy-" + session_id
-    return (_session_dir(session_id) / f"placement_{view}.json",
-            MASTER_DIR / f"placement_{outfit}_{view}.json")
-
-
-@router.get("/api/gemini/session/{session_id}/placement/{view}")
-def get_placement(session_id: str, view: str):
-    local, master = _placement_files(session_id, view)
-    source = local if local.exists() else master
-    layout = json.loads(source.read_text()) if source.exists() else {"mode": "pattern", "zones": []}
-    if not local.exists() and view == "front" and layout.get("anchor"):
-        base = _session_dir(session_id) / "base_front.png"
-        layout = layers.fit_proposal(layout, layers.face_anchor(base))
-    return {"layout": layout, "locked": local.exists()}
-
-
-@router.put("/api/gemini/session/{session_id}/placement/{view}")
-def save_placement(session_id: str, view: str, payload: dict):
-    local, master = _placement_files(session_id, view)
-    try:
-        layout = layers.validate(payload.get("layout"))
-    except (KeyError, ValueError, TypeError, AttributeError) as exc:
-        raise HTTPException(422, str(exc))
-    if not layout["zones"]:
-        raise HTTPException(422, "Mark at least one garment zone before locking placement.")
-    layers.save_json(local, layout)
-    if payload.get("outfit_default") is True:
-        source = _session_dir(session_id) / f"base_{view}.png"
-        anchor = layers.face_anchor(source) if view == "front" else None
-        layers.save_json(master, {**layout, "anchor": anchor})
-    return {"locked": True}
+    rdir = sdir / "renders"
+    if not rdir.is_dir():
+        return False
+    return any(rdir.glob("km_*.png"))
 
 
 @router.get("/api/gemini/session/{session_id}")
@@ -1334,9 +1298,6 @@ async def create_dressed_session(
         hasher.update(b"|BACK|")
         hasher.update(back_im.resize((128, 128)).tobytes())
     hasher.update(b"|DIRECT" if skip_ai_dress else b"|AI")
-    outfit = layers.outfit_id([_master_path("front"), _master_path("back")])
-    if not skip_ai_dress:
-        hasher.update(outfit.encode())
     photo_hash = hasher.hexdigest()[:16]
 
     if reuse_existing:
@@ -1416,7 +1377,6 @@ async def create_dressed_session(
             "session_id": session_id,
             "label": clean_label,
             "photo_hash": photo_hash,
-            "outfit_id": outfit,
             "created_at": int(time.time()),
             "model": "local-direct" if skip_ai_dress else _get_model(),
             "views": views,
@@ -1499,48 +1459,171 @@ async def customize_session(
         if not emb_item:
             raise HTTPException(404, "Selected embroidery design no longer exists.")
 
-    placement, _ = _placement_files(session_id, view)
-    if not placement.exists():
-        raise HTTPException(409, "Open Edit placement, mark the visible garment zones and lock this view.")
-    layout = json.loads(placement.read_text())
-    fabric_path = FABRICS_DIR / fab_item["filename"] if fab_item else None
-    border_path = motif_path = None
-    if emb_item and emb_item.get("placement") in (view, "both"):
-        source = EMB_DIR / emb_item["filename"]
-        strip = EMB_DIR / f"{emb_id}_strip.png"
-        paan = EMB_DIR / f"{emb_id}_paan.png"
-        border_path = strip if strip.is_file() else source
-        if view == "back":
-            motif_path = paan if paan.is_file() else source
-    paths = [path for path in (fabric_path, border_path, motif_path) if path]
-    if any(not path.is_file() for path in paths):
-        raise HTTPException(404, "The selected design image is missing. Upload it again.")
-    category = fab_item["category"] if fab_item else ""
-    signature = ["local-v1", view, layout, color.upper(), category,
-                 [(path.name, path.stat().st_mtime_ns) for path in paths]]
-    key = hashlib.sha256(json.dumps(signature, sort_keys=True).encode()).hexdigest()[:20]
-    dest = sdir / "renders" / f"{key}.png"
-    cached = dest.is_file() and not force
-    if not cached:
-        def compose():
-            def load(path):
-                if path:
-                    with Image.open(path) as im:
-                        return im.copy()
-            result = layers.render(load(base_path), layout, color, load(fabric_path),
-                                   category, load(border_path), load(motif_path))
-            buf = io.BytesIO()
-            result.save(buf, format="PNG")
-            layers.atomic_write(dest, buf.getvalue())
+    model = _get_model()
+    size = _get_image_size()
+
+    # ------------------------------------------------------------------
+    # CASE 1: No Makhi color selected (Embroidery / Fabric only)
+    # 1 Gemini call per (fabric, embroidery), cached permanently on disk!
+    # ------------------------------------------------------------------
+    if not color:
+        plain_ver = "PLAIN_EMB_V2" if (view == "front" and emb_id) else "PLAIN_EMB_V1"
+        cache_src = f"{plain_ver}|{session_id}|{view}|{fab_id}|{emb_id}|{model}|{size}"
+        render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
+        render_path = sdir / "renders" / f"{render_key}.png"
+
+        if render_path.is_file() and not force:
+            url = f"/api/gemini/session/{session_id}/render/{render_key}"
+            meta.setdefault("latest_urls", {})[view] = url
+            _write_session_meta(session_id, meta)
+            return {
+                "ok": True,
+                "cached": True,
+                "api_called": False,
+                "mode": "cached",
+                "image_url": url,
+                "view": view,
+            }
+
+        if not _get_api_key():
+            raise HTTPException(503, "Gemini API key not configured.")
+
+        def _run_emb_only() -> Image.Image:
+            base_im = Image.open(base_path).convert("RGB")
+            imgs = [base_im]
+            if fab_item:
+                imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
+            if emb_item:
+                imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
+            prompt = _build_customize_prompt(
+                view=view,
+                embroidery_name=emb_item["name"] if emb_item else None,
+                makhi_color=None,
+                makhi_color_name=None,
+                fabric_name=fab_item["name"] if fab_item else None,
+                fabric_category=fab_item["category"] if fab_item else None,
+                fabric_notes=fab_item.get("notes") if fab_item else None,
+                has_makhi_ref=False,
+            )
+            ar = _closest_aspect_ratio(base_im.width, base_im.height)
+            return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
+
         try:
-            await run_in_threadpool(compose)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc))
-    url = f"/api/gemini/session/{session_id}/render/{key}"
+            out_im = await run_in_threadpool(_run_emb_only)
+            out_im.save(render_path, format="PNG")
+            url = f"/api/gemini/session/{session_id}/render/{render_key}"
+            meta.setdefault("latest_urls", {})[view] = url
+            _write_session_meta(session_id, meta)
+            return {
+                "ok": True,
+                "cached": False,
+                "api_called": True,
+                "mode": "gemini",
+                "image_url": url,
+                "view": view,
+            }
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(
+                502, f"Gemini customization failed: {type(e).__name__}: {str(e)[:280]}"
+            )
+
+    # ------------------------------------------------------------------
+    # CASE 2: Makhi color selected (with or without Embroidery / Fabric)
+    # 1 Gemini call per (fabric, embroidery) renders real Embroidery + real
+    # Single Makhi in a chroma key color (#1557D6 Cobalt Blue or #16804A Green).
+    # ALL 15+ Makhi color swaps & custom colors recolor IN-PLACE on that EXACT
+    # same image with 0 API calls and 0.0 px placement drift!
+    # ------------------------------------------------------------------
+    makhi_ref_path = MASTER_DIR / ("makhi_back_ref.jpg" if view == "back" else "makhi_ref.jpg")
+    if not makhi_ref_path.is_file():
+        makhi_ref_path = MASTER_DIR / "makhi_ref.jpg"
+    use_makhi_ref = makhi_ref_path.is_file()
+
+    emb_file_path = (EMB_DIR / emb_item["filename"]) if emb_item else None
+    key_info = lc.pick_key_makhi_for_embroidery(emb_file_path)
+
+    km_ver_tag = "KEYMASTER_V2" if (view == "front" and emb_id) else "KEYMASTER_V1"
+    km_src = f"{km_ver_tag}|{session_id}|{view}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}"
+    km_key = hashlib.sha256(km_src.encode("utf-8")).hexdigest()[:20]
+    km_path = sdir / "renders" / f"km_{km_key}.png"
+
+    api_called = False
+    if not km_path.is_file() or force:
+        if not _get_api_key():
+            raise HTTPException(503, "Gemini API key not configured.")
+
+        def _gen_keymaster() -> Image.Image:
+            base_im = Image.open(base_path).convert("RGB")
+            imgs = [base_im]
+            if fab_item:
+                imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
+            if emb_item:
+                imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
+            if use_makhi_ref:
+                imgs.append(Image.open(makhi_ref_path).convert("RGB"))
+            prompt = _build_customize_prompt(
+                view=view,
+                embroidery_name=emb_item["name"] if emb_item else None,
+                makhi_color=key_info["hex"],
+                makhi_color_name=key_info["name"],
+                fabric_name=fab_item["name"] if fab_item else None,
+                fabric_category=fab_item["category"] if fab_item else None,
+                fabric_notes=fab_item.get("notes") if fab_item else None,
+                has_makhi_ref=use_makhi_ref,
+            )
+            ar = _closest_aspect_ratio(base_im.width, base_im.height)
+            return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
+
+        try:
+            km_im = await run_in_threadpool(_gen_keymaster)
+            km_im.save(km_path, format="PNG")
+            api_called = True
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(
+                502, f"Gemini customization failed: {type(e).__name__}: {str(e)[:280]}"
+            )
+
+    km_ver = km_path.stat().st_mtime_ns
+    cache_src = f"INPLACE_V2|{km_key}|{km_ver}|{color.upper()}"
+    render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
+    render_path = sdir / "renders" / f"{render_key}.png"
+
+    if render_path.is_file() and not force:
+        url = f"/api/gemini/session/{session_id}/render/{render_key}"
+        meta.setdefault("latest_urls", {})[view] = url
+        _write_session_meta(session_id, meta)
+        return {
+            "ok": True,
+            "cached": True,
+            "api_called": api_called,
+            "mode": "cached",
+            "image_url": url,
+            "view": view,
+        }
+
+    def _recolor_inplace() -> tuple[Image.Image, int]:
+        km_im = Image.open(km_path).convert("RGB")
+        base_im = Image.open(base_path).convert("RGB")
+        return lc.recolor_inplace_makhi(km_im, base_im, color.upper(), key_channel=key_info["channel"])
+
+    out_im, stitch_px = await run_in_threadpool(_recolor_inplace)
+    out_im.save(render_path, format="PNG")
+    url = f"/api/gemini/session/{session_id}/render/{render_key}"
     meta.setdefault("latest_urls", {})[view] = url
     _write_session_meta(session_id, meta)
-    return {"ok": True, "cached": cached, "api_called": False, "mode": "cached" if cached else "local",
-            "image_url": url, "view": view}
+    return {
+        "ok": True,
+        "cached": False,
+        "api_called": api_called,
+        "mode": "gemini_locked" if api_called else "inplace_recolor",
+        "stitch_pixels": stitch_px,
+        "image_url": url,
+        "view": view,
+    }
 
 
 @router.get("/api/gemini/session/{session_id}/image/{kind}")
