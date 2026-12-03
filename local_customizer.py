@@ -20,6 +20,23 @@ MAKHI_REF_HEX = "#009E73"
 MAKHI_REF_NAME = "Emerald Teal"
 
 
+def _has_triple_front_trim(alpha: np.ndarray) -> bool:
+    """Detect three widely separated stitch runs sustained down the central chest."""
+    height, width = alpha.shape
+    chest = alpha[:int(height * 0.55), int(width * 0.33):int(width * 0.67)]
+    gap = max(3, round(width * 0.012))
+    consecutive = 0
+    for row in chest:
+        stitch_x = np.flatnonzero(row > 90)
+        if np.count_nonzero(np.diff(stitch_x) > gap) >= 2:
+            consecutive += 1
+            if consecutive >= max(8, round(height * 0.035)):
+                return True
+        else:
+            consecutive = 0
+    return False
+
+
 def extract_gemini_makhi_layer(
     base_img: Image.Image,
     tmpl_img: Image.Image,
@@ -94,6 +111,12 @@ def extract_gemini_makhi_layer(
     rel_shade = np.clip(tmpl_gray / ref_lum, 0.35, 1.55)
     # Encode 0.0..2.0x shading into 0..255 (128 = 1.0x)
     shade_u8 = np.clip(rel_shade * 128.0, 0, 255).astype(np.uint8)
+
+    if view == "front" and _has_triple_front_trim(alpha_u8):
+        raise ValueError("Gemini drew three parallel Makhi rows. Regenerate the look for single Makhi.")
+
+    if pixel_count < 120:
+        return {"ok": False, "pixel_count": pixel_count, "ref_lum": round(ref_lum, 1)}
 
     cv2.imwrite(str(mask_out), alpha_u8)
     cv2.imwrite(str(shade_out), shade_u8)

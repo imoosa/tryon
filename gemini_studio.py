@@ -645,13 +645,13 @@ def _build_customize_prompt(
             parts.append(
                 f"MAKHI COLOR ({color_label}): Apply ultra-fine, delicate, crisp authentic Dawoodi Bohra hand-stitched makhi "
                 f"(thin narrow braided/scalloped edging only ~2–3 mm wide, neat and delicate, never thick or smudged) in exact color {color_label} "
-                "STRICTLY ONLY on these exact edges: "
-                "(1) along the TOP UPPER RIM of the standing collar (the upper edge closest to the neck/beard — NEVER along the bottom collar seam where collar meets shoulders); "
-                "(2) continuing down the inner kurta front button placket edge from the neck down to the bottom of the chest placket; "
-                "(3) along the left and right UPPER front opening edges of the open-front saya ONLY from the collar down to mid-chest / "
-                "bottom-of-placket level — STOP AT CHEST HEIGHT and DO NOT run makhi down the lower front opening edges toward the hem (keep the lower "
-                "half of both front saya opening edges completely plain white with NO colored makhi); "
-                "(4) finely edging the lower rim of both sleeve cuffs. Make the tiny braided stitch texture crisp against pure crisp white cotton with NO smudging."
+                "Use the single Makhi construction: follow the visible top rim of the INNER kurta standing collar "
+                "on both sides to its crossover at the throat. At the overlap, turn gently and continue a SINGLE "
+                "narrow row down the exposed fastening edge, ending at the actual chest placket tip. "
+                "Follow the photographed seam, its folds and perspective; hide stitches behind the beard or outer saya. "
+                "Leave both open outer saya lapels and the opposite placket edge untrimmed. "
+                "Render tiny closely spaced loop stitches with visible white cloth between the scallops. "
+                "Edge the visible cuff rims in the same fine stitch."
             )
         else:
             parts.append(
@@ -1206,7 +1206,7 @@ def list_stored_sessions():
         latest = meta.get("latest_urls") or {}
         base = meta.get("base_urls") or {}
         thumb = latest.get("front") or base.get("front") or f"/api/gemini/session/{sid}/image/base_front"
-        has_makhi_mask = (sdir / "makhi_mask_v2_front.png").is_file() or (sdir / "makhi_mask_front.png").is_file()
+        has_makhi_mask = _has_makhi_layer(sdir, "front")
         out.append(
             {
                 "session_id": sid,
@@ -1222,13 +1222,18 @@ def list_stored_sessions():
     return {"items": out[:40]}
 
 
+def _has_makhi_layer(sdir: Path, view: str) -> bool:
+    version = "v3" if view == "front" else "v2"
+    return all((sdir / f"makhi_{part}_{version}_{view}.png").is_file() for part in ("mask", "shade"))
+
+
 @router.get("/api/gemini/session/{session_id}")
 def get_stored_session(session_id: str):
     """Reload a permanently stored dressed session (0 API calls)."""
     meta = _read_session_meta(session_id)
     sdir = _session_dir(session_id)
     meta["makhi_layers_ready"] = {
-        v: ((sdir / f"makhi_mask_v2_{v}.png").is_file() or (v == "front" and (sdir / "makhi_template_front.png").is_file()))
+        v: _has_makhi_layer(sdir, v)
         for v in meta.get("views", [])
     }
     return meta
@@ -1442,27 +1447,13 @@ async def customize_session(
     size = _get_image_size()
 
     # Check final combined render cache first (instant 0 API!)
-    mask_p = sdir / f"makhi_mask_v2_{view}.png"
-    shade_p = sdir / f"makhi_shade_v2_{view}.png"
-    # Back view uses v2 template (top-rim collar makhi ONLY, no bottom seam);
-    # Front view can reuse existing makhi_template_front.png and re-extract with zero-halo mask (0 API calls!)
-    tmpl_p = sdir / (f"makhi_template_v2_{view}.png" if view == "back" else "makhi_template_front.png")
-    if view == "front" and tmpl_p.is_file() and (not mask_p.is_file() or not shade_p.is_file()):
-        try:
-            await run_in_threadpool(
-                lc.extract_gemini_makhi_layer,
-                Image.open(base_path).convert("RGB"),
-                Image.open(tmpl_p).convert("RGB"),
-                view,
-                mask_p,
-                shade_p,
-            )
-        except Exception:
-            pass
+    version = "v3" if view == "front" else "v2"
+    mask_p = sdir / f"makhi_mask_{version}_{view}.png"
+    shade_p = sdir / f"makhi_shade_{version}_{view}.png"
+    tmpl_p = sdir / f"makhi_template_{version}_{view}.png"
+    mask_ver = mask_p.stat().st_mtime_ns if mask_p.is_file() else 0
 
-    mask_ver = int(mask_p.stat().st_mtime) if mask_p.is_file() else 0
-
-    final_cache_src = f"HYBRID_V5|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
+    final_cache_src = f"HYBRID_V5|{version}|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
     final_key = hashlib.sha256(final_cache_src.encode("utf-8")).hexdigest()[:20]
     final_path = sdir / "renders" / f"{final_key}.png"
 
@@ -1578,8 +1569,8 @@ async def customize_session(
                 base_im_tmp = Image.open(base_path).convert("RGB")
                 meta.setdefault("anchors", {})[view] = lc.detect_zoom_anchors_from_mask(mask_p, base_im_tmp, view)
                 # Refresh render key since mask_p mtime just changed
-                mask_ver = int(mask_p.stat().st_mtime)
-                final_cache_src = f"HYBRID_V5|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
+                mask_ver = mask_p.stat().st_mtime_ns
+                final_cache_src = f"HYBRID_V5|{version}|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
                 final_key = hashlib.sha256(final_cache_src.encode("utf-8")).hexdigest()[:20]
                 final_path = sdir / "renders" / f"{final_key}.png"
         except HTTPException:
