@@ -15,6 +15,7 @@ import io
 import json
 import os
 import re
+import shutil
 import time
 import uuid
 from pathlib import Path
@@ -26,6 +27,8 @@ from fastapi import APIRouter, File, Form, Header, HTTPException, Request, Uploa
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image, ImageOps
+
+import local_customizer as lc
 
 try:
     import cv2
@@ -321,10 +324,12 @@ def _load_embroideries(include_disabled: bool = False) -> list[dict[str, Any]]:
     items = [it for it in items if (EMB_DIR / it["filename"]).is_file()]
     known_files = {it["filename"] for it in items}
 
-    # Auto-register any seeded image files (e.g., classic_brown_floral.jpg)
+    # Auto-register any seeded image files (e.g., classic_brown_floral.jpg), skipping extracted _strip/_paan PNGs
     changed = False
     for img_path in sorted(EMB_DIR.glob("*")):
         if img_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+            continue
+        if img_path.stem.endswith("_strip") or img_path.stem.endswith("_paan"):
             continue
         if img_path.name in known_files:
             continue
@@ -360,16 +365,38 @@ def _load_embroideries(include_disabled: bool = False) -> list[dict[str, Any]]:
     if changed or not EMB_META_FILE.exists():
         EMB_META_FILE.write_text(json.dumps(normalized, indent=2), encoding="utf-8")
 
-    out = [
-        {
-            **it,
-            "placement_label": EMB_PLACEMENTS.get(it["placement"], EMB_PLACEMENTS["both"]),
-            "image_url": f"/api/gemini/embroideries/{it['id']}/image",
-        }
-        for it in normalized
-        if include_disabled or it["enabled"]
-    ]
+    out = []
+    for it in normalized:
+        if not (include_disabled or it["enabled"]):
+            continue
+        strip_p = EMB_DIR / f"{it['id']}_strip.png"
+        paan_p = EMB_DIR / f"{it['id']}_paan.png"
+        sv = int(strip_p.stat().st_mtime) if strip_p.is_file() else 0
+        pv = int(paan_p.stat().st_mtime) if paan_p.is_file() else 0
+        out.append(
+            {
+                **it,
+                "placement_label": EMB_PLACEMENTS.get(it["placement"], EMB_PLACEMENTS["both"]),
+                "image_url": f"/api/gemini/embroideries/{it['id']}/image",
+                "strip_url": f"/api/gemini/embroideries/{it['id']}/asset/strip?v={sv}",
+                "paan_url": f"/api/gemini/embroideries/{it['id']}/asset/paan?v={pv}",
+            }
+        )
     return out
+
+
+def _ensure_embroidery_assets(emb_item: dict[str, Any]) -> tuple[Path, Path]:
+    """Ensure local transparent strip.png & upright paan.png exist for this embroidery item (0 API calls)."""
+    emb_id = emb_item["id"]
+    src_path = EMB_DIR / emb_item["filename"]
+    strip_path = EMB_DIR / f"{emb_id}_strip.png"
+    paan_path = EMB_DIR / f"{emb_id}_paan.png"
+    if src_path.is_file() and (not strip_path.is_file() or not paan_path.is_file()):
+        try:
+            lc.extract_embroidery_assets(src_path, strip_path, paan_path)
+        except Exception:
+            pass
+    return strip_path, paan_path
 
 
 def _save_embroideries(items: list[dict[str, Any]]) -> None:
@@ -637,11 +664,13 @@ def _build_customize_prompt(
 
         if has_makhi:
             parts.append(
-                f"MAKHI COLOR ({color_label}): Apply fine, crisp, authentic hand-stitched makhi (delicate narrow decorative edging / "
-                f"piping trim about 3–5 mm wide) in exact color {color_label} neatly running along BOTH vertical front opening edges "
-                "of the open-front saya (from the bottom of the collar straight down the front edges to the hem), along the inner kurta "
-                "placket/neck opening edge, and edging the sleeve cuffs. Make the thread sheen, tiny stitch texture, and shadows "
-                "completely photorealistic."
+                f"MAKHI COLOR ({color_label}): Apply fine, crisp, authentic hand-stitched makhi (delicate narrow decorative scalloped edging / "
+                f"piping trim about 3–5 mm wide) in exact color {color_label} STRICTLY ONLY on the UPPER CHEST zone and sleeve cuffs: "
+                "(1) along the inner kurta front button placket edge from the neck down to the bottom of the chest placket; "
+                "(2) along the left and right UPPER front opening edges of the open-front saya ONLY from the bottom of the collar down to mid-chest / "
+                "bottom-of-placket level — STOP AT CHEST HEIGHT and DO NOT run makhi down the lower front opening edges toward the hem (keep the lower "
+                "half of both front saya opening edges completely plain white with NO colored makhi); "
+                "(3) finely edging the lower rim of both sleeve cuffs. Make the thread sheen, tiny stitch texture, and shadows completely photorealistic."
             )
         else:
             parts.append(
@@ -666,8 +695,12 @@ def _build_customize_prompt(
         parts.append(
             f"BACK EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery design in Image {emb_img_num}. "
             f"If Image {emb_img_num} shows a heart-shaped / leaf-shaped (paan) or central ornamental motif, embroider that EXACT motif "
-            "centered neatly on the upper back of the saya (just below the back collar, between the shoulder blades, "
+            "centered neatly on the upper back of the saya (just below the back collar yoke, between the shoulder blades, "
             "appropriately sized ~12–16 cm and conforming naturally to the cloth folds). "
+            "CRITICAL ORIENTATION REQUIREMENT FOR THE BACK PAAN: The paan/heart motif MUST be oriented UPRIGHT like a classic heart (♥) — "
+            "with the TWO ROUNDED CURVED LOBES and top cleft at the TOP (closest to the back collar/shoulders) and the SINGLE SHARP POINTED TIP "
+            "pointing STRAIGHT DOWNWARD toward the waist/lower back. Even if the motif appears tilted or upside-down in Image "
+            f"{emb_img_num}, you MUST rotate it so the rounded lobes are at the TOP and the pointed tip points STRAIGHT DOWNWARD — NEVER upside-down like a spade (♠). "
             f"Also wrap the matching strip/border embroidery from Image {emb_img_num} cleanly across the back of the standing collar band "
             "and along the visible edges of both sleeve cuffs."
         )
@@ -871,12 +904,18 @@ async def upload_embroidery(
     }
     items.append(entry)
     _save_embroideries(items)
+    # Extract clean horizontal border strip + upright back paan ONCE (0 API calls)
+    strip_p, paan_p = await run_in_threadpool(_ensure_embroidery_assets, entry)
+    sv = int(strip_p.stat().st_mtime) if strip_p.is_file() else 0
+    pv = int(paan_p.stat().st_mtime) if paan_p.is_file() else 0
     return {
         "ok": True,
         "item": {
             **entry,
             "placement_label": EMB_PLACEMENTS[clean_placement],
             "image_url": f"/api/gemini/embroideries/{emb_id}/image",
+            "strip_url": f"/api/gemini/embroideries/{emb_id}/asset/strip?v={sv}",
+            "paan_url": f"/api/gemini/embroideries/{emb_id}/asset/paan?v={pv}",
         },
     }
 
@@ -928,12 +967,16 @@ def delete_embroidery(emb_id: str):
             kept.append(it)
     if not removed:
         raise HTTPException(404, "Embroidery design not found.")
-    p = EMB_DIR / removed["filename"]
-    if p.is_file():
-        try:
-            p.unlink()
-        except OSError:
-            pass
+    for p in (
+        EMB_DIR / removed["filename"],
+        EMB_DIR / f"{emb_id}_strip.png",
+        EMB_DIR / f"{emb_id}_paan.png",
+    ):
+        if p.is_file():
+            try:
+                p.unlink()
+            except OSError:
+                pass
     _save_embroideries(kept)
     return {"ok": True}
 
@@ -947,6 +990,56 @@ def get_embroidery_image(emb_id: str):
     if not p.is_file():
         raise HTTPException(404, "Embroidery image missing.")
     return FileResponse(p, media_type="image/jpeg")
+
+
+@router.get("/api/gemini/embroideries/{emb_id}/asset/{kind}")
+async def get_embroidery_asset(emb_id: str, kind: str):
+    if kind not in ("strip", "paan"):
+        raise HTTPException(404, "Unknown embroidery asset type.")
+    it = _find_embroidery(emb_id)
+    if not it:
+        raise HTTPException(404, "Embroidery design not found.")
+    strip_p, paan_p = await run_in_threadpool(_ensure_embroidery_assets, it)
+    p = strip_p if kind == "strip" else paan_p
+    if not p.is_file():
+        raise HTTPException(404, f"Embroidery {kind} asset unavailable.")
+    return FileResponse(p, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/gemini/embroideries/{emb_id}/flip-paan")
+async def flip_embroidery_paan(emb_id: str):
+    it = _find_embroidery(emb_id)
+    if not it:
+        raise HTTPException(404, "Embroidery design not found.")
+    _, paan_p = await run_in_threadpool(_ensure_embroidery_assets, it)
+    ok = await run_in_threadpool(lc.flip_paan_asset, paan_p)
+    if not ok:
+        raise HTTPException(400, "Could not flip paan motif.")
+    v = int(paan_p.stat().st_mtime)
+    return {"ok": True, "paan_url": f"/api/gemini/embroideries/{emb_id}/asset/paan?v={v}"}
+
+
+@router.post("/api/gemini/embroideries/{emb_id}/asset/{kind}")
+async def upload_embroidery_asset(emb_id: str, kind: str, image: UploadFile = File(...)):
+    if kind not in ("strip", "paan"):
+        raise HTTPException(400, "Asset kind must be 'strip' or 'paan'.")
+    it = _find_embroidery(emb_id)
+    if not it:
+        raise HTTPException(404, "Embroidery design not found.")
+    raw = await image.read(MAX_UPLOAD_BYTES + 1)
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Image exceeds 15 MB limit.")
+    try:
+        im = Image.open(io.BytesIO(raw))
+        im.load()
+        im = ImageOps.exif_transpose(im).convert("RGBA")
+        im.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
+    except Exception:
+        raise HTTPException(400, "Invalid image file.")
+    target = EMB_DIR / f"{emb_id}_{kind}.png"
+    im.save(target, format="PNG")
+    v = int(target.stat().st_mtime)
+    return {"ok": True, "url": f"/api/gemini/embroideries/{emb_id}/asset/{kind}?v={v}"}
 
 
 # ---------------------------------------------------------------------------
@@ -1143,27 +1236,201 @@ def reset_makhi_colors():
     return {"ok": True, "items": items}
 
 
+def _ensure_session_zones(session_id: str, meta: dict[str, Any]) -> dict[str, Any]:
+    """Ensure local garment zones exist for all views in meta.json (backfills older sessions automatically)."""
+    sdir = _session_dir(session_id)
+    zones = meta.setdefault("zones", {})
+    anchors = meta.setdefault("anchors", {})
+    changed = False
+    for view in meta.get("views", []):
+        if view not in zones:
+            bp = sdir / f"base_{view}.png"
+            if bp.is_file():
+                im = Image.open(bp).convert("RGB")
+                z = lc.detect_garment_zones(im, view)
+                zones[view] = z
+                anchors[view] = lc.zones_to_zoom_anchors(z, view)
+                changed = True
+    if changed:
+        _write_session_meta(session_id, meta)
+    return meta
+
+
+def _find_session_by_photo_hash(photo_hash: str, need_back: bool) -> Optional[dict[str, Any]]:
+    if not photo_hash:
+        return None
+    for sdir in sorted(SESSIONS_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        if not sdir.is_dir():
+            continue
+        mf = sdir / "meta.json"
+        if not mf.is_file():
+            continue
+        try:
+            meta = json.loads(mf.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if meta.get("photo_hash") != photo_hash:
+            continue
+        if not (sdir / "base_front.png").is_file():
+            continue
+        if need_back and not (sdir / "base_back.png").is_file():
+            continue
+        return _ensure_session_zones(meta["session_id"], meta)
+    return None
+
+
+@router.get("/api/gemini/sessions")
+def list_stored_sessions():
+    """List all stored dressed customer sessions so users can reopen them anytime with 0 API cost."""
+    out = []
+    for sdir in sorted(SESSIONS_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        if not sdir.is_dir():
+            continue
+        mf = sdir / "meta.json"
+        if not mf.is_file() or not (sdir / "base_front.png").is_file():
+            continue
+        try:
+            meta = json.loads(mf.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        sid = meta.get("session_id") or sdir.name
+        if not re.fullmatch(r"[a-f0-9]{16}", sid):
+            continue
+        latest = meta.get("latest_urls") or {}
+        base = meta.get("base_urls") or {}
+        thumb = latest.get("front") or base.get("front") or f"/api/gemini/session/{sid}/image/base_front"
+        zones = meta.get("zones") or {}
+        calibrated = any(bool((zones.get(v) or {}).get("calibrated")) for v in meta.get("views", []))
+        out.append(
+            {
+                "session_id": sid,
+                "label": meta.get("label") or f"Saved Look {sid[:6]}",
+                "created_at": meta.get("created_at", int(mf.stat().st_mtime)),
+                "views": meta.get("views", ["front"]),
+                "thumb_url": thumb,
+                "base_front_url": f"/api/gemini/session/{sid}/image/base_front",
+                "calibrated": calibrated,
+                "saved_state": meta.get("saved_state") or {},
+            }
+        )
+    return {"items": out[:40]}
+
+
+@router.get("/api/gemini/session/{session_id}")
+async def get_stored_session(session_id: str):
+    """Reload a permanently stored dressed session (0 API calls)."""
+    meta = _read_session_meta(session_id)
+    meta = await run_in_threadpool(_ensure_session_zones, session_id, meta)
+    return meta
+
+
+@router.post("/api/gemini/session/{session_id}/label")
+def rename_stored_session(session_id: str, label: str = Form(...)):
+    meta = _read_session_meta(session_id)
+    clean = label.strip()[:60]
+    if not clean:
+        raise HTTPException(400, "Label cannot be empty.")
+    meta["label"] = clean
+    _write_session_meta(session_id, meta)
+    return {"ok": True, "label": clean}
+
+
+@router.delete("/api/gemini/session/{session_id}")
+def delete_stored_session(session_id: str):
+    sdir = _session_dir(session_id)
+    shutil.rmtree(sdir, ignore_errors=True)
+    return {"ok": True}
+
+
+@router.post("/api/gemini/session/{session_id}/zones")
+def save_session_zones(
+    session_id: str,
+    view: str = Form(...),
+    zones_json: str = Form(...),
+):
+    """Save 1-time calibrated garment zone coordinates (collar, cuffs, upper-chest makhi, back paan)."""
+    if view not in ("front", "back"):
+        raise HTTPException(400, "View must be 'front' or 'back'.")
+    meta = _read_session_meta(session_id)
+    try:
+        z = json.loads(zones_json)
+        if not isinstance(z, dict):
+            raise ValueError("Zones must be a JSON object")
+    except Exception as e:
+        raise HTTPException(422, f"Invalid zones payload: {e}")
+
+    z["calibrated"] = True
+    meta.setdefault("zones", {})[view] = z
+    meta.setdefault("anchors", {})[view] = lc.zones_to_zoom_anchors(z, view)
+    _write_session_meta(session_id, meta)
+    return {"ok": True, "zones": z, "anchors": meta["anchors"][view]}
+
+
+@router.post("/api/gemini/session/{session_id}/zones/reset")
+async def reset_session_zones(session_id: str, view: str = Form(...)):
+    """Re-run automatic local zone detection for the specified view (0 API calls)."""
+    if view not in ("front", "back"):
+        raise HTTPException(400, "View must be 'front' or 'back'.")
+    meta = _read_session_meta(session_id)
+    sdir = _session_dir(session_id)
+    bp = sdir / f"base_{view}.png"
+    if not bp.is_file():
+        raise HTTPException(404, "Base image not found.")
+    z = await run_in_threadpool(lambda: lc.detect_garment_zones(Image.open(bp).convert("RGB"), view))
+    meta.setdefault("zones", {})[view] = z
+    meta.setdefault("anchors", {})[view] = lc.zones_to_zoom_anchors(z, view)
+    _write_session_meta(session_id, meta)
+    return {"ok": True, "zones": z, "anchors": meta["anchors"][view]}
+
+
 @router.post("/api/gemini/session/dress")
 async def create_dressed_session(
     front_photo: UploadFile = File(...),
     back_photo: Optional[UploadFile] = File(None),
+    label: str = Form(""),
+    skip_ai_dress: bool = Form(False),
+    reuse_existing: bool = Form(True),
 ):
-    if not _get_api_key():
-        raise HTTPException(
-            503,
-            "Gemini API key not set. Open 'Setup & API Key' in the top bar and paste your Gemini API key.",
-        )
-
-    master_front_path = _master_path("front")
-    if not master_front_path.is_file():
-        raise HTTPException(
-            400,
-            "Master Kurta Saya outfit image is missing. Upload the master outfit in 'Setup & API Key'.",
-        )
-    master_back_path = _master_path("back")
-
     front_im = await _read_uploaded_image(front_photo, max_side=1536)
     back_im = await _read_uploaded_image(back_photo, max_side=1536) if back_photo else None
+
+    # Compute photo fingerprint so re-uploading the same customer reuses the stored dressed image (0 API calls!)
+    hasher = hashlib.sha256()
+    hasher.update(front_im.resize((128, 128)).tobytes())
+    if back_im is not None:
+        hasher.update(b"|BACK|")
+        hasher.update(back_im.resize((128, 128)).tobytes())
+    hasher.update(b"|DIRECT" if skip_ai_dress else b"|AI")
+    photo_hash = hasher.hexdigest()[:16]
+
+    if reuse_existing:
+        existing = await run_in_threadpool(_find_session_by_photo_hash, photo_hash, back_im is not None)
+        if existing is not None:
+            return {**existing, "reused": True}
+
+    if not skip_ai_dress:
+        if not _get_api_key():
+            raise HTTPException(
+                503,
+                "Gemini API key not set. Open 'Setup & API Key' in the top bar and paste your Gemini API key.",
+            )
+        master_front_path = _master_path("front")
+        if not master_front_path.is_file():
+            raise HTTPException(
+                400,
+                "Master Kurta Saya outfit image is missing. Upload the master outfit in 'Setup & API Key'.",
+            )
+        master_back_path = _master_path("back")
+        master_front_im = Image.open(master_front_path).convert("RGB")
+        master_back_im = (
+            Image.open(master_back_path).convert("RGB")
+            if master_back_path.is_file()
+            else master_front_im
+        )
+    else:
+        master_back_path = _master_path("back")
+        master_front_im = None
+        master_back_im = None
 
     session_id = uuid.uuid4().hex[:16]
     sdir = SESSIONS_DIR / session_id
@@ -1174,60 +1441,65 @@ async def create_dressed_session(
     if back_im is not None:
         back_im.save(sdir / "original_back.jpg", format="JPEG", quality=93)
 
-    master_front_im = Image.open(master_front_path).convert("RGB")
-    master_back_im = (
-        Image.open(master_back_path).convert("RGB")
-        if master_back_path.is_file()
-        else master_front_im
-    )
-
-    def _dress_view(view: str, cust_im: Image.Image, ref_im: Image.Image) -> tuple[Image.Image, dict[str, dict[str, float]]]:
-        ar = _closest_aspect_ratio(cust_im.width, cust_im.height)
-        prompt = _build_dress_prompt(view, has_back_master=master_back_path.is_file())
-        dressed = _call_gemini_image(prompt, [cust_im, ref_im], aspect_ratio=ar)
-        anchors = _detect_zoom_anchors(dressed, view)
-        return dressed, anchors
+    def _prepare_view(view: str, cust_im: Image.Image, ref_im: Optional[Image.Image]):
+        if skip_ai_dress:
+            dressed = cust_im.copy()
+        else:
+            ar = _closest_aspect_ratio(cust_im.width, cust_im.height)
+            prompt = _build_dress_prompt(view, has_back_master=master_back_path.is_file())
+            assert ref_im is not None
+            dressed = _call_gemini_image(prompt, [cust_im, ref_im], aspect_ratio=ar)
+        zones = lc.detect_garment_zones(dressed, view)
+        anchors = lc.zones_to_zoom_anchors(zones, view)
+        return dressed, zones, anchors
 
     try:
-        dressed_front, front_anchors = await run_in_threadpool(
-            _dress_view, "front", front_im, master_front_im
+        dressed_front, front_zones, front_anchors = await run_in_threadpool(
+            _prepare_view, "front", front_im, master_front_im
         )
         dressed_front.save(sdir / "base_front.png", format="PNG")
 
         views = ["front"]
+        zones_map: dict[str, Any] = {"front": front_zones}
         anchors: dict[str, Any] = {"front": front_anchors}
         base_urls = {"front": f"/api/gemini/session/{session_id}/image/base_front"}
         original_urls = {"front": f"/api/gemini/session/{session_id}/image/original_front"}
         latest_urls = {"front": base_urls["front"]}
 
         if back_im is not None:
-            dressed_back, back_anchors = await run_in_threadpool(
-                _dress_view, "back", back_im, master_back_im
+            dressed_back, back_zones, back_anchors = await run_in_threadpool(
+                _prepare_view, "back", back_im, master_back_im
             )
             dressed_back.save(sdir / "base_back.png", format="PNG")
             views.append("back")
+            zones_map["back"] = back_zones
             anchors["back"] = back_anchors
             base_urls["back"] = f"/api/gemini/session/{session_id}/image/base_back"
             original_urls["back"] = f"/api/gemini/session/{session_id}/image/original_back"
             latest_urls["back"] = base_urls["back"]
 
+        clean_label = label.strip()[:60] or time.strftime("Customer %d %b · %I:%M %p")
         meta = {
             "session_id": session_id,
+            "label": clean_label,
+            "photo_hash": photo_hash,
             "created_at": int(time.time()),
-            "model": _get_model(),
+            "model": "local-direct" if skip_ai_dress else _get_model(),
             "views": views,
+            "zones": zones_map,
             "anchors": anchors,
             "base_urls": base_urls,
             "original_urls": original_urls,
             "latest_urls": latest_urls,
+            "saved_state": {"fabric_id": "", "embroidery_id": "", "makhi_color": "", "makhi_color_name": "Plain White"},
         }
         (sdir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-        return meta
+        return {**meta, "reused": False}
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(
-            502, f"Gemini virtual try-on failed: {type(e).__name__}: {str(e)[:280]}"
+            502, f"Virtual try-on failed: {type(e).__name__}: {str(e)[:280]}"
         )
 
 
@@ -1239,6 +1511,7 @@ async def customize_session(
     embroidery_id: str = Form(""),
     makhi_color: str = Form(""),
     makhi_color_name: str = Form(""),
+    engine: str = Form("local"),
     force: bool = Form(False),
 ):
     if view not in ("front", "back"):
@@ -1256,16 +1529,24 @@ async def customize_session(
     emb_id = embroidery_id.strip()
     color = makhi_color.strip()
     color_name = makhi_color_name.strip()[:40]
+    chosen_engine = "gemini" if engine.strip().lower() == "gemini" else "local"
 
     if color and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise HTTPException(422, "Makhi color must be a valid hex code like #7A3E26.")
 
-    # Plain base look (no fabric, no embroidery, no makhi color) -> instant base image!
+    meta["saved_state"] = {
+        "fabric_id": fab_id,
+        "embroidery_id": emb_id,
+        "makhi_color": color.upper(),
+        "makhi_color_name": color_name or ("Plain White" if not color else color.upper()),
+    }
+
+    # Plain base look (no fabric, no embroidery, no makhi color) -> instant stored base image!
     if not fab_id and not emb_id and not color:
         url = f"/api/gemini/session/{session_id}/image/base_{view}"
         meta.setdefault("latest_urls", {})[view] = url
         _write_session_meta(session_id, meta)
-        return {"ok": True, "cached": True, "image_url": url, "view": view}
+        return {"ok": True, "cached": True, "engine_used": "local", "api_called": False, "image_url": url, "view": view}
 
     fab_item = None
     if fab_id:
@@ -1279,9 +1560,105 @@ async def customize_session(
         if not emb_item:
             raise HTTPException(404, "Selected embroidery design no longer exists.")
 
+    # ------------------------------------------------------------------
+    # ZERO-API LOCAL ENGINE (default for Makhi color & Embroidery swaps!)
+    # ------------------------------------------------------------------
+    if chosen_engine == "local":
+        meta = await run_in_threadpool(_ensure_session_zones, session_id, meta)
+        zones = meta.get("zones", {}).get(view) or {}
+
+        # Determine base image: either plain dressed base OR cached fabric base (if fabric was selected)
+        source_base_path = base_path
+        api_called = False
+        if fab_item is not None:
+            # Check if plain fabric base is already cached on disk; only call Gemini ONCE per fabric!
+            fab_base_path = sdir / "renders" / f"fabbase_{fab_id}_{view}.png"
+            if not fab_base_path.is_file():
+                if not _get_api_key():
+                    raise HTTPException(
+                        503,
+                        "Applying a brand-new Fabric requires a 1-time Gemini API call (then cached forever). "
+                        "Embroidery & Makhi changes remain 100% free locally.",
+                    )
+                def _gen_fabric_base() -> Image.Image:
+                    b_im = Image.open(base_path).convert("RGB")
+                    f_im = Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB")
+                    prompt = _build_customize_prompt(
+                        view=view,
+                        embroidery_name=None,
+                        makhi_color=None,
+                        makhi_color_name=None,
+                        fabric_name=fab_item["name"],
+                        fabric_category=fab_item["category"],
+                        fabric_notes=fab_item.get("notes"),
+                    )
+                    ar = _closest_aspect_ratio(b_im.width, b_im.height)
+                    return _call_gemini_image(prompt, [b_im, f_im], aspect_ratio=ar)
+
+                fab_im = await run_in_threadpool(_gen_fabric_base)
+                fab_im.save(fab_base_path, format="PNG")
+                api_called = True
+            source_base_path = fab_base_path
+
+        strip_p: Optional[Path] = None
+        paan_p: Optional[Path] = None
+        asset_stamp = "0"
+        if emb_item is not None:
+            strip_p, paan_p = await run_in_threadpool(_ensure_embroidery_assets, emb_item)
+            sm = int(strip_p.stat().st_mtime) if strip_p.is_file() else 0
+            pm = int(paan_p.stat().st_mtime) if paan_p.is_file() else 0
+            asset_stamp = f"{sm}:{pm}:{emb_item.get('placement', 'both')}"
+
+        zones_hash = hashlib.sha256(json.dumps(zones, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+        cache_src = f"LOCAL_V2|{session_id}|{view}|{fab_id}|{emb_id}|{asset_stamp}|{color.upper()}|{zones_hash}"
+        render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
+        render_path = sdir / "renders" / f"{render_key}.png"
+
+        if render_path.is_file() and not force:
+            url = f"/api/gemini/session/{session_id}/render/{render_key}"
+            meta.setdefault("latest_urls", {})[view] = url
+            _write_session_meta(session_id, meta)
+            return {
+                "ok": True,
+                "cached": True,
+                "engine_used": "local",
+                "api_called": api_called,
+                "image_url": url,
+                "view": view,
+            }
+
+        def _run_local() -> Image.Image:
+            src_im = Image.open(source_base_path).convert("RGB")
+            return lc.render_local_customization(
+                base_img=src_im,
+                view=view,
+                zones=zones,
+                strip_path=strip_p,
+                paan_path=paan_p,
+                makhi_color=color.upper() if color else None,
+                emb_placement=emb_item.get("placement", "both") if emb_item else "both",
+            )
+
+        out_im = await run_in_threadpool(_run_local)
+        out_im.save(render_path, format="PNG")
+        url = f"/api/gemini/session/{session_id}/render/{render_key}"
+        meta.setdefault("latest_urls", {})[view] = url
+        _write_session_meta(session_id, meta)
+        return {
+            "ok": True,
+            "cached": False,
+            "engine_used": "local",
+            "api_called": api_called,
+            "image_url": url,
+            "view": view,
+        }
+
+    # ------------------------------------------------------------------
+    # OPTIONAL GEMINI AI ENGINE (only when user explicitly clicks AI Polish!)
+    # ------------------------------------------------------------------
     model = _get_model()
     size = _get_image_size()
-    cache_src = f"{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}"
+    cache_src = f"AI_V2|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}"
     render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
     render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -1289,7 +1666,7 @@ async def customize_session(
         url = f"/api/gemini/session/{session_id}/render/{render_key}"
         meta.setdefault("latest_urls", {})[view] = url
         _write_session_meta(session_id, meta)
-        return {"ok": True, "cached": True, "image_url": url, "view": view}
+        return {"ok": True, "cached": True, "engine_used": "gemini", "api_called": False, "image_url": url, "view": view}
 
     if not _get_api_key():
         raise HTTPException(503, "Gemini API key not configured.")
@@ -1319,7 +1696,7 @@ async def customize_session(
         url = f"/api/gemini/session/{session_id}/render/{render_key}"
         meta.setdefault("latest_urls", {})[view] = url
         _write_session_meta(session_id, meta)
-        return {"ok": True, "cached": False, "image_url": url, "view": view}
+        return {"ok": True, "cached": False, "engine_used": "gemini", "api_called": True, "image_url": url, "view": view}
     except HTTPException:
         raise
     except Exception as e:

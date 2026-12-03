@@ -951,6 +951,165 @@
   .toast.show { opacity: 1; transform: translateY(0); }
   .toast.err { border-color: var(--err); color: #ffd4d3; }
 
+  /* Saved Looks Strip & Modal */
+  .saved-looks-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .saved-looks-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .saved-looks-head strong { font-size: 13.5px; color: var(--gold); }
+  .saved-strip {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .saved-item {
+    position: relative;
+    flex: 0 0 92px;
+    background: #121d19;
+    border: 2px solid var(--border);
+    border-radius: 11px;
+    padding: 5px;
+    text-align: center;
+    cursor: pointer;
+    transition: 0.16s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .saved-item:hover { border-color: var(--gold); transform: translateY(-1px); }
+  .saved-item.active { border-color: var(--ok); box-shadow: 0 0 0 2px rgba(56, 180, 115, 0.25); }
+  .saved-item img {
+    width: 100%;
+    aspect-ratio: 3/4;
+    object-fit: cover;
+    border-radius: 7px;
+    background: #0a120f;
+  }
+  .saved-item .lbl {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--cream);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .saved-del {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(17, 28, 24, 0.88);
+    color: #ffb4b4;
+    font-size: 11px;
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    transition: 0.15s;
+  }
+  .saved-item:hover .saved-del { opacity: 1; }
+
+  /* Zero-API Local Badge */
+  .mode-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(56, 180, 115, 0.16);
+    border: 1px solid rgba(56, 180, 115, 0.45);
+    color: #8ee5b6;
+  }
+  .mode-badge.ai {
+    background: rgba(207, 163, 87, 0.18);
+    border-color: rgba(207, 163, 87, 0.5);
+    color: var(--gold);
+  }
+
+  /* Extracted Strip + Upright Paan Preview Bar */
+  .asset-preview-bar {
+    background: #121e1a;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .asset-preview-bar.show { display: flex; }
+  .asset-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .asset-chip {
+    flex: 1;
+    background: #1a2a24;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 6px;
+    text-align: center;
+  }
+  .asset-chip small { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 4px; }
+  .asset-chip img {
+    max-width: 100%;
+    height: 44px;
+    object-fit: contain;
+    background: repeating-conic-gradient(#243830 0% 25%, #1c2c25 0% 50%) 50% / 10px 10px;
+    border-radius: 6px;
+    padding: 2px;
+  }
+
+  /* Interactive Zone Calibration SVG Overlay */
+  .zone-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    display: none;
+    z-index: 8;
+  }
+  .zone-svg.active {
+    display: block;
+    pointer-events: auto;
+  }
+  .zone-toolbar {
+    position: absolute;
+    top: 66px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(17, 28, 24, 0.94);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--gold);
+    border-radius: 14px;
+    padding: 8px 14px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    z-index: 15;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    flex-wrap: wrap;
+    max-width: calc(100% - 32px);
+  }
+  .zone-toolbar.open { display: flex; }
+  .zone-toolbar small { color: #ecd099; font-size: 12.5px; font-weight: 600; }
+
   @media (max-width: 960px) {
     html, body { overflow: auto; }
     .app { height: auto; min-height: 100vh; }
@@ -973,6 +1132,7 @@
       </div>
     </div>
     <div class="header-actions">
+      <button class="pill" id="btn-saved-looks">📂 Saved Looks</button>
       <button class="pill" id="btn-new-session" style="display:none">↻ New Customer</button>
       <a class="pill" href="/admin" style="text-decoration:none">⚙ Admin Panel</a>
       <button class="pill" id="btn-api-status">
@@ -1062,21 +1222,37 @@
           </div>
         </div>
 
+        <!-- Saved Dressed Looks Strip (Zero-API Reload!) -->
+        <div class="saved-looks-box" id="capture-saved-box" style="display:none">
+          <div class="saved-looks-head">
+            <strong>📂 Stored Dressed Photos (Reopen Free · 0 API)</strong>
+            <small style="color:var(--muted);font-size:11.5px">Click any saved look</small>
+          </div>
+          <div class="saved-strip" id="capture-saved-strip"></div>
+        </div>
+
         <!-- Master Outfit Preview -->
         <div class="master-strip">
           <img id="master-thumb" alt="Master Outfit">
           <div class="info">
             <strong>Master Kurta Saya Outfit</strong>
-            <small id="master-status">Ready — will dress your photo in this outfit via Gemini</small>
+            <small id="master-status">Ready — dresses once via Gemini, then stores permanently</small>
           </div>
           <button class="btn sm" id="btn-change-master">Change</button>
         </div>
 
-        <div class="status-box" id="capture-status">Capture or upload your Front (and Back) photo, then press Dress in Kurta Saya.</div>
+        <input class="field" type="text" id="customer-label" placeholder="Optional customer / model name (saved for reuse, e.g. Shop Model)" maxlength="60">
 
-        <button class="btn primary lg" id="btn-dress" disabled>
-          ✦ Dress in Kurta Saya (Gemini Try-On)
-        </button>
+        <div class="status-box" id="capture-status">Capture or upload your Front (and Back) photo. Once dressed, it is stored permanently — changing Makhi color &amp; Embroidery uses 0 API calls!</div>
+
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn primary lg" id="btn-dress" disabled>
+            ✦ Dress in Kurta Saya (1× Gemini · Stored Permanently)
+          </button>
+          <button class="btn sm" id="btn-dress-direct" disabled title="Use your uploaded photo directly without calling Gemini (if already wearing plain white Kurta Saya)">
+            ⚡ Already Wearing Kurta Saya — Skip AI Dress (100% Free)
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -1087,9 +1263,12 @@
       <!-- Left Main Showcase Viewport -->
       <div class="stage-wrap">
         <div class="stage-top-bar">
-          <div class="focus-indicator" id="focus-indicator">
-            <span class="focus-dot-color" id="focus-color-dot"></span>
-            <span id="focus-text">✦ Full Length View</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="focus-indicator" id="focus-indicator">
+              <span class="focus-dot-color" id="focus-color-dot"></span>
+              <span id="focus-text">✦ Full Length View</span>
+            </div>
+            <span class="mode-badge" id="mode-badge">⚡ Instant Local · 0 API</span>
           </div>
 
           <div class="view-switcher">
@@ -1098,9 +1277,18 @@
           </div>
         </div>
 
+        <!-- 1-Time Interactive Zone Adjustment Bar -->
+        <div class="zone-toolbar" id="zone-toolbar">
+          <small>🎯 Drag dots to align Collar, Cuffs, Upper Makhi &amp; Back Paan (1-time setup)</small>
+          <button class="btn primary sm" id="btn-save-zones">✓ Save Zones</button>
+          <button class="btn sm" id="btn-reset-zones">↺ Auto Reset</button>
+          <button class="btn sm" id="btn-cancel-zones">Cancel</button>
+        </div>
+
         <div class="viewport" id="viewport">
           <div class="zoom-stage" id="zoom-stage">
             <img id="stage-img" alt="Virtual Try-On Look">
+            <svg class="zone-svg" id="zone-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
             <div class="anchor-pulse" id="anchor-pulse"></div>
           </div>
         </div>
@@ -1109,7 +1297,7 @@
           <div class="loading-card">
             <div class="spinner"></div>
             <div>
-              <strong style="display:block;color:var(--gold)" id="loading-title">Updating with Gemini…</strong>
+              <strong style="display:block;color:var(--gold)" id="loading-title">Updating…</strong>
               <small style="color:var(--muted)" id="loading-sub">Applying your selected embroidery &amp; makhi detail</small>
             </div>
           </div>
@@ -1120,6 +1308,8 @@
           <button class="z-btn active" id="z-full">Full View</button>
           <button class="z-btn" id="z-emb">✦ Embroidery Zoom</button>
           <button class="z-btn" id="z-makhi">✦ Makhi Zoom</button>
+          <div class="z-sep"></div>
+          <button class="z-btn" id="z-adjust" title="Align collar, cuffs, upper makhi &amp; back paan once">🎯 Adjust Zones</button>
           <div class="z-sep"></div>
           <button class="z-btn" id="z-out" title="Zoom out">−</button>
           <span class="z-val" id="z-label">1.0×</span>
@@ -1140,7 +1330,25 @@
         <!-- TAB 1: EMBROIDERY DESIGNS -->
         <div class="tab-body active" id="tab-embroidery">
           <div class="hint-banner">
-            Click any embroidery design below to apply it on the collar / back motif and <strong>auto-zoom</strong> to showcase the stitchwork. Manage all designs in <a href="/admin" style="color:var(--gold);font-weight:700">Admin Panel</a>.
+            ⚡ <strong>Instant Local Mode (0 API cost):</strong> Click any embroidery design to apply it directly on the collar, cuffs &amp; upright back paan (♥). Use <strong>🎯 Adjust Zones</strong> once if you want to fine-tune placement.
+          </div>
+
+          <!-- Extracted Collar Strip & Upright Paan Preview -->
+          <div class="asset-preview-bar" id="emb-asset-bar">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <strong style="font-size:12px;color:var(--gold)">Extracted Local Motifs</strong>
+              <button class="btn sm" id="btn-flip-paan" title="Rotate back paan 180° if needed" style="padding:4px 9px;font-size:11.5px">↻ Flip Paan 180°</button>
+            </div>
+            <div class="asset-preview-row">
+              <div class="asset-chip">
+                <small>Collar &amp; Cuff Strip</small>
+                <img id="asset-strip-img" alt="Strip">
+              </div>
+              <div class="asset-chip">
+                <small>Back Paan (Upright ♥)</small>
+                <img id="asset-paan-img" alt="Paan">
+              </div>
+            </div>
           </div>
 
           <!-- Upload New Embroidery Design -->
@@ -1162,7 +1370,7 @@
         <!-- TAB 2: MAKHI COLOR -->
         <div class="tab-body" id="tab-makhi">
           <div class="hint-banner">
-            Choose a <strong>Makhi</strong> thread color below — the showcase automatically zooms onto the saya edges &amp; collar piping.
+            ⚡ <strong>Instant Local Mode (0 API cost):</strong> Change Makhi colors unlimited times for free! Applied cleanly on the upper chest saya edges, inner kurta placket &amp; cuff rims (never down to the bottom hem).
           </div>
 
           <div class="swatch-grid" id="makhi-swatches"></div>
@@ -1173,14 +1381,14 @@
               <input type="color" id="makhi-picker" value="#7A3E26">
               <input class="field" type="text" id="makhi-hex" value="#7A3E26" maxlength="7" style="flex:1;font-family:monospace">
             </div>
-            <button class="btn primary sm" id="btn-apply-custom-makhi">Apply Custom Makhi Color</button>
+            <button class="btn primary sm" id="btn-apply-custom-makhi">Apply Custom Makhi Color (Free)</button>
           </div>
         </div>
 
         <!-- TAB 3: FABRICS -->
         <div class="tab-body" id="tab-fabric">
           <div class="hint-banner">
-            Pick a <strong>Fabric</strong> swatch uploaded in the <a href="/admin" style="color:var(--gold);font-weight:700">Admin Panel</a> to preview different cotton, lawn, or linen weaves.
+            Pick a <strong>Fabric</strong> swatch uploaded in the <a href="/admin" style="color:var(--gold);font-weight:700">Admin Panel</a>. Each fabric renders once via Gemini and is cached permanently — Embroidery &amp; Makhi still apply locally on top for free!
           </div>
           <div class="emb-grid" id="fabric-grid"></div>
         </div>
@@ -1199,6 +1407,9 @@
             <span>Makhi Color:</span>
             <span class="summary-pill" id="sum-makhi">Plain White</span>
           </div>
+          <button class="btn sm" id="btn-ai-polish" style="width:100%;border-color:rgba(207,163,87,0.45);color:#ecd099" title="Optional: Re-render this exact final look with Gemini AI (uses 1 API call)">
+            ✨ Optional: AI Polish This Look (1 Gemini Call)
+          </button>
           <div class="footer-btns">
             <a class="btn" id="btn-download" download="kurta-saya-look.png" style="text-decoration:none">⬇ Save Image</a>
             <button class="btn primary" id="btn-qr">📱 QR Share</button>
@@ -1280,6 +1491,20 @@
   </div>
 </div>
 
+<!-- ==================== SAVED DRESSED LOOKS MODAL ==================== -->
+<div class="modal-bg" id="modal-saved">
+  <div class="modal" style="max-width:680px">
+    <div class="modal-head">
+      <h2>📂 Saved Dressed Looks (0 API Reload)</h2>
+      <button class="close-x" id="btn-close-saved">✕</button>
+    </div>
+    <p style="color:var(--muted);margin:0 0 14px;font-size:13.5px">
+      Every dressed customer photo is stored permanently on disk. Click any look below to reopen and try unlimited Embroidery designs &amp; Makhi colors with <strong>0 Gemini API calls</strong>.
+    </p>
+    <div id="modal-saved-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:12px"></div>
+  </div>
+</div>
+
 <!-- ==================== BUSY DRESSING OVERLAY ==================== -->
 <div class="busy-overlay" id="busy-overlay">
   <div class="spinner" style="width:46px;height:46px;border-width:4px"></div>
@@ -1327,7 +1552,12 @@ const state = {
 
   // Active try-on session
   sessionId: null,
+  sessionLabel: '',
+  storedSessions: [],
   views: [],
+  zones: {},
+  editingZones: false,
+  draftZones: null,
   anchors: {},
   baseUrls: {},
   originalUrls: {},
@@ -1495,6 +1725,7 @@ function updateCaptureChips() {
 
 function refreshDressReady() {
   $('btn-dress').disabled = !state.frontBlob;
+  if ($('btn-dress-direct')) $('btn-dress-direct').disabled = !state.frontBlob;
 }
 
 function setSlotPhoto(side, blob) {
@@ -1705,45 +1936,183 @@ $('btn-load-sample').onclick = async () => {
   }
 };
 
-// ==================== DRESS SESSION (GEMINI BASE TRY-ON) ====================
+// ==================== STORED SESSIONS (0-API PERSISTENCE) ====================
 
-$('btn-dress').onclick = async () => {
+async function loadStoredSessions() {
+  try {
+    const data = await apiJson('/api/gemini/sessions');
+    state.storedSessions = data.items || [];
+    renderSavedLooks();
+  } catch (_) {}
+}
+
+function renderSavedLooks() {
+  const list = state.storedSessions || [];
+  const box = $('capture-saved-box');
+  const strip = $('capture-saved-strip');
+  const grid = $('modal-saved-grid');
+
+  if (box && strip) {
+    box.style.display = list.length ? 'flex' : 'none';
+    strip.innerHTML = '';
+    for (const s of list) {
+      const card = document.createElement('div');
+      card.className = 'saved-item' + (state.sessionId === s.session_id ? ' active' : '');
+      card.innerHTML = `
+        <img src="${s.thumb_url}" alt="">
+        <div class="lbl"></div>
+        <span class="saved-del" title="Delete saved look">✕</span>
+      `;
+      card.querySelector('.lbl').textContent = s.label || s.session_id.slice(0, 6);
+      card.onclick = e => {
+        if (e.target.classList.contains('saved-del')) return;
+        openStoredSession(s.session_id);
+      };
+      card.querySelector('.saved-del').onclick = async e => {
+        e.stopPropagation();
+        if (!confirm(`Delete stored look "${s.label}"?`)) return;
+        await deleteStoredSession(s.session_id);
+      };
+      strip.appendChild(card);
+    }
+  }
+
+  if (grid) {
+    grid.innerHTML = '';
+    if (!list.length) {
+      grid.innerHTML = '<div style="grid-column:1/-1;color:var(--muted);text-align:center;padding:24px">No stored dressed photos yet. Dress a customer once to save permanently!</div>';
+    } else {
+      for (const s of list) {
+        const card = document.createElement('div');
+        card.className = 'saved-item' + (state.sessionId === s.session_id ? ' active' : '');
+        card.style.flex = 'unset';
+        const viewsBadge = (s.views || []).includes('back') ? 'Front + Back' : 'Front';
+        card.innerHTML = `
+          <img src="${s.thumb_url}" alt="">
+          <div class="lbl" style="font-size:12px"></div>
+          <small style="font-size:10px;color:var(--muted)">${viewsBadge}${s.calibrated ? ' · ✓ Zones' : ''}</small>
+          <span class="saved-del" title="Delete saved look">✕</span>
+        `;
+        card.querySelector('.lbl').textContent = s.label || s.session_id.slice(0, 6);
+        card.onclick = e => {
+          if (e.target.classList.contains('saved-del')) return;
+          $('modal-saved').classList.remove('open');
+          openStoredSession(s.session_id);
+        };
+        card.querySelector('.saved-del').onclick = async e => {
+          e.stopPropagation();
+          if (!confirm(`Delete stored look "${s.label}"?`)) return;
+          await deleteStoredSession(s.session_id);
+        };
+        grid.appendChild(card);
+      }
+    }
+  }
+}
+
+async function deleteStoredSession(sessionId) {
+  try {
+    await apiJson(`/api/gemini/session/${sessionId}`, { method: 'DELETE' });
+    if (localStorage.getItem('bohra_last_session') === sessionId) {
+      localStorage.removeItem('bohra_last_session');
+    }
+    if (state.sessionId === sessionId) {
+      state.sessionId = null;
+      $('screen-studio').classList.remove('active');
+      $('screen-capture').classList.add('active');
+      $('btn-new-session').style.display = 'none';
+    }
+    await loadStoredSessions();
+    toast('Stored look deleted');
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function hydrateSessionData(data) {
+  state.sessionId = data.session_id;
+  state.sessionLabel = data.label || '';
+  state.views = data.views || ['front'];
+  state.zones = data.zones || {};
+  state.anchors = data.anchors || {};
+  state.baseUrls = data.base_urls || {};
+  state.originalUrls = data.original_urls || {};
+  state.currentUrls = { ...(data.base_urls || {}), ...(data.latest_urls || {}) };
+  state.currentView = 'front';
+  const saved = data.saved_state || {};
+  state.selectedFabricId = saved.fabric_id || '';
+  state.selectedEmbroideryId = saved.embroidery_id || '';
+  state.selectedMakhiHex = saved.makhi_color || '';
+  state.selectedMakhiName = saved.makhi_color_name || (saved.makhi_color ? saved.makhi_color : 'Plain White');
+  if (state.selectedMakhiHex) {
+    $('makhi-picker').value = state.selectedMakhiHex;
+    $('makhi-hex').value = state.selectedMakhiHex;
+  }
+  try { localStorage.setItem('bohra_last_session', data.session_id); } catch (_) {}
+}
+
+async function openStoredSession(sessionId, silent = false) {
+  try {
+    const data = await apiJson(`/api/gemini/session/${sessionId}`);
+    stopCamera();
+    closeZoneEditor(false);
+    hydrateSessionData(data);
+    enterStudioScreen();
+    renderSavedLooks();
+    if (!silent) toast(`Loaded "${state.sessionLabel || 'Stored Look'}" instantly (0 API calls)`);
+  } catch (e) {
+    if (!silent) toast(e.message, true);
+  }
+}
+
+$('btn-saved-looks').onclick = async () => {
+  await loadStoredSessions();
+  $('modal-saved').classList.add('open');
+};
+$('btn-close-saved').onclick = () => $('modal-saved').classList.remove('open');
+$('modal-saved').onclick = e => { if (e.target === $('modal-saved')) $('modal-saved').classList.remove('open'); };
+
+// ==================== DRESS SESSION (GEMINI BASE TRY-ON OR DIRECT FREE) ====================
+
+async function runDressSession(skipAi = false) {
   if (!state.frontBlob) return;
-  if (!state.config?.configured) {
+  if (!skipAi && !state.config?.configured) {
     $('modal-setup').classList.add('open');
-    toast('Please enter your Gemini API key first.', true);
+    toast('Please enter your Gemini API key first, or click "Already Wearing Kurta Saya (Free)".', true);
     return;
   }
 
   stopCamera();
-  $('busy-title').textContent = state.backBlob
-    ? 'Dressing Front & Back in Kurta Saya…'
-    : 'Dressing you in your Kurta Saya…';
-  $('busy-sub').textContent = 'Gemini is fitting the master Kurta Saya onto your photo. This usually takes 15–35 seconds.';
+  $('busy-title').textContent = skipAi
+    ? 'Preparing Your Stored Look (Free · 0 API)…'
+    : (state.backBlob ? 'Dressing Front & Back in Kurta Saya…' : 'Dressing you in your Kurta Saya…');
+  $('busy-sub').textContent = skipAi
+    ? 'Storing your photo locally and auto-detecting collar, cuffs, upper-chest makhi & back paan zones.'
+    : 'Gemini is fitting the master Kurta Saya ONCE and storing it permanently. Future Makhi & Embroidery changes will be 100% local (0 API)!';
   $('busy-overlay').classList.add('open');
   $('capture-status').className = 'status-box';
-  $('capture-status').textContent = 'Sending to Gemini…';
+  $('capture-status').textContent = skipAi ? 'Detecting garment zones locally…' : 'Sending to Gemini (1-time dress)…';
 
   try {
     const fd = new FormData();
     fd.append('front_photo', state.frontBlob, 'front.jpg');
     if (state.backBlob) fd.append('back_photo', state.backBlob, 'back.jpg');
+    const lbl = ($('customer-label')?.value || '').trim();
+    if (lbl) fd.append('label', lbl);
+    fd.append('skip_ai_dress', skipAi ? 'true' : 'false');
+    fd.append('reuse_existing', 'true');
 
     const data = await apiJson('/api/gemini/session/dress', { method: 'POST', body: fd });
-    state.sessionId = data.session_id;
-    state.views = data.views || ['front'];
-    state.anchors = data.anchors || {};
-    state.baseUrls = data.base_urls || {};
-    state.originalUrls = data.original_urls || {};
-    state.currentUrls = { ...state.baseUrls };
-    state.currentView = 'front';
-    state.selectedFabricId = '';
-    state.selectedEmbroideryId = '';
-    state.selectedMakhiHex = '';
-    state.selectedMakhiName = 'Plain White';
-
+    hydrateSessionData(data);
+    await loadStoredSessions();
     enterStudioScreen();
-    toast('Kurta Saya ready! Click any Embroidery, Makhi Color, or Fabric to showcase.');
+    if (data.reused) {
+      toast('Reused already-stored dressed photo (0 API calls used!)');
+    } else if (skipAi) {
+      toast('Stored directly! Try unlimited Embroidery & Makhi colors for free.');
+    } else {
+      toast('Dressed & stored permanently! Changing Makhi & Embroidery now uses 0 API calls.');
+    }
   } catch (e) {
     $('capture-status').className = 'status-box err';
     $('capture-status').textContent = e.message;
@@ -1751,7 +2120,10 @@ $('btn-dress').onclick = async () => {
   } finally {
     $('busy-overlay').classList.remove('open');
   }
-};
+}
+
+$('btn-dress').onclick = () => runDressSession(false);
+$('btn-dress-direct').onclick = () => runDressSession(true);
 
 function enterStudioScreen() {
   $('screen-capture').classList.remove('active');
@@ -1765,16 +2137,19 @@ function enterStudioScreen() {
   updateViewButtons();
   updateSummary();
   renderEmbroideryGrid();
+  updateEmbAssetPreview();
   renderMakhiSwatches();
   renderFabricGrid();
-  showStageImage(state.currentUrls[state.currentView]);
+  showStageImage(state.currentUrls[state.currentView] || state.baseUrls[state.currentView]);
   setZoomMode('full', false);
 }
 
 $('btn-new-session').onclick = () => {
+  closeZoneEditor(false);
   $('screen-studio').classList.remove('active');
   $('screen-capture').classList.add('active');
   $('btn-new-session').style.display = 'none';
+  loadStoredSessions();
 };
 
 // ==================== SHOWCASE ZOOM ENGINE ====================
@@ -1879,7 +2254,7 @@ $('z-out').onclick = () => {
   let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
 
   vp.addEventListener('pointerdown', e => {
-    if (state.scale <= 1.02) return;
+    if (state.editingZones || state.scale <= 1.02) return;
     dragging = true;
     sx = e.clientX; sy = e.clientY;
     ox = state.panX; oy = state.panY;
@@ -1945,15 +2320,18 @@ function updateViewButtons() {
 
 async function switchView(view) {
   if (view === state.currentView || !state.views.includes(view)) return;
+  const wasEditing = state.editingZones;
+  if (wasEditing) closeZoneEditor(false);
   state.currentView = view;
   updateViewButtons();
   showStageImage(state.currentUrls[view] || state.baseUrls[view]);
   setZoomMode(state.zoomMode === 'custom' ? 'full' : state.zoomMode, false);
 
-  // If user has already selected a fabric, embroidery, or makhi color, auto-apply it to this view too!
+  // If user has already selected a fabric, embroidery, or makhi color, auto-apply it locally (0 API!)
   if (state.selectedFabricId || state.selectedEmbroideryId || state.selectedMakhiHex) {
-    await applyCustomization(state.zoomMode === 'full' ? null : state.zoomMode);
+    await applyCustomization(state.zoomMode === 'full' ? null : state.zoomMode, 'local');
   }
+  if (wasEditing) openZoneEditor();
 }
 
 $('view-front-btn').onclick = () => switchView('front');
@@ -2030,13 +2408,41 @@ function renderEmbroideryGrid() {
   }
 }
 
+function updateEmbAssetPreview() {
+  const bar = $('emb-asset-bar');
+  if (!bar) return;
+  const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
+  if (!emb) {
+    bar.classList.remove('show');
+    return;
+  }
+  bar.classList.add('show');
+  $('asset-strip-img').src = emb.strip_url || `/api/gemini/embroideries/${emb.id}/asset/strip?v=${Date.now()}`;
+  $('asset-paan-img').src = emb.paan_url || `/api/gemini/embroideries/${emb.id}/asset/paan?v=${Date.now()}`;
+}
+
+$('btn-flip-paan').onclick = async () => {
+  if (!state.selectedEmbroideryId) return;
+  try {
+    const res = await apiJson(`/api/gemini/embroideries/${state.selectedEmbroideryId}/flip-paan`, { method: 'POST' });
+    const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
+    if (emb) emb.paan_url = res.paan_url;
+    $('asset-paan-img').src = res.paan_url;
+    toast('Paan motif flipped 180° — updating look locally (0 API)');
+    if (state.sessionId) await applyCustomization(state.currentView === 'back' ? 'embroidery' : null, 'local');
+  } catch (e) {
+    toast(e.message, true);
+  }
+};
+
 async function pickEmbroidery(embId) {
   state.selectedEmbroideryId = embId;
   renderEmbroideryGrid();
+  updateEmbAssetPreview();
   updateSummary();
-  // Immediately zoom to embroidery showcase area so user focuses on the collar / back paan!
+  // Immediately zoom to embroidery showcase area and apply locally (0 API calls!)
   setZoomMode('embroidery', true);
-  await applyCustomization('embroidery');
+  await applyCustomization('embroidery', 'local');
 }
 
 $('btn-toggle-emb-upload').onclick = () => {
@@ -2155,14 +2561,22 @@ async function pickMakhiColor(hex, name) {
   }
   renderMakhiSwatches();
   updateSummary();
-  // Immediately zoom smoothly onto the Makhi trim region!
+  // Immediately zoom smoothly onto the Makhi trim region & apply locally (0 API calls!)
   setZoomMode('makhi', true);
-  await applyCustomization('makhi');
+  await applyCustomization('makhi', 'local');
 }
 
+let pickerTimer = null;
 $('makhi-picker').oninput = e => {
-  $('makhi-hex').value = e.target.value.toUpperCase();
-  if (state.sessionId) setZoomMode('makhi', false);
+  const v = e.target.value.toUpperCase();
+  $('makhi-hex').value = v;
+  if (!state.sessionId) return;
+  state.selectedMakhiHex = v;
+  state.selectedMakhiName = `Custom ${v}`;
+  renderMakhiSwatches();
+  updateSummary();
+  clearTimeout(pickerTimer);
+  pickerTimer = setTimeout(() => applyCustomization(null, 'local'), 120);
 };
 $('makhi-hex').oninput = e => {
   const v = e.target.value.trim();
@@ -2177,25 +2591,292 @@ $('btn-apply-custom-makhi').onclick = () => {
   pickMakhiColor(v, `Custom ${v}`);
 };
 
-// ==================== APPLY CUSTOMIZATION VIA GEMINI ====================
+// ==================== INTERACTIVE 1-TIME ZONE CALIBRATION ====================
+
+const ZONE_STYLES = {
+  collar_left: { label: 'L Collar', color: '#cfa357', kind: 'quad' },
+  collar_right: { label: 'R Collar', color: '#cfa357', kind: 'quad' },
+  cuff_left: { label: 'L Cuff', color: '#e9a23b', kind: 'quad' },
+  cuff_right: { label: 'R Cuff', color: '#e9a23b', kind: 'quad' },
+  makhi_left: { label: 'L Makhi', color: '#38b473', kind: 'line' },
+  makhi_right: { label: 'R Makhi', color: '#38b473', kind: 'line' },
+  makhi_placket: { label: 'Placket', color: '#58d68d', kind: 'line' },
+  makhi_cuff_left: { label: 'L Cuff Edge', color: '#2ecc71', kind: 'line' },
+  makhi_cuff_right: { label: 'R Cuff Edge', color: '#2ecc71', kind: 'line' },
+  back_collar: { label: 'Back Collar', color: '#cfa357', kind: 'quad' },
+  back_paan: { label: 'Back Paan ♥', color: '#f1948a', kind: 'box' },
+  makhi_collar: { label: 'Collar Makhi', color: '#38b473', kind: 'line' },
+};
+
+function openZoneEditor() {
+  if (!state.sessionId) return;
+  const cur = state.zones[state.currentView];
+  if (!cur) {
+    toast('Zones not available for this view yet.', true);
+    return;
+  }
+  state.editingZones = true;
+  state.draftZones = JSON.parse(JSON.stringify(cur));
+  setZoomMode('full', false);
+  $('z-adjust').classList.add('active');
+  $('zone-toolbar').classList.add('open');
+  $('zone-svg').classList.add('active');
+  renderZoneSvg();
+}
+
+function closeZoneEditor(clearDraft = true) {
+  state.editingZones = false;
+  if (clearDraft) state.draftZones = null;
+  $('z-adjust')?.classList.remove('active');
+  $('zone-toolbar')?.classList.remove('open');
+  const svg = $('zone-svg');
+  if (svg) {
+    svg.classList.remove('active');
+    svg.innerHTML = '';
+  }
+}
+
+function renderZoneSvg() {
+  const svg = $('zone-svg');
+  if (!svg || !state.editingZones || !state.draftZones) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  svg.innerHTML = '';
+
+  const z = state.draftZones;
+  const clamp = v => Math.max(0.005, Math.min(0.995, v));
+
+  function clientToNorm(clientX, clientY) {
+    const rect = svg.getBoundingClientRect();
+    return [
+      clamp((clientX - rect.left) / Math.max(1, rect.width)),
+      clamp((clientY - rect.top) / Math.max(1, rect.height)),
+    ];
+  }
+
+  function makeEl(tag, attrs = {}) {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    return el;
+  }
+
+  function attachPointDrag(circle, onMove) {
+    circle.style.cursor = 'grab';
+    circle.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      e.preventDefault();
+      circle.setPointerCapture(e.pointerId);
+      const move = ev => {
+        const [nx, ny] = clientToNorm(ev.clientX, ev.clientY);
+        onMove(nx, ny);
+        renderZoneSvg();
+      };
+      const up = () => {
+        circle.removeEventListener('pointermove', move);
+        circle.removeEventListener('pointerup', up);
+        circle.removeEventListener('pointercancel', up);
+      };
+      circle.addEventListener('pointermove', move);
+      circle.addEventListener('pointerup', up);
+      circle.addEventListener('pointercancel', up);
+    });
+  }
+
+  function attachBodyDrag(shape, getPts, setPts) {
+    shape.style.cursor = 'move';
+    shape.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      e.preventDefault();
+      shape.setPointerCapture(e.pointerId);
+      const [sx, sy] = clientToNorm(e.clientX, e.clientY);
+      const orig = JSON.parse(JSON.stringify(getPts()));
+      const move = ev => {
+        const [nx, ny] = clientToNorm(ev.clientX, ev.clientY);
+        const dx = nx - sx, dy = ny - sy;
+        setPts(orig, dx, dy);
+        renderZoneSvg();
+      };
+      const up = () => {
+        shape.removeEventListener('pointermove', move);
+        shape.removeEventListener('pointerup', up);
+        shape.removeEventListener('pointercancel', up);
+      };
+      shape.addEventListener('pointermove', move);
+      shape.addEventListener('pointerup', up);
+      shape.addEventListener('pointercancel', up);
+    });
+  }
+
+  for (const [key, meta] of Object.entries(ZONE_STYLES)) {
+    const val = z[key];
+    if (!val) continue;
+
+    if (meta.kind === 'quad' && Array.isArray(val) && val.length === 4) {
+      const ptsStr = val.map(p => `${p[0] * 1000},${p[1] * 1000}`).join(' ');
+      const poly = makeEl('polygon', {
+        points: ptsStr,
+        fill: meta.color + '33',
+        stroke: meta.color,
+        'stroke-width': 3,
+      });
+      attachBodyDrag(poly, () => z[key], (orig, dx, dy) => {
+        z[key] = orig.map(p => [clamp(p[0] + dx), clamp(p[1] + dy)]);
+      });
+      svg.appendChild(poly);
+
+      // Label at quad center
+      const cx = val.reduce((s, p) => s + p[0], 0) * 250;
+      const cy = val.reduce((s, p) => s + p[1], 0) * 250;
+      const txt = makeEl('text', {
+        x: cx, y: cy, fill: '#fff', 'font-size': 15, 'font-weight': 700,
+        'text-anchor': 'middle', 'dominant-baseline': 'middle',
+        style: 'pointer-events:none;paint-order:stroke;stroke:#111c18;stroke-width:4px',
+      });
+      txt.textContent = meta.label;
+      svg.appendChild(txt);
+
+      val.forEach((p, idx) => {
+        const dot = makeEl('circle', {
+          cx: p[0] * 1000, cy: p[1] * 1000, r: 9,
+          fill: meta.color, stroke: '#111c18', 'stroke-width': 2.5,
+        });
+        attachPointDrag(dot, (nx, ny) => { z[key][idx] = [nx, ny]; });
+        svg.appendChild(dot);
+      });
+    } else if (meta.kind === 'line' && Array.isArray(val) && val.length >= 2) {
+      const ptsStr = val.map(p => `${p[0] * 1000},${p[1] * 1000}`).join(' ');
+      const pl = makeEl('polyline', {
+        points: ptsStr,
+        fill: 'none',
+        stroke: meta.color,
+        'stroke-width': 5,
+        'stroke-linecap': 'round',
+      });
+      attachBodyDrag(pl, () => z[key], (orig, dx, dy) => {
+        z[key] = orig.map(p => [clamp(p[0] + dx), clamp(p[1] + dy)]);
+      });
+      svg.appendChild(pl);
+
+      val.forEach((p, idx) => {
+        const dot = makeEl('circle', {
+          cx: p[0] * 1000, cy: p[1] * 1000, r: 8.5,
+          fill: meta.color, stroke: '#111c18', 'stroke-width': 2.5,
+        });
+        attachPointDrag(dot, (nx, ny) => { z[key][idx] = [nx, ny]; });
+        svg.appendChild(dot);
+      });
+    } else if (meta.kind === 'box' && Array.isArray(val) && val.length === 4) {
+      const [bcx, bcy, bw, bh] = val;
+      const rx = (bcx - bw / 2) * 1000;
+      const ry = (bcy - bh / 2) * 1000;
+      const rw = bw * 1000;
+      const rh = bh * 1000;
+      const rect = makeEl('rect', {
+        x: rx, y: ry, width: rw, height: rh, rx: 10,
+        fill: meta.color + '2c', stroke: meta.color, 'stroke-width': 3.5, 'stroke-dasharray': '8 5',
+      });
+      attachBodyDrag(rect, () => z[key], (orig, dx, dy) => {
+        z[key] = [clamp(orig[0] + dx), clamp(orig[1] + dy), orig[2], orig[3]];
+      });
+      svg.appendChild(rect);
+
+      // Upright heart ♥ orientation guide inside box
+      const txt = makeEl('text', {
+        x: bcx * 1000, y: bcy * 1000, fill: '#fff', 'font-size': 20, 'font-weight': 700,
+        'text-anchor': 'middle', 'dominant-baseline': 'middle',
+        style: 'pointer-events:none;paint-order:stroke;stroke:#111c18;stroke-width:4px',
+      });
+      txt.textContent = '♥ Back Paan';
+      svg.appendChild(txt);
+
+      // Bottom-right resize handle
+      const rDot = makeEl('circle', {
+        cx: rx + rw, cy: ry + rh, r: 11,
+        fill: meta.color, stroke: '#111c18', 'stroke-width': 2.5,
+      });
+      attachPointDrag(rDot, (nx, ny) => {
+        const nw = Math.max(0.05, Math.min(0.45, Math.abs(nx - z[key][0]) * 2));
+        const nh = Math.max(0.05, Math.min(0.45, Math.abs(ny - z[key][1]) * 2));
+        z[key] = [z[key][0], z[key][1], nw, nh];
+      });
+      svg.appendChild(rDot);
+    }
+  }
+}
+
+$('z-adjust').onclick = () => {
+  if (state.editingZones) closeZoneEditor(true);
+  else openZoneEditor();
+};
+$('btn-cancel-zones').onclick = () => closeZoneEditor(true);
+
+$('btn-save-zones').onclick = async () => {
+  if (!state.sessionId || !state.draftZones) return;
+  try {
+    const fd = new FormData();
+    fd.append('view', state.currentView);
+    fd.append('zones_json', JSON.stringify(state.draftZones));
+    const res = await apiJson(`/api/gemini/session/${state.sessionId}/zones`, { method: 'POST', body: fd });
+    state.zones[state.currentView] = res.zones;
+    state.anchors[state.currentView] = res.anchors;
+    closeZoneEditor(true);
+    toast('✓ Zones saved permanently! Applying locally (0 API)…');
+    await applyCustomization(null, 'local');
+  } catch (e) {
+    toast(e.message, true);
+  }
+};
+
+$('btn-reset-zones').onclick = async () => {
+  if (!state.sessionId) return;
+  try {
+    const fd = new FormData();
+    fd.append('view', state.currentView);
+    const res = await apiJson(`/api/gemini/session/${state.sessionId}/zones/reset`, { method: 'POST', body: fd });
+    state.zones[state.currentView] = res.zones;
+    state.anchors[state.currentView] = res.anchors;
+    state.draftZones = JSON.parse(JSON.stringify(res.zones));
+    renderZoneSvg();
+    toast('Zones reset to auto-detected positions');
+  } catch (e) {
+    toast(e.message, true);
+  }
+};
+
+// ==================== APPLY CUSTOMIZATION (DEFAULT: ZERO-API LOCAL) ====================
 
 let customizeSeq = 0;
 
-async function applyCustomization(focusAfter = null) {
+function updateModeBadge(engineUsed, apiCalled) {
+  const b = $('mode-badge');
+  if (!b) return;
+  if (engineUsed === 'gemini') {
+    b.className = 'mode-badge ai';
+    b.textContent = apiCalled ? '✨ Gemini AI Render' : '✨ Gemini AI (Cached · 0 API)';
+  } else {
+    b.className = 'mode-badge';
+    b.textContent = '⚡ Instant Local · 0 API';
+  }
+}
+
+async function applyCustomization(focusAfter = null, engine = 'local', force = false) {
   if (!state.sessionId) return;
   const reqId = ++customizeSeq;
   state.customizing = true;
 
   const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
-  $('loading-title').textContent = 'Applying with Gemini…';
-  $('loading-sub').textContent = [
-    fab ? `Fabric: ${fab.name}` : null,
-    emb ? `Embroidery: ${emb.name}` : null,
-    state.selectedMakhiHex ? `Makhi: ${state.selectedMakhiName}` : null,
-  ].filter(Boolean).join(' · ') || 'Restoring plain white base';
+  const isAi = engine === 'gemini';
 
-  $('stage-loading').classList.add('on');
+  // Only show full blocking overlay when calling Gemini AI (local mode takes ~50ms!)
+  if (isAi || fab) {
+    $('loading-title').textContent = isAi ? 'Polishing with Gemini AI…' : 'Preparing Fabric Base…';
+    $('loading-sub').textContent = [
+      fab ? `Fabric: ${fab.name}` : null,
+      emb ? `Embroidery: ${emb.name}` : null,
+      state.selectedMakhiHex ? `Makhi: ${state.selectedMakhiName}` : null,
+    ].filter(Boolean).join(' · ') || 'Updating look';
+    $('stage-loading').classList.add('on');
+  }
 
   try {
     const fd = new FormData();
@@ -2204,6 +2885,8 @@ async function applyCustomization(focusAfter = null) {
     fd.append('embroidery_id', state.selectedEmbroideryId);
     fd.append('makhi_color', state.selectedMakhiHex);
     fd.append('makhi_color_name', state.selectedMakhiName);
+    fd.append('engine', engine);
+    if (force) fd.append('force', 'true');
 
     const res = await apiJson(`/api/gemini/session/${state.sessionId}/customize`, {
       method: 'POST',
@@ -2213,11 +2896,15 @@ async function applyCustomization(focusAfter = null) {
     if (reqId !== customizeSeq) return; // superseded by newer click
     state.currentUrls[state.currentView] = res.image_url;
     showStageImage(res.image_url);
+    updateModeBadge(res.engine_used || engine, !!res.api_called);
     if (focusAfter) setZoomMode(focusAfter, false);
-    if (res.cached) {
-      toast('Loaded from cache instantly');
+
+    if (res.engine_used === 'local' && !res.api_called) {
+      toast('⚡ Applied locally in real time (0 API calls)');
+    } else if (res.cached) {
+      toast('Loaded from disk cache (0 API calls)');
     } else {
-      toast('Look updated with Gemini');
+      toast('Look updated with Gemini AI & cached on disk');
     }
   } catch (e) {
     if (reqId === customizeSeq) toast(e.message, true);
@@ -2228,6 +2915,15 @@ async function applyCustomization(focusAfter = null) {
     }
   }
 }
+
+$('btn-ai-polish').onclick = async () => {
+  if (!state.sessionId) return;
+  if (!state.selectedFabricId && !state.selectedEmbroideryId && !state.selectedMakhiHex) {
+    toast('Pick an Embroidery design or Makhi color first.');
+    return;
+  }
+  await applyCustomization(null, 'gemini', false);
+};
 
 function updateSummary() {
   const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
@@ -2256,8 +2952,13 @@ $('modal-qr').onclick = e => { if (e.target === $('modal-qr')) $('modal-qr').cla
 
 (async () => {
   try {
-    await Promise.all([loadConfig(), loadEmbroideries(), loadFabrics(), loadMakhiColors()]);
+    await Promise.all([loadConfig(), loadEmbroideries(), loadFabrics(), loadMakhiColors(), loadStoredSessions()]);
     updateCaptureChips();
+    // Auto-restore the last stored dressed session across page refreshes (0 API calls!)
+    const lastId = localStorage.getItem('bohra_last_session');
+    if (lastId && state.storedSessions.some(s => s.session_id === lastId)) {
+      await openStoredSession(lastId, true);
+    }
   } catch (e) {
     toast('Failed to initialize studio: ' + e.message, true);
   }
