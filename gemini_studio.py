@@ -646,10 +646,12 @@ def _build_customize_prompt(
         if has_emb:
             parts.append(
                 f"EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery pattern, motifs, stitch density, "
-                f"and thread colors in Image {emb_img_num}. Apply that EXACT border/strip embroidery design cleanly onto the standing collar band "
-                "of the saya (wrapping naturally around the left and right collar panels) and as a matching neat embroidered trim "
-                f"along the outer edges of both sleeve cuffs. If Image {emb_img_num} has a narrow border strip and a large heart/paan motif, use ONLY "
-                "the strip/border embroidery on the front collar and cuffs (do NOT paste the large back paan motif onto the front chest)."
+                f"and thread colors in Image {emb_img_num}. Apply that EXACT border/strip embroidery design STRICTLY ONLY onto TWO zones:\n"
+                "  (A) OUTER SAYA STANDING COLLAR BAND ONLY: Wrapping neatly around the left and right standing collar panels and STOPPING COMPLETELY at the bottom front corners of the collar.\n"
+                "  (B) SLEEVE CUFFS ONLY: As a matching neat embroidered band around the wrist edges of both sleeve cuffs.\n"
+                "CRITICAL EXCLUSION — DO NOT put any wide embroidery strip/band down the vertical front opening edges of the outer saya coat, down the chest, or along the inner kurta placket! "
+                "Both vertical front opening edges of the outer saya coat below the collar MUST remain plain white fabric (receiving ONLY thin ~3–4 mm makhi edging if makhi is requested, NEVER wide embroidered strips). "
+                f"If Image {emb_img_num} has both a border strip and a large heart/paan motif, use ONLY the strip/border on the collar and cuffs (NEVER paste the back paan motif onto the front chest)."
             )
         else:
             parts.append(
@@ -661,10 +663,11 @@ def _build_customize_prompt(
                 f"MAKHI COLOR ({color_label}): Apply authentic Dawoodi Bohra hand-stitched 'single makhi' trim — "
                 f"a crisp, delicate ~3–4 mm wide narrow braided border lined with tiny, uniform triangular/scalloped "
                 f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
-                f"matte-silk zari thread sheen and subtle fabric shadow.{makhi_ref_clause} Place this exact scalloped makhi trim STRICTLY ONLY in these exact four places:\n"
-                "1. OUTER SAYA UPPER FRONT EDGES (CHEST ONLY): Running along BOTH vertical front opening edges of the outer saya coat ONLY on the upper chest — "
-                "starting from the collar and STOPPING CLEANLY AT MID-CHEST LEVEL (aligned with the bottom end of the inner kurta placket). "
-                "Leave the entire lower half of both outer saya front edges (below mid-chest, past the waist and down to the bottom hem) 100% PLAIN WHITE with NO makhi.\n"
+                f"matte-silk zari thread sheen and subtle fabric shadow.{makhi_ref_clause} Place this exact thin scalloped makhi trim STRICTLY ONLY in these exact four places:\n"
+                "1. OUTER SAYA UPPER FRONT EDGES (CHEST ONLY — THIN MAKHI ONLY, NO WIDE EMBROIDERY): Running along BOTH vertical front opening edges of the PLAIN WHITE outer saya coat ONLY on the upper chest — "
+                "starting right below the collar corners and STOPPING CLEANLY AT MID-CHEST LEVEL (aligned with the bottom end of the inner kurta placket). "
+                "These two vertical chest edges must have ONLY this thin ~3–4 mm scalloped makhi edging on plain white fabric (NEVER wide embroidery strips running down the front opening edges!). "
+                "Leave the entire lower half of both outer saya front edges (below mid-chest, past the waist and down to the bottom hem) 100% PLAIN WHITE with NO makhi and NO embroidery.\n"
                 "2. OUTER SAYA COLLAR (TOP RIM ONLY): Tracing neatly along ONLY the TOP upper rim of the saya's standing band collar (nearest the beard/neck; "
                 "if collar embroidery is also selected, along the top edge of the embroidered band). Leave the BOTTOM base seam of the collar (where the collar meets the shoulders) 100% PLAIN WHITE with NO makhi.\n"
                 "3. INNER KURTA PLACKET (SINGLE VERTICAL EDGE ONLY): Running as a SINGLE straight vertical line down ONLY the viewer's LEFT overlapping edge of the inner kurta button placket "
@@ -1470,7 +1473,8 @@ async def customize_session(
     # 1 Gemini call per (fabric, embroidery), cached permanently on disk!
     # ------------------------------------------------------------------
     if not color:
-        cache_src = f"PLAIN_EMB_V1|{session_id}|{view}|{fab_id}|{emb_id}|{model}|{size}"
+        plain_ver = "PLAIN_EMB_V2" if (view == "front" and emb_id) else "PLAIN_EMB_V1"
+        cache_src = f"{plain_ver}|{session_id}|{view}|{fab_id}|{emb_id}|{model}|{size}"
         render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
         render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -1546,7 +1550,8 @@ async def customize_session(
     emb_file_path = (EMB_DIR / emb_item["filename"]) if emb_item else None
     key_info = lc.pick_key_makhi_for_embroidery(emb_file_path)
 
-    km_src = f"KEYMASTER_V1|{session_id}|{view}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}"
+    km_ver_tag = "KEYMASTER_V2" if (view == "front" and emb_id) else "KEYMASTER_V1"
+    km_src = f"{km_ver_tag}|{session_id}|{view}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}"
     km_key = hashlib.sha256(km_src.encode("utf-8")).hexdigest()[:20]
     km_path = sdir / "renders" / f"km_{km_key}.png"
 
@@ -1589,7 +1594,7 @@ async def customize_session(
             )
 
     km_ver = km_path.stat().st_mtime_ns
-    cache_src = f"INPLACE_V1|{km_key}|{km_ver}|{color.upper()}"
+    cache_src = f"INPLACE_V2|{km_key}|{km_ver}|{color.upper()}"
     render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
     render_path = sdir / "renders" / f"{render_key}.png"
 
