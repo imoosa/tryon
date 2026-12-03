@@ -1268,7 +1268,7 @@
               <span class="focus-dot-color" id="focus-color-dot"></span>
               <span id="focus-text">✦ Full Length View</span>
             </div>
-            <span class="mode-badge" id="mode-badge">⚡ Instant Local · 0 API</span>
+            <span class="mode-badge" id="mode-badge">⚡ Saved · 0 API Makhi Recolor</span>
           </div>
 
           <div class="view-switcher">
@@ -1277,18 +1277,9 @@
           </div>
         </div>
 
-        <!-- 1-Time Interactive Zone Adjustment Bar -->
-        <div class="zone-toolbar" id="zone-toolbar">
-          <small>🎯 Drag dots to align Collar, Cuffs, Upper Makhi &amp; Back Paan (1-time setup)</small>
-          <button class="btn primary sm" id="btn-save-zones">✓ Save Zones</button>
-          <button class="btn sm" id="btn-reset-zones">↺ Auto Reset</button>
-          <button class="btn sm" id="btn-cancel-zones">Cancel</button>
-        </div>
-
         <div class="viewport" id="viewport">
           <div class="zoom-stage" id="zoom-stage">
             <img id="stage-img" alt="Virtual Try-On Look">
-            <svg class="zone-svg" id="zone-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
             <div class="anchor-pulse" id="anchor-pulse"></div>
           </div>
         </div>
@@ -1297,8 +1288,8 @@
           <div class="loading-card">
             <div class="spinner"></div>
             <div>
-              <strong style="display:block;color:var(--gold)" id="loading-title">Updating…</strong>
-              <small style="color:var(--muted)" id="loading-sub">Applying your selected embroidery &amp; makhi detail</small>
+              <strong style="display:block;color:var(--gold)" id="loading-title">Updating with Gemini…</strong>
+              <small style="color:var(--muted)" id="loading-sub">Rendering photorealistic embroidery &amp; caching permanently</small>
             </div>
           </div>
         </div>
@@ -1308,8 +1299,6 @@
           <button class="z-btn active" id="z-full">Full View</button>
           <button class="z-btn" id="z-emb">✦ Embroidery Zoom</button>
           <button class="z-btn" id="z-makhi">✦ Makhi Zoom</button>
-          <div class="z-sep"></div>
-          <button class="z-btn" id="z-adjust" title="Align collar, cuffs, upper makhi &amp; back paan once">🎯 Adjust Zones</button>
           <div class="z-sep"></div>
           <button class="z-btn" id="z-out" title="Zoom out">−</button>
           <span class="z-val" id="z-label">1.0×</span>
@@ -1330,25 +1319,7 @@
         <!-- TAB 1: EMBROIDERY DESIGNS -->
         <div class="tab-body active" id="tab-embroidery">
           <div class="hint-banner">
-            ⚡ <strong>Instant Local Mode (0 API cost):</strong> Click any embroidery design to apply it directly on the collar, cuffs &amp; upright back paan (♥). Use <strong>🎯 Adjust Zones</strong> once if you want to fine-tune placement.
-          </div>
-
-          <!-- Extracted Collar Strip & Upright Paan Preview -->
-          <div class="asset-preview-bar" id="emb-asset-bar">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <strong style="font-size:12px;color:var(--gold)">Extracted Local Motifs</strong>
-              <button class="btn sm" id="btn-flip-paan" title="Rotate back paan 180° if needed" style="padding:4px 9px;font-size:11.5px">↻ Flip Paan 180°</button>
-            </div>
-            <div class="asset-preview-row">
-              <div class="asset-chip">
-                <small>Collar &amp; Cuff Strip</small>
-                <img id="asset-strip-img" alt="Strip">
-              </div>
-              <div class="asset-chip">
-                <small>Back Paan (Upright ♥)</small>
-                <img id="asset-paan-img" alt="Paan">
-              </div>
-            </div>
+            <strong>Photorealistic Gemini Embroidery:</strong> Each design renders ONCE on collar, cuffs &amp; upright back paan (♥) and is <strong>cached permanently</strong> — switching back or changing Makhi colors uses <strong>0 extra API calls</strong>!
           </div>
 
           <!-- Upload New Embroidery Design -->
@@ -1370,7 +1341,7 @@
         <!-- TAB 2: MAKHI COLOR -->
         <div class="tab-body" id="tab-makhi">
           <div class="hint-banner">
-            ⚡ <strong>Instant Local Mode (0 API cost):</strong> Change Makhi colors unlimited times for free! Applied cleanly on the upper chest saya edges, inner kurta placket &amp; cuff rims (never down to the bottom hem).
+            ⚡ <strong>Real Gemini Stitches · 0 API Color Swaps:</strong> Generates real hand-stitched upper-chest Makhi ONCE (stopping at chest/placket level), then recolors all 15+ colors &amp; custom colors <strong>instantly locally with 0 API calls</strong>!
           </div>
 
           <div class="swatch-grid" id="makhi-swatches"></div>
@@ -1381,14 +1352,14 @@
               <input type="color" id="makhi-picker" value="#7A3E26">
               <input class="field" type="text" id="makhi-hex" value="#7A3E26" maxlength="7" style="flex:1;font-family:monospace">
             </div>
-            <button class="btn primary sm" id="btn-apply-custom-makhi">Apply Custom Makhi Color (Free)</button>
+            <button class="btn primary sm" id="btn-apply-custom-makhi">Apply Custom Makhi Color</button>
           </div>
         </div>
 
         <!-- TAB 3: FABRICS -->
         <div class="tab-body" id="tab-fabric">
           <div class="hint-banner">
-            Pick a <strong>Fabric</strong> swatch uploaded in the <a href="/admin" style="color:var(--gold);font-weight:700">Admin Panel</a>. Each fabric renders once via Gemini and is cached permanently — Embroidery &amp; Makhi still apply locally on top for free!
+            Pick a <strong>Fabric</strong> swatch uploaded in the <a href="/admin" style="color:var(--gold);font-weight:700">Admin Panel</a>. Rendered with Gemini and cached permanently on disk.
           </div>
           <div class="emb-grid" id="fabric-grid"></div>
         </div>
@@ -1407,8 +1378,8 @@
             <span>Makhi Color:</span>
             <span class="summary-pill" id="sum-makhi">Plain White</span>
           </div>
-          <button class="btn sm" id="btn-ai-polish" style="width:100%;border-color:rgba(207,163,87,0.45);color:#ecd099" title="Optional: Re-render this exact final look with Gemini AI (uses 1 API call)">
-            ✨ Optional: AI Polish This Look (1 Gemini Call)
+          <button class="btn sm" id="btn-regen-look" style="width:100%;border-color:rgba(207,163,87,0.35);color:var(--muted)" title="Optional: Ask Gemini to regenerate this embroidery/makhi if you want a fresh variation">
+            ↻ Regenerate Current View (Gemini)
           </button>
           <div class="footer-btns">
             <a class="btn" id="btn-download" download="kurta-saya-look.png" style="text-decoration:none">⬇ Save Image</a>
@@ -1555,9 +1526,7 @@ const state = {
   sessionLabel: '',
   storedSessions: [],
   views: [],
-  zones: {},
-  editingZones: false,
-  draftZones: null,
+  makhiLayersReady: {},
   anchors: {},
   baseUrls: {},
   originalUrls: {},
@@ -1990,7 +1959,7 @@ function renderSavedLooks() {
         card.innerHTML = `
           <img src="${s.thumb_url}" alt="">
           <div class="lbl" style="font-size:12px"></div>
-          <small style="font-size:10px;color:var(--muted)">${viewsBadge}${s.calibrated ? ' · ✓ Zones' : ''}</small>
+          <small style="font-size:10px;color:var(--muted)">${viewsBadge}${s.has_makhi_layer ? ' · ⚡ 0-API Makhi' : ''}</small>
           <span class="saved-del" title="Delete saved look">✕</span>
         `;
         card.querySelector('.lbl').textContent = s.label || s.session_id.slice(0, 6);
@@ -2033,7 +2002,7 @@ function hydrateSessionData(data) {
   state.sessionId = data.session_id;
   state.sessionLabel = data.label || '';
   state.views = data.views || ['front'];
-  state.zones = data.zones || {};
+  state.makhiLayersReady = data.makhi_layers_ready || {};
   state.anchors = data.anchors || {};
   state.baseUrls = data.base_urls || {};
   state.originalUrls = data.original_urls || {};
@@ -2055,8 +2024,8 @@ async function openStoredSession(sessionId, silent = false) {
   try {
     const data = await apiJson(`/api/gemini/session/${sessionId}`);
     stopCamera();
-    closeZoneEditor(false);
     hydrateSessionData(data);
+    state.makhiLayersReady = data.makhi_layers_ready || {};
     enterStudioScreen();
     renderSavedLooks();
     if (!silent) toast(`Loaded "${state.sessionLabel || 'Stored Look'}" instantly (0 API calls)`);
@@ -2137,7 +2106,6 @@ function enterStudioScreen() {
   updateViewButtons();
   updateSummary();
   renderEmbroideryGrid();
-  updateEmbAssetPreview();
   renderMakhiSwatches();
   renderFabricGrid();
   showStageImage(state.currentUrls[state.currentView] || state.baseUrls[state.currentView]);
@@ -2145,7 +2113,6 @@ function enterStudioScreen() {
 }
 
 $('btn-new-session').onclick = () => {
-  closeZoneEditor(false);
   $('screen-studio').classList.remove('active');
   $('screen-capture').classList.add('active');
   $('btn-new-session').style.display = 'none';
@@ -2254,7 +2221,7 @@ $('z-out').onclick = () => {
   let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
 
   vp.addEventListener('pointerdown', e => {
-    if (state.editingZones || state.scale <= 1.02) return;
+    if (state.scale <= 1.02) return;
     dragging = true;
     sx = e.clientX; sy = e.clientY;
     ox = state.panX; oy = state.panY;
@@ -2320,18 +2287,14 @@ function updateViewButtons() {
 
 async function switchView(view) {
   if (view === state.currentView || !state.views.includes(view)) return;
-  const wasEditing = state.editingZones;
-  if (wasEditing) closeZoneEditor(false);
   state.currentView = view;
   updateViewButtons();
   showStageImage(state.currentUrls[view] || state.baseUrls[view]);
   setZoomMode(state.zoomMode === 'custom' ? 'full' : state.zoomMode, false);
 
-  // If user has already selected a fabric, embroidery, or makhi color, auto-apply it locally (0 API!)
   if (state.selectedFabricId || state.selectedEmbroideryId || state.selectedMakhiHex) {
-    await applyCustomization(state.zoomMode === 'full' ? null : state.zoomMode, 'local');
+    await applyCustomization(state.zoomMode === 'full' ? null : state.zoomMode);
   }
-  if (wasEditing) openZoneEditor();
 }
 
 $('view-front-btn').onclick = () => switchView('front');
@@ -2408,41 +2371,12 @@ function renderEmbroideryGrid() {
   }
 }
 
-function updateEmbAssetPreview() {
-  const bar = $('emb-asset-bar');
-  if (!bar) return;
-  const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
-  if (!emb) {
-    bar.classList.remove('show');
-    return;
-  }
-  bar.classList.add('show');
-  $('asset-strip-img').src = emb.strip_url || `/api/gemini/embroideries/${emb.id}/asset/strip?v=${Date.now()}`;
-  $('asset-paan-img').src = emb.paan_url || `/api/gemini/embroideries/${emb.id}/asset/paan?v=${Date.now()}`;
-}
-
-$('btn-flip-paan').onclick = async () => {
-  if (!state.selectedEmbroideryId) return;
-  try {
-    const res = await apiJson(`/api/gemini/embroideries/${state.selectedEmbroideryId}/flip-paan`, { method: 'POST' });
-    const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
-    if (emb) emb.paan_url = res.paan_url;
-    $('asset-paan-img').src = res.paan_url;
-    toast('Paan motif flipped 180° — updating look locally (0 API)');
-    if (state.sessionId) await applyCustomization(state.currentView === 'back' ? 'embroidery' : null, 'local');
-  } catch (e) {
-    toast(e.message, true);
-  }
-};
-
 async function pickEmbroidery(embId) {
   state.selectedEmbroideryId = embId;
   renderEmbroideryGrid();
-  updateEmbAssetPreview();
   updateSummary();
-  // Immediately zoom to embroidery showcase area and apply locally (0 API calls!)
   setZoomMode('embroidery', true);
-  await applyCustomization('embroidery', 'local');
+  await applyCustomization('embroidery');
 }
 
 $('btn-toggle-emb-upload').onclick = () => {
@@ -2561,22 +2495,22 @@ async function pickMakhiColor(hex, name) {
   }
   renderMakhiSwatches();
   updateSummary();
-  // Immediately zoom smoothly onto the Makhi trim region & apply locally (0 API calls!)
   setZoomMode('makhi', true);
-  await applyCustomization('makhi', 'local');
+  await applyCustomization('makhi');
 }
 
 let pickerTimer = null;
 $('makhi-picker').oninput = e => {
   const v = e.target.value.toUpperCase();
   $('makhi-hex').value = v;
-  if (!state.sessionId) return;
+  // Only live-recolor while dragging once the 1-time real Makhi stitch layer is already prepared (0 API!)
+  if (!state.sessionId || !(state.makhiLayersReady && state.makhiLayersReady[state.currentView])) return;
   state.selectedMakhiHex = v;
   state.selectedMakhiName = `Custom ${v}`;
   renderMakhiSwatches();
   updateSummary();
   clearTimeout(pickerTimer);
-  pickerTimer = setTimeout(() => applyCustomization(null, 'local'), 120);
+  pickerTimer = setTimeout(() => applyCustomization(null, false, true), 140);
 };
 $('makhi-hex').oninput = e => {
   const v = e.target.value.trim();
@@ -2591,290 +2525,43 @@ $('btn-apply-custom-makhi').onclick = () => {
   pickMakhiColor(v, `Custom ${v}`);
 };
 
-// ==================== INTERACTIVE 1-TIME ZONE CALIBRATION ====================
-
-const ZONE_STYLES = {
-  collar_left: { label: 'L Collar', color: '#cfa357', kind: 'quad' },
-  collar_right: { label: 'R Collar', color: '#cfa357', kind: 'quad' },
-  cuff_left: { label: 'L Cuff', color: '#e9a23b', kind: 'quad' },
-  cuff_right: { label: 'R Cuff', color: '#e9a23b', kind: 'quad' },
-  makhi_left: { label: 'L Makhi', color: '#38b473', kind: 'line' },
-  makhi_right: { label: 'R Makhi', color: '#38b473', kind: 'line' },
-  makhi_placket: { label: 'Placket', color: '#58d68d', kind: 'line' },
-  makhi_cuff_left: { label: 'L Cuff Edge', color: '#2ecc71', kind: 'line' },
-  makhi_cuff_right: { label: 'R Cuff Edge', color: '#2ecc71', kind: 'line' },
-  back_collar: { label: 'Back Collar', color: '#cfa357', kind: 'quad' },
-  back_paan: { label: 'Back Paan ♥', color: '#f1948a', kind: 'box' },
-  makhi_collar: { label: 'Collar Makhi', color: '#38b473', kind: 'line' },
-};
-
-function openZoneEditor() {
-  if (!state.sessionId) return;
-  const cur = state.zones[state.currentView];
-  if (!cur) {
-    toast('Zones not available for this view yet.', true);
-    return;
-  }
-  state.editingZones = true;
-  state.draftZones = JSON.parse(JSON.stringify(cur));
-  setZoomMode('full', false);
-  $('z-adjust').classList.add('active');
-  $('zone-toolbar').classList.add('open');
-  $('zone-svg').classList.add('active');
-  renderZoneSvg();
-}
-
-function closeZoneEditor(clearDraft = true) {
-  state.editingZones = false;
-  if (clearDraft) state.draftZones = null;
-  $('z-adjust')?.classList.remove('active');
-  $('zone-toolbar')?.classList.remove('open');
-  const svg = $('zone-svg');
-  if (svg) {
-    svg.classList.remove('active');
-    svg.innerHTML = '';
-  }
-}
-
-function renderZoneSvg() {
-  const svg = $('zone-svg');
-  if (!svg || !state.editingZones || !state.draftZones) return;
-  const NS = 'http://www.w3.org/2000/svg';
-  svg.innerHTML = '';
-
-  const z = state.draftZones;
-  const clamp = v => Math.max(0.005, Math.min(0.995, v));
-
-  function clientToNorm(clientX, clientY) {
-    const rect = svg.getBoundingClientRect();
-    return [
-      clamp((clientX - rect.left) / Math.max(1, rect.width)),
-      clamp((clientY - rect.top) / Math.max(1, rect.height)),
-    ];
-  }
-
-  function makeEl(tag, attrs = {}) {
-    const el = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-    return el;
-  }
-
-  function attachPointDrag(circle, onMove) {
-    circle.style.cursor = 'grab';
-    circle.addEventListener('pointerdown', e => {
-      e.stopPropagation();
-      e.preventDefault();
-      circle.setPointerCapture(e.pointerId);
-      const move = ev => {
-        const [nx, ny] = clientToNorm(ev.clientX, ev.clientY);
-        onMove(nx, ny);
-        renderZoneSvg();
-      };
-      const up = () => {
-        circle.removeEventListener('pointermove', move);
-        circle.removeEventListener('pointerup', up);
-        circle.removeEventListener('pointercancel', up);
-      };
-      circle.addEventListener('pointermove', move);
-      circle.addEventListener('pointerup', up);
-      circle.addEventListener('pointercancel', up);
-    });
-  }
-
-  function attachBodyDrag(shape, getPts, setPts) {
-    shape.style.cursor = 'move';
-    shape.addEventListener('pointerdown', e => {
-      e.stopPropagation();
-      e.preventDefault();
-      shape.setPointerCapture(e.pointerId);
-      const [sx, sy] = clientToNorm(e.clientX, e.clientY);
-      const orig = JSON.parse(JSON.stringify(getPts()));
-      const move = ev => {
-        const [nx, ny] = clientToNorm(ev.clientX, ev.clientY);
-        const dx = nx - sx, dy = ny - sy;
-        setPts(orig, dx, dy);
-        renderZoneSvg();
-      };
-      const up = () => {
-        shape.removeEventListener('pointermove', move);
-        shape.removeEventListener('pointerup', up);
-        shape.removeEventListener('pointercancel', up);
-      };
-      shape.addEventListener('pointermove', move);
-      shape.addEventListener('pointerup', up);
-      shape.addEventListener('pointercancel', up);
-    });
-  }
-
-  for (const [key, meta] of Object.entries(ZONE_STYLES)) {
-    const val = z[key];
-    if (!val) continue;
-
-    if (meta.kind === 'quad' && Array.isArray(val) && val.length === 4) {
-      const ptsStr = val.map(p => `${p[0] * 1000},${p[1] * 1000}`).join(' ');
-      const poly = makeEl('polygon', {
-        points: ptsStr,
-        fill: meta.color + '33',
-        stroke: meta.color,
-        'stroke-width': 3,
-      });
-      attachBodyDrag(poly, () => z[key], (orig, dx, dy) => {
-        z[key] = orig.map(p => [clamp(p[0] + dx), clamp(p[1] + dy)]);
-      });
-      svg.appendChild(poly);
-
-      // Label at quad center
-      const cx = val.reduce((s, p) => s + p[0], 0) * 250;
-      const cy = val.reduce((s, p) => s + p[1], 0) * 250;
-      const txt = makeEl('text', {
-        x: cx, y: cy, fill: '#fff', 'font-size': 15, 'font-weight': 700,
-        'text-anchor': 'middle', 'dominant-baseline': 'middle',
-        style: 'pointer-events:none;paint-order:stroke;stroke:#111c18;stroke-width:4px',
-      });
-      txt.textContent = meta.label;
-      svg.appendChild(txt);
-
-      val.forEach((p, idx) => {
-        const dot = makeEl('circle', {
-          cx: p[0] * 1000, cy: p[1] * 1000, r: 9,
-          fill: meta.color, stroke: '#111c18', 'stroke-width': 2.5,
-        });
-        attachPointDrag(dot, (nx, ny) => { z[key][idx] = [nx, ny]; });
-        svg.appendChild(dot);
-      });
-    } else if (meta.kind === 'line' && Array.isArray(val) && val.length >= 2) {
-      const ptsStr = val.map(p => `${p[0] * 1000},${p[1] * 1000}`).join(' ');
-      const pl = makeEl('polyline', {
-        points: ptsStr,
-        fill: 'none',
-        stroke: meta.color,
-        'stroke-width': 5,
-        'stroke-linecap': 'round',
-      });
-      attachBodyDrag(pl, () => z[key], (orig, dx, dy) => {
-        z[key] = orig.map(p => [clamp(p[0] + dx), clamp(p[1] + dy)]);
-      });
-      svg.appendChild(pl);
-
-      val.forEach((p, idx) => {
-        const dot = makeEl('circle', {
-          cx: p[0] * 1000, cy: p[1] * 1000, r: 8.5,
-          fill: meta.color, stroke: '#111c18', 'stroke-width': 2.5,
-        });
-        attachPointDrag(dot, (nx, ny) => { z[key][idx] = [nx, ny]; });
-        svg.appendChild(dot);
-      });
-    } else if (meta.kind === 'box' && Array.isArray(val) && val.length === 4) {
-      const [bcx, bcy, bw, bh] = val;
-      const rx = (bcx - bw / 2) * 1000;
-      const ry = (bcy - bh / 2) * 1000;
-      const rw = bw * 1000;
-      const rh = bh * 1000;
-      const rect = makeEl('rect', {
-        x: rx, y: ry, width: rw, height: rh, rx: 10,
-        fill: meta.color + '2c', stroke: meta.color, 'stroke-width': 3.5, 'stroke-dasharray': '8 5',
-      });
-      attachBodyDrag(rect, () => z[key], (orig, dx, dy) => {
-        z[key] = [clamp(orig[0] + dx), clamp(orig[1] + dy), orig[2], orig[3]];
-      });
-      svg.appendChild(rect);
-
-      // Upright heart ♥ orientation guide inside box
-      const txt = makeEl('text', {
-        x: bcx * 1000, y: bcy * 1000, fill: '#fff', 'font-size': 20, 'font-weight': 700,
-        'text-anchor': 'middle', 'dominant-baseline': 'middle',
-        style: 'pointer-events:none;paint-order:stroke;stroke:#111c18;stroke-width:4px',
-      });
-      txt.textContent = '♥ Back Paan';
-      svg.appendChild(txt);
-
-      // Bottom-right resize handle
-      const rDot = makeEl('circle', {
-        cx: rx + rw, cy: ry + rh, r: 11,
-        fill: meta.color, stroke: '#111c18', 'stroke-width': 2.5,
-      });
-      attachPointDrag(rDot, (nx, ny) => {
-        const nw = Math.max(0.05, Math.min(0.45, Math.abs(nx - z[key][0]) * 2));
-        const nh = Math.max(0.05, Math.min(0.45, Math.abs(ny - z[key][1]) * 2));
-        z[key] = [z[key][0], z[key][1], nw, nh];
-      });
-      svg.appendChild(rDot);
-    }
-  }
-}
-
-$('z-adjust').onclick = () => {
-  if (state.editingZones) closeZoneEditor(true);
-  else openZoneEditor();
-};
-$('btn-cancel-zones').onclick = () => closeZoneEditor(true);
-
-$('btn-save-zones').onclick = async () => {
-  if (!state.sessionId || !state.draftZones) return;
-  try {
-    const fd = new FormData();
-    fd.append('view', state.currentView);
-    fd.append('zones_json', JSON.stringify(state.draftZones));
-    const res = await apiJson(`/api/gemini/session/${state.sessionId}/zones`, { method: 'POST', body: fd });
-    state.zones[state.currentView] = res.zones;
-    state.anchors[state.currentView] = res.anchors;
-    closeZoneEditor(true);
-    toast('✓ Zones saved permanently! Applying locally (0 API)…');
-    await applyCustomization(null, 'local');
-  } catch (e) {
-    toast(e.message, true);
-  }
-};
-
-$('btn-reset-zones').onclick = async () => {
-  if (!state.sessionId) return;
-  try {
-    const fd = new FormData();
-    fd.append('view', state.currentView);
-    const res = await apiJson(`/api/gemini/session/${state.sessionId}/zones/reset`, { method: 'POST', body: fd });
-    state.zones[state.currentView] = res.zones;
-    state.anchors[state.currentView] = res.anchors;
-    state.draftZones = JSON.parse(JSON.stringify(res.zones));
-    renderZoneSvg();
-    toast('Zones reset to auto-detected positions');
-  } catch (e) {
-    toast(e.message, true);
-  }
-};
-
-// ==================== APPLY CUSTOMIZATION (DEFAULT: ZERO-API LOCAL) ====================
+// ==================== APPLY CUSTOMIZATION (REAL GEMINI EMBROIDERY + 0-API MAKHI RECOLOR) ====================
 
 let customizeSeq = 0;
 
-function updateModeBadge(engineUsed, apiCalled) {
+function updateModeBadge(mode, apiCalled) {
   const b = $('mode-badge');
   if (!b) return;
-  if (engineUsed === 'gemini') {
-    b.className = 'mode-badge ai';
-    b.textContent = apiCalled ? '✨ Gemini AI Render' : '✨ Gemini AI (Cached · 0 API)';
-  } else {
+  if (mode === 'local_makhi_recolor') {
     b.className = 'mode-badge';
-    b.textContent = '⚡ Instant Local · 0 API';
+    b.textContent = '⚡ Real Stitches Recolored · 0 API';
+  } else if (mode === 'cached' || !apiCalled) {
+    b.className = 'mode-badge';
+    b.textContent = '⚡ Loaded from Cache · 0 API';
+  } else {
+    b.className = 'mode-badge ai';
+    b.textContent = '✨ Gemini Photorealistic (Cached)';
   }
 }
 
-async function applyCustomization(focusAfter = null, engine = 'local', force = false) {
+async function applyCustomization(focusAfter = null, force = false, quiet = false) {
   if (!state.sessionId) return;
   const reqId = ++customizeSeq;
   state.customizing = true;
 
   const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
-  const isAi = engine === 'gemini';
+  const makhiReady = !!(state.makhiLayersReady && state.makhiLayersReady[state.currentView]);
 
-  // Only show full blocking overlay when calling Gemini AI (local mode takes ~50ms!)
-  if (isAi || fab) {
-    $('loading-title').textContent = isAi ? 'Polishing with Gemini AI…' : 'Preparing Fabric Base…';
+  if (!quiet) {
+    $('loading-title').textContent = (state.selectedMakhiHex && makhiReady && !force)
+      ? 'Applying Real Makhi Color…'
+      : 'Updating with Gemini…';
     $('loading-sub').textContent = [
       fab ? `Fabric: ${fab.name}` : null,
       emb ? `Embroidery: ${emb.name}` : null,
       state.selectedMakhiHex ? `Makhi: ${state.selectedMakhiName}` : null,
-    ].filter(Boolean).join(' · ') || 'Updating look';
+    ].filter(Boolean).join(' · ') || 'Restoring plain white base';
     $('stage-loading').classList.add('on');
   }
 
@@ -2885,7 +2572,6 @@ async function applyCustomization(focusAfter = null, engine = 'local', force = f
     fd.append('embroidery_id', state.selectedEmbroideryId);
     fd.append('makhi_color', state.selectedMakhiHex);
     fd.append('makhi_color_name', state.selectedMakhiName);
-    fd.append('engine', engine);
     if (force) fd.append('force', 'true');
 
     const res = await apiJson(`/api/gemini/session/${state.sessionId}/customize`, {
@@ -2894,17 +2580,28 @@ async function applyCustomization(focusAfter = null, engine = 'local', force = f
     });
 
     if (reqId !== customizeSeq) return; // superseded by newer click
+    if (state.selectedMakhiHex) {
+      state.makhiLayersReady = state.makhiLayersReady || {};
+      state.makhiLayersReady[state.currentView] = true;
+    }
+    if (res.anchors) {
+      state.anchors[state.currentView] = res.anchors;
+    }
     state.currentUrls[state.currentView] = res.image_url;
     showStageImage(res.image_url);
-    updateModeBadge(res.engine_used || engine, !!res.api_called);
+    updateModeBadge(res.mode || '', !!res.api_called);
     if (focusAfter) setZoomMode(focusAfter, false);
 
-    if (res.engine_used === 'local' && !res.api_called) {
-      toast('⚡ Applied locally in real time (0 API calls)');
-    } else if (res.cached) {
-      toast('Loaded from disk cache (0 API calls)');
-    } else {
-      toast('Look updated with Gemini AI & cached on disk');
+    if (!quiet) {
+      if (res.mode === 'local_makhi_recolor') {
+        toast('⚡ Real Makhi stitches recolored instantly (0 API calls)');
+      } else if (!res.api_called) {
+        toast('⚡ Loaded from saved cache (0 API calls)');
+      } else if (res.mode === 'gemini_plus_makhi') {
+        toast('✓ Gemini Makhi stitches saved — all future Makhi colors are now 0 API!');
+      } else {
+        toast('✓ Rendered with Gemini & saved permanently to cache');
+      }
     }
   } catch (e) {
     if (reqId === customizeSeq) toast(e.message, true);
@@ -2916,13 +2613,13 @@ async function applyCustomization(focusAfter = null, engine = 'local', force = f
   }
 }
 
-$('btn-ai-polish').onclick = async () => {
+$('btn-regen-look').onclick = async () => {
   if (!state.sessionId) return;
   if (!state.selectedFabricId && !state.selectedEmbroideryId && !state.selectedMakhiHex) {
-    toast('Pick an Embroidery design or Makhi color first.');
+    toast('Select an Embroidery design or Makhi color first.');
     return;
   }
-  await applyCustomization(null, 'gemini', false);
+  await applyCustomization(null, true, false);
 };
 
 function updateSummary() {
