@@ -588,6 +588,7 @@ def _build_customize_prompt(
     fabric_name: Optional[str] = None,
     fabric_category: Optional[str] = None,
     fabric_notes: Optional[str] = None,
+    has_makhi_ref: bool = False,
 ) -> str:
     has_fabric = bool(fabric_name)
     has_emb = bool(embroidery_name)
@@ -597,6 +598,13 @@ def _build_customize_prompt(
     )
     fabric_img_num = 2 if has_fabric else None
     emb_img_num = (3 if has_fabric else 2) if has_emb else None
+    makhi_ref_img_num = (2 + (1 if has_fabric else 0) + (1 if has_emb else 0)) if (has_makhi and has_makhi_ref) else None
+    makhi_ref_clause = (
+        f" Match the EXACT delicate braided cord + tiny uniform triangular picot-tooth stitch construction shown in Image {makhi_ref_img_num} "
+        f"(use Image {makhi_ref_img_num} ONLY for the stitch texture & craftsmanship; render the thread strictly in {color_label}, NOT the blue color of Image {makhi_ref_img_num})."
+        if makhi_ref_img_num
+        else ""
+    )
 
     def _fabric_instruction(v: str) -> str:
         cat = fabric_category or "saya_kurta"
@@ -643,15 +651,21 @@ def _build_customize_prompt(
 
         if has_makhi:
             parts.append(
-                f"MAKHI COLOR ({color_label}): Apply fine, crisp, authentic hand-stitched makhi (delicate narrow decorative edging / "
-                f"piping trim about 3–5 mm wide) in exact color {color_label} neatly running along BOTH upper vertical front opening edges "
-                "of the open-front saya ONLY from below the collar down to mid-chest level (stopping aligned with the bottom of the inner kurta "
-                "placket, leaving the lower front saya edges plain white), along the inner kurta placket/neck opening edge, and edging the sleeve cuffs. "
-                "Make the thread sheen, tiny stitch texture, and shadows completely photorealistic."
+                f"MAKHI COLOR ({color_label}): Apply authentic Dawoodi Bohra hand-stitched 'single makhi' trim — "
+                f"a crisp, delicate ~3–4 mm wide narrow braided border lined with tiny, uniform triangular/scalloped "
+                f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
+                f"matte-silk zari thread sheen and subtle fabric shadow.{makhi_ref_clause} Place this exact scalloped makhi trim in ALL FOUR zones:\n"
+                "1. OUTER SAYA FRONT EDGES: Running continuously along BOTH vertical front opening edges of the outer saya coat, "
+                "starting from the top of the collar and extending down past the chest and waist to knee/mid-calf level (leaving the bottom hem plain).\n"
+                "2. OUTER SAYA COLLAR: Tracing neatly along the upper rim and curved front corners of the saya's standing band collar "
+                "(if collar embroidery is also selected, apply the makhi cleanly along the top edge of the embroidered band).\n"
+                "3. INNER KURTA PLACKET & COLLAR: Framing the entire U-shaped / pointed-bottom central button placket of the inner kurta "
+                "(down both sides and around the bottom tip of the placket) AND tracing along the top rim of the inner kurta's standing collar.\n"
+                "4. SLEEVE CUFFS: Edging the outer wrist rims of both saya sleeve cuffs with the same fine scalloped picot stitch."
             )
         else:
             parts.append(
-                "MAKHI: Keep the front saya opening edges and placket clean with no colored makhi trim."
+                "MAKHI: Keep the front saya opening edges, inner kurta placket, collar rims, and cuffs clean with no colored makhi trim."
             )
 
         parts.append(
@@ -685,10 +699,11 @@ def _build_customize_prompt(
 
     if has_makhi:
         parts.append(
-            f"MAKHI COLOR ({color_label}): Apply fine, crisp hand-stitched makhi (delicate narrow decorative edging/piping, ~3–5 mm wide) "
-            f"in exact color {color_label} neatly along ONLY the top upper rim of the back standing collar (the upper edge nearest the head, "
-            "leaving the bottom collar seam clean with no makhi underneath) and along the edges of both sleeve cuffs. "
-            "Ensure realistic thread texture and natural shadows."
+            f"MAKHI COLOR ({color_label}): Apply authentic Dawoodi Bohra hand-stitched 'single makhi' trim — "
+            f"a crisp, delicate ~3–4 mm wide narrow braided border lined with tiny, uniform triangular/scalloped "
+            f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
+            f"matte-silk zari thread sheen.{makhi_ref_clause} Place it neatly along ONLY the top upper rim of the back standing collar "
+            "(the upper edge nearest the head, leaving the bottom collar seam clean) and along the outer wrist edges of both sleeve cuffs."
         )
     else:
         parts.append(
@@ -1439,7 +1454,9 @@ async def customize_session(
     size = _get_image_size()
 
     # Pure Gemini generation + permanent disk cache per (session, view, fabric, embroidery, makhi, model, size)
-    cache_src = f"GEMINI_V5|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}"
+    makhi_ref_path = MASTER_DIR / "makhi_ref.jpg"
+    use_makhi_ref = bool(color) and makhi_ref_path.is_file()
+    cache_src = f"GEMINI_V6|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{int(use_makhi_ref)}"
     render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
     render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -1466,6 +1483,8 @@ async def customize_session(
             imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
         if emb_item:
             imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
+        if use_makhi_ref:
+            imgs.append(Image.open(makhi_ref_path).convert("RGB"))
         prompt = _build_customize_prompt(
             view=view,
             embroidery_name=emb_item["name"] if emb_item else None,
@@ -1474,6 +1493,7 @@ async def customize_session(
             fabric_name=fab_item["name"] if fab_item else None,
             fabric_category=fab_item["category"] if fab_item else None,
             fabric_notes=fab_item.get("notes") if fab_item else None,
+            has_makhi_ref=use_makhi_ref,
         )
         ar = _closest_aspect_ratio(base_im.width, base_im.height)
         return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
