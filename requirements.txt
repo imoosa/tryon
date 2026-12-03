@@ -4,7 +4,7 @@ python-multipart
 pillow
 httpx
 qrcode[pil]
-opencv-python-headless
+opencv-python-headless<5
 numpy
 fashn
 gradio_client

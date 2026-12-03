@@ -1449,7 +1449,12 @@ async def create_dressed_session(
             prompt = _build_dress_prompt(view, has_back_master=master_back_path.is_file())
             assert ref_im is not None
             dressed = _call_gemini_image(prompt, [cust_im, ref_im], aspect_ratio=ar)
-        zones = lc.detect_garment_zones(dressed, view)
+        # Save base image to disk IMMEDIATELY so a dressed image is never lost
+        dressed.save(sdir / f"base_{view}.png", format="PNG")
+        try:
+            zones = lc.detect_garment_zones(dressed, view)
+        except Exception:
+            zones = lc.default_zones(view)
         anchors = lc.zones_to_zoom_anchors(zones, view)
         return dressed, zones, anchors
 
@@ -1457,7 +1462,6 @@ async def create_dressed_session(
         dressed_front, front_zones, front_anchors = await run_in_threadpool(
             _prepare_view, "front", front_im, master_front_im
         )
-        dressed_front.save(sdir / "base_front.png", format="PNG")
 
         views = ["front"]
         zones_map: dict[str, Any] = {"front": front_zones}
@@ -1470,7 +1474,6 @@ async def create_dressed_session(
             dressed_back, back_zones, back_anchors = await run_in_threadpool(
                 _prepare_view, "back", back_im, master_back_im
             )
-            dressed_back.save(sdir / "base_back.png", format="PNG")
             views.append("back")
             zones_map["back"] = back_zones
             anchors["back"] = back_anchors

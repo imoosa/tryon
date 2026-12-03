@@ -400,32 +400,111 @@ def _segment_garment_blob(rgb: np.ndarray, seed_x: float, seed_y: float, y_min: 
     return (labels == seed_lab).astype(np.uint8) * 255
 
 
+def default_zones(view: str = "front") -> dict[str, Any]:
+    """Safe normalized fallback garment zones (0..1) if image analysis fails."""
+    if view == "back":
+        return {
+            "back_collar": [[0.43, 0.17], [0.57, 0.17], [0.58, 0.21], [0.42, 0.21]],
+            "back_paan": [0.50, 0.31, 0.14, 0.16],
+            "makhi_collar": [[0.43, 0.168], [0.57, 0.168]],
+            "makhi_width": 0.0050,
+            "calibrated": False,
+        }
+    return {
+        "collar_left": [[0.43, 0.17], [0.48, 0.18], [0.48, 0.215], [0.425, 0.205]],
+        "collar_right": [[0.52, 0.18], [0.57, 0.17], [0.575, 0.205], [0.52, 0.215]],
+        "cuff_left": [[0.27, 0.49], [0.36, 0.49], [0.36, 0.525], [0.27, 0.525]],
+        "cuff_right": [[0.64, 0.49], [0.73, 0.49], [0.73, 0.525], [0.64, 0.525]],
+        "makhi_left": [[0.47, 0.215], [0.455, 0.29], [0.45, 0.365]],
+        "makhi_right": [[0.53, 0.215], [0.545, 0.29], [0.55, 0.365]],
+        "makhi_placket": [[0.498, 0.205], [0.498, 0.275], [0.498, 0.34]],
+        "makhi_cuff_left": [[0.27, 0.528], [0.36, 0.528]],
+        "makhi_cuff_right": [[0.64, 0.528], [0.73, 0.528]],
+        "makhi_width": 0.0052,
+        "calibrated": False,
+    }
+
+
 def detect_garment_zones(im: Image.Image, view: str = "front") -> dict[str, Any]:
     """Automatically estimate garment embroidery & makhi zones (normalized 0..1)."""
-    rgb = np.asarray(im.convert("RGB"))
-    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-    if view == "back":
-        return _detect_back_zones(rgb, gray)
-    return _detect_front_zones(rgb, gray)
+    try:
+        rgb = np.asarray(im.convert("RGB"))
+        gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+        if view == "back":
+            return _detect_back_zones(rgb, gray)
+        return _detect_front_zones(rgb, gray)
+    except Exception:
+        return default_zones(view)
+
+
+def _detect_face_box_fallback(rgb: np.ndarray) -> Optional[tuple[float, float, float, float]]:
+    """Cascade-free upper-center skin-blob face locator (works in OpenCV 4 & OpenCV 5 headless)."""
+    h, w = rgb.shape[:2]
+    ycrcb = cv2.cvtColor(rgb, cv2.COLOR_RGB2YCrCb)
+    cr, cb = ycrcb[:, :, 1], ycrcb[:, :, 2]
+    skin = ((cr >= 133) & (cr <= 176) & (cb >= 77) & (cb <= 129)).astype(np.uint8) * 255
+    skin = cv2.morphologyEx(skin, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+    skin = cv2.morphologyEx(skin, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11)))
+
+    # Search upper-center region for face skin
+    x0, x1 = int(w * 0.25), int(w * 0.75)
+    y0, y1 = int(h * 0.01), int(h * 0.30)
+    roi = skin[y0:y1, x0:x1]
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(roi, 8)
+    if n <= 1:
+        return None
+    best = None
+    best_score = -1.0
+    mid_x = (x1 - x0) * 0.5
+    for lb in range(1, n):
+        area = float(stats[lb, cv2.CC_STAT_AREA])
+        if area < (w * h * 0.0015):
+            continue
+        bx = float(stats[lb, cv2.CC_STAT_LEFT])
+        by = float(stats[lb, cv2.CC_STAT_TOP])
+        bw = float(stats[lb, cv2.CC_STAT_WIDTH])
+        bh = float(stats[lb, cv2.CC_STAT_HEIGHT])
+        if bw < w * 0.05 or bw > w * 0.36:
+            continue
+        bcx = bx + bw * 0.5
+        center_bonus = 1.0 - min(0.75, abs(bcx - mid_x) / max(1.0, w * 0.35))
+        score = area * center_bonus
+        if score > best_score:
+            best_score = score
+            # Approximate full face height (beard may cover lower half of face)
+            est_fh = max(bh * 1.15, bw * 1.05)
+            best = (x0 + bx, y0 + by, bw, est_fh)
+    return best
 
 
 def _detect_front_zones(rgb: np.ndarray, gray: np.ndarray) -> dict[str, Any]:
     h, w = rgb.shape[:2]
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
 
-    # 1. Locate face / head center & scale
-    cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-    faces = cascade.detectMultiScale(gray, 1.1, 4, minSize=(30, 30))
-    top_faces = [f for f in faces if f[1] < h * 0.36]
+    # 1. Locate face / head center & scale (safe across OpenCV 4 & OpenCV 5 headless!)
+    top_faces = []
+    if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
+        try:
+            cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+            if not cascade.empty():
+                faces = cascade.detectMultiScale(gray, 1.1, 4, minSize=(30, 30))
+                top_faces = [f for f in faces if f[1] < h * 0.36]
+        except Exception:
+            top_faces = []
 
     if top_faces:
         fx, fy, fw, fh = map(float, max(top_faces, key=lambda f: f[2] * f[3]))
         cx = fx + fw * 0.5
     else:
-        fw = w * 0.145
-        fh = fw * 1.12
-        cx = w * 0.50
-        fy = h * 0.06
+        fb = _detect_face_box_fallback(rgb)
+        if fb is not None:
+            fx, fy, fw, fh = fb
+            cx = fx + fw * 0.5
+        else:
+            fw = w * 0.145
+            fh = fw * 1.12
+            cx = w * 0.50
+            fy = h * 0.06
 
     # 2. Find exact standing collar top Y (transition from beard/jaw to white cotton collar)
     collar_top_y = fy + fh * 1.28
