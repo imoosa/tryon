@@ -599,12 +599,19 @@ def _build_customize_prompt(
     fabric_img_num = 2 if has_fabric else None
     emb_img_num = (3 if has_fabric else 2) if has_emb else None
     makhi_ref_img_num = (2 + (1 if has_fabric else 0) + (1 if has_emb else 0)) if (has_makhi and has_makhi_ref) else None
-    makhi_ref_clause = (
-        f" Match the EXACT delicate braided cord + tiny uniform triangular picot-tooth stitch construction shown in Image {makhi_ref_img_num} "
-        f"(use Image {makhi_ref_img_num} ONLY for the stitch texture & craftsmanship; render the thread strictly in {color_label}, NOT the blue color of Image {makhi_ref_img_num})."
-        if makhi_ref_img_num
-        else ""
-    )
+    if makhi_ref_img_num:
+        if view == "back":
+            makhi_ref_clause = (
+                f" Match the EXACT top-rim back-collar placement (right where the collar top touches the neck skin) and tiny triangular picot-tooth stitch shown in Image {makhi_ref_img_num} "
+                f"(use Image {makhi_ref_img_num} ONLY for the top-rim placement & stitch style; render the thread strictly in {color_label}, NOT the dark navy color of Image {makhi_ref_img_num}, and keep the customer and background 100% from Image 1)."
+            )
+        else:
+            makhi_ref_clause = (
+                f" Match the EXACT delicate braided cord + tiny uniform triangular picot-tooth stitch construction shown in Image {makhi_ref_img_num} "
+                f"(use Image {makhi_ref_img_num} ONLY for the stitch texture & craftsmanship; render the thread strictly in {color_label}, NOT the blue color of Image {makhi_ref_img_num})."
+            )
+    else:
+        makhi_ref_clause = ""
 
     def _fabric_instruction(v: str) -> str:
         cat = fabric_category or "saya_kurta"
@@ -654,13 +661,15 @@ def _build_customize_prompt(
                 f"MAKHI COLOR ({color_label}): Apply authentic Dawoodi Bohra hand-stitched 'single makhi' trim — "
                 f"a crisp, delicate ~3–4 mm wide narrow braided border lined with tiny, uniform triangular/scalloped "
                 f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
-                f"matte-silk zari thread sheen and subtle fabric shadow.{makhi_ref_clause} Place this exact scalloped makhi trim in ALL FOUR zones:\n"
-                "1. OUTER SAYA FRONT EDGES: Running continuously along BOTH vertical front opening edges of the outer saya coat, "
-                "starting from the top of the collar and extending down past the chest and waist to knee/mid-calf level (leaving the bottom hem plain).\n"
-                "2. OUTER SAYA COLLAR: Tracing neatly along the upper rim and curved front corners of the saya's standing band collar "
-                "(if collar embroidery is also selected, apply the makhi cleanly along the top edge of the embroidered band).\n"
-                "3. INNER KURTA PLACKET & COLLAR: Framing the entire U-shaped / pointed-bottom central button placket of the inner kurta "
-                "(down both sides and around the bottom tip of the placket) AND tracing along the top rim of the inner kurta's standing collar.\n"
+                f"matte-silk zari thread sheen and subtle fabric shadow.{makhi_ref_clause} Place this exact scalloped makhi trim STRICTLY ONLY in these exact four places:\n"
+                "1. OUTER SAYA UPPER FRONT EDGES (CHEST ONLY): Running along BOTH vertical front opening edges of the outer saya coat ONLY on the upper chest — "
+                "starting from the collar and STOPPING CLEANLY AT MID-CHEST LEVEL (aligned with the bottom end of the inner kurta placket). "
+                "Leave the entire lower half of both outer saya front edges (below mid-chest, past the waist and down to the bottom hem) 100% PLAIN WHITE with NO makhi.\n"
+                "2. OUTER SAYA COLLAR (TOP RIM ONLY): Tracing neatly along ONLY the TOP upper rim of the saya's standing band collar (nearest the beard/neck; "
+                "if collar embroidery is also selected, along the top edge of the embroidered band). Leave the BOTTOM base seam of the collar (where the collar meets the shoulders) 100% PLAIN WHITE with NO makhi.\n"
+                "3. INNER KURTA PLACKET (SINGLE VERTICAL EDGE ONLY): Running as a SINGLE straight vertical line down ONLY the viewer's LEFT overlapping edge of the inner kurta button placket "
+                "(from the neck opening straight down to the end of the placket, matching the single straight vertical line in the reference photo). "
+                "Do NOT put makhi on the viewer's RIGHT side of the button placket and do NOT wrap makhi around the bottom edge/U-tip of the placket.\n"
                 "4. SLEEVE CUFFS: Edging the outer wrist rims of both saya sleeve cuffs with the same fine scalloped picot stitch."
             )
         else:
@@ -702,8 +711,9 @@ def _build_customize_prompt(
             f"MAKHI COLOR ({color_label}): Apply authentic Dawoodi Bohra hand-stitched 'single makhi' trim — "
             f"a crisp, delicate ~3–4 mm wide narrow braided border lined with tiny, uniform triangular/scalloped "
             f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
-            f"matte-silk zari thread sheen.{makhi_ref_clause} Place it neatly along ONLY the top upper rim of the back standing collar "
-            "(the upper edge nearest the head, leaving the bottom collar seam clean) and along the outer wrist edges of both sleeve cuffs."
+            f"matte-silk zari thread sheen.{makhi_ref_clause} Place it STRICTLY along ONLY the VERY TOP EDGE of the back standing collar "
+            "RIGHT WHERE THE TOP OF THE COLLAR TOUCHES THE SKIN OF THE BACK OF THE NECK (with the standing collar band clearly visible BELOW the makhi line, "
+            "leaving the bottom collar-to-shoulder seam 100% clean with NO makhi underneath), and along the outer wrist edges of both sleeve cuffs."
         )
     else:
         parts.append(
@@ -1230,8 +1240,10 @@ def list_stored_sessions():
 
 
 def _has_makhi_layer(sdir: Path, view: str) -> bool:
-    version = "v4" if view == "front" else "v2"
-    return all((sdir / f"makhi_{part}_{version}_{view}.png").is_file() for part in ("mask", "shade"))
+    rdir = sdir / "renders"
+    if not rdir.is_dir():
+        return False
+    return any(rdir.glob("km_*.png"))
 
 
 @router.get("/api/gemini/session/{session_id}")
@@ -1453,10 +1465,131 @@ async def customize_session(
     model = _get_model()
     size = _get_image_size()
 
-    # Pure Gemini generation + permanent disk cache per (session, view, fabric, embroidery, makhi, model, size)
-    makhi_ref_path = MASTER_DIR / "makhi_ref.jpg"
-    use_makhi_ref = bool(color) and makhi_ref_path.is_file()
-    cache_src = f"GEMINI_V6|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{int(use_makhi_ref)}"
+    # ------------------------------------------------------------------
+    # CASE 1: No Makhi color selected (Embroidery / Fabric only)
+    # 1 Gemini call per (fabric, embroidery), cached permanently on disk!
+    # ------------------------------------------------------------------
+    if not color:
+        cache_src = f"PLAIN_EMB_V1|{session_id}|{view}|{fab_id}|{emb_id}|{model}|{size}"
+        render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
+        render_path = sdir / "renders" / f"{render_key}.png"
+
+        if render_path.is_file() and not force:
+            url = f"/api/gemini/session/{session_id}/render/{render_key}"
+            meta.setdefault("latest_urls", {})[view] = url
+            _write_session_meta(session_id, meta)
+            return {
+                "ok": True,
+                "cached": True,
+                "api_called": False,
+                "mode": "cached",
+                "image_url": url,
+                "view": view,
+            }
+
+        if not _get_api_key():
+            raise HTTPException(503, "Gemini API key not configured.")
+
+        def _run_emb_only() -> Image.Image:
+            base_im = Image.open(base_path).convert("RGB")
+            imgs = [base_im]
+            if fab_item:
+                imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
+            if emb_item:
+                imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
+            prompt = _build_customize_prompt(
+                view=view,
+                embroidery_name=emb_item["name"] if emb_item else None,
+                makhi_color=None,
+                makhi_color_name=None,
+                fabric_name=fab_item["name"] if fab_item else None,
+                fabric_category=fab_item["category"] if fab_item else None,
+                fabric_notes=fab_item.get("notes") if fab_item else None,
+                has_makhi_ref=False,
+            )
+            ar = _closest_aspect_ratio(base_im.width, base_im.height)
+            return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
+
+        try:
+            out_im = await run_in_threadpool(_run_emb_only)
+            out_im.save(render_path, format="PNG")
+            url = f"/api/gemini/session/{session_id}/render/{render_key}"
+            meta.setdefault("latest_urls", {})[view] = url
+            _write_session_meta(session_id, meta)
+            return {
+                "ok": True,
+                "cached": False,
+                "api_called": True,
+                "mode": "gemini",
+                "image_url": url,
+                "view": view,
+            }
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(
+                502, f"Gemini customization failed: {type(e).__name__}: {str(e)[:280]}"
+            )
+
+    # ------------------------------------------------------------------
+    # CASE 2: Makhi color selected (with or without Embroidery / Fabric)
+    # 1 Gemini call per (fabric, embroidery) renders real Embroidery + real
+    # Single Makhi in a chroma key color (#1557D6 Cobalt Blue or #16804A Green).
+    # ALL 15+ Makhi color swaps & custom colors recolor IN-PLACE on that EXACT
+    # same image with 0 API calls and 0.0 px placement drift!
+    # ------------------------------------------------------------------
+    makhi_ref_path = MASTER_DIR / ("makhi_back_ref.jpg" if view == "back" else "makhi_ref.jpg")
+    if not makhi_ref_path.is_file():
+        makhi_ref_path = MASTER_DIR / "makhi_ref.jpg"
+    use_makhi_ref = makhi_ref_path.is_file()
+
+    emb_file_path = (EMB_DIR / emb_item["filename"]) if emb_item else None
+    key_info = lc.pick_key_makhi_for_embroidery(emb_file_path)
+
+    km_src = f"KEYMASTER_V1|{session_id}|{view}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}"
+    km_key = hashlib.sha256(km_src.encode("utf-8")).hexdigest()[:20]
+    km_path = sdir / "renders" / f"km_{km_key}.png"
+
+    api_called = False
+    if not km_path.is_file() or force:
+        if not _get_api_key():
+            raise HTTPException(503, "Gemini API key not configured.")
+
+        def _gen_keymaster() -> Image.Image:
+            base_im = Image.open(base_path).convert("RGB")
+            imgs = [base_im]
+            if fab_item:
+                imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
+            if emb_item:
+                imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
+            if use_makhi_ref:
+                imgs.append(Image.open(makhi_ref_path).convert("RGB"))
+            prompt = _build_customize_prompt(
+                view=view,
+                embroidery_name=emb_item["name"] if emb_item else None,
+                makhi_color=key_info["hex"],
+                makhi_color_name=key_info["name"],
+                fabric_name=fab_item["name"] if fab_item else None,
+                fabric_category=fab_item["category"] if fab_item else None,
+                fabric_notes=fab_item.get("notes") if fab_item else None,
+                has_makhi_ref=use_makhi_ref,
+            )
+            ar = _closest_aspect_ratio(base_im.width, base_im.height)
+            return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
+
+        try:
+            km_im = await run_in_threadpool(_gen_keymaster)
+            km_im.save(km_path, format="PNG")
+            api_called = True
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(
+                502, f"Gemini customization failed: {type(e).__name__}: {str(e)[:280]}"
+            )
+
+    km_ver = km_path.stat().st_mtime_ns
+    cache_src = f"INPLACE_V1|{km_key}|{km_ver}|{color.upper()}"
     render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
     render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -1467,57 +1600,31 @@ async def customize_session(
         return {
             "ok": True,
             "cached": True,
-            "api_called": False,
+            "api_called": api_called,
             "mode": "cached",
             "image_url": url,
             "view": view,
         }
 
-    if not _get_api_key():
-        raise HTTPException(503, "Gemini API key not configured.")
-
-    def _run_direct_gemini() -> Image.Image:
+    def _recolor_inplace() -> tuple[Image.Image, int]:
+        km_im = Image.open(km_path).convert("RGB")
         base_im = Image.open(base_path).convert("RGB")
-        imgs = [base_im]
-        if fab_item:
-            imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
-        if emb_item:
-            imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
-        if use_makhi_ref:
-            imgs.append(Image.open(makhi_ref_path).convert("RGB"))
-        prompt = _build_customize_prompt(
-            view=view,
-            embroidery_name=emb_item["name"] if emb_item else None,
-            makhi_color=color.upper() if color else None,
-            makhi_color_name=color_name or None,
-            fabric_name=fab_item["name"] if fab_item else None,
-            fabric_category=fab_item["category"] if fab_item else None,
-            fabric_notes=fab_item.get("notes") if fab_item else None,
-            has_makhi_ref=use_makhi_ref,
-        )
-        ar = _closest_aspect_ratio(base_im.width, base_im.height)
-        return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
+        return lc.recolor_inplace_makhi(km_im, base_im, color.upper(), key_channel=key_info["channel"])
 
-    try:
-        out_im = await run_in_threadpool(_run_direct_gemini)
-        out_im.save(render_path, format="PNG")
-        url = f"/api/gemini/session/{session_id}/render/{render_key}"
-        meta.setdefault("latest_urls", {})[view] = url
-        _write_session_meta(session_id, meta)
-        return {
-            "ok": True,
-            "cached": False,
-            "api_called": True,
-            "mode": "gemini",
-            "image_url": url,
-            "view": view,
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(
-            502, f"Gemini customization failed: {type(e).__name__}: {str(e)[:280]}"
-        )
+    out_im, stitch_px = await run_in_threadpool(_recolor_inplace)
+    out_im.save(render_path, format="PNG")
+    url = f"/api/gemini/session/{session_id}/render/{render_key}"
+    meta.setdefault("latest_urls", {})[view] = url
+    _write_session_meta(session_id, meta)
+    return {
+        "ok": True,
+        "cached": False,
+        "api_called": api_called,
+        "mode": "gemini_locked" if api_called else "inplace_recolor",
+        "stitch_pixels": stitch_px,
+        "image_url": url,
+        "view": view,
+    }
 
 
 @router.get("/api/gemini/session/{session_id}/image/{kind}")

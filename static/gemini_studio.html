@@ -1341,7 +1341,7 @@
         <!-- TAB 2: MAKHI COLOR -->
         <div class="tab-body" id="tab-makhi">
           <div class="hint-banner">
-            Choose a <strong>Makhi</strong> thread color below — Gemini renders authentic upper-chest Makhi (placket + upper saya edges + cuff hems, and top rim of back collar) and caches each look permanently on disk.
+            ⚡ <strong>Locked Placement · 0-API Color Swaps:</strong> Renders Makhi ONCE per design, then recolors those exact stitches in-place for all 15+ colors &amp; custom colors with <strong>0 API calls and zero position drift</strong>!
           </div>
 
           <div class="swatch-grid" id="makhi-swatches"></div>
@@ -2529,9 +2529,15 @@ let customizeSeq = 0;
 function updateModeBadge(mode, apiCalled) {
   const b = $('mode-badge');
   if (!b) return;
-  if (mode === 'cached' || !apiCalled) {
+  if (mode === 'inplace_recolor') {
+    b.className = 'mode-badge';
+    b.textContent = '⚡ Locked Makhi Recolored · 0 API';
+  } else if (mode === 'cached' || !apiCalled) {
     b.className = 'mode-badge';
     b.textContent = '⚡ Loaded from Cache · 0 API';
+  } else if (mode === 'gemini_locked') {
+    b.className = 'mode-badge ai';
+    b.textContent = '✨ Gemini Locked (Future Colors 0 API)';
   } else {
     b.className = 'mode-badge ai';
     b.textContent = '✨ Gemini AI · Saved to Cache';
@@ -2546,7 +2552,7 @@ async function applyCustomization(focusAfter = null, force = false) {
   const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
 
-  $('loading-title').textContent = 'Updating with Gemini…';
+  $('loading-title').textContent = 'Updating Look…';
   $('loading-sub').textContent = [
     fab ? `Fabric: ${fab.name}` : null,
     emb ? `Embroidery: ${emb.name}` : null,
@@ -2574,8 +2580,12 @@ async function applyCustomization(focusAfter = null, force = false) {
     updateModeBadge(res.mode || '', !!res.api_called);
     if (focusAfter) setZoomMode(focusAfter, false);
 
-    if (res.cached || !res.api_called) {
+    if (res.mode === 'inplace_recolor') {
+      toast('⚡ Makhi color changed in-place (0 API · placement locked!)');
+    } else if (res.cached || !res.api_called) {
       toast('⚡ Loaded from saved cache instantly (0 API calls)');
+    } else if (res.mode === 'gemini_locked') {
+      toast('✓ Rendered & locked with Gemini — all other Makhi colors are now 0 API!');
     } else {
       toast('✓ Generated with Gemini & saved to disk cache');
     }
