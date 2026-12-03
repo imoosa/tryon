@@ -643,17 +643,11 @@ def _build_customize_prompt(
 
         if has_makhi:
             parts.append(
-                f"MAKHI COLOR ({color_label}): Apply ultra-fine, paper-thin, delicate lace-like Dawoodi Bohra hand-stitched makhi "
-                f"(very thin ~2 mm delicate scalloped eyelet/loop stitching with tiny visible open white dots between loops — NOT a thick solid bar or heavy stripe!) "
-                f"in exact color {color_label} STRICTLY ONLY on these exact upper-chest seams and cuff hems: "
-                "(1) DO NOT put any makhi on, around, or underneath the standing collar band (leave the entire standing collar completely free of makhi!); "
-                "(2) along the inner kurta front button placket — running straight down the left vertical edge of the button placket from the neck "
-                "opening and curving neatly around the small pointed V-bottom of the chest placket; "
-                "(3) along the left and right UPPER front opening edges of the open-front saya ONLY — starting cleanly BELOW the collar band "
-                "and STOPPING NEATLY ALIGNED WITH THE BOTTOM OF THE INNER KURTA PLACKET (mid-chest level). DO NOT run makhi down the lower "
-                "half of the saya opening toward the hem — keep everything below the chest placket level 100% plain crisp white; "
-                "(4) delicate tiny scalloped lace edging ONLY along the very bottom free hem edge of both sleeve cuffs. "
-                "Make the tiny scalloped lace loops razor-thin, crisp, and delicate against pure white cotton with ZERO smudging."
+                f"MAKHI COLOR ({color_label}): Apply fine, crisp, authentic hand-stitched makhi (delicate narrow decorative edging / "
+                f"piping trim about 3–5 mm wide) in exact color {color_label} neatly running along BOTH upper vertical front opening edges "
+                "of the open-front saya ONLY from below the collar down to mid-chest level (stopping aligned with the bottom of the inner kurta "
+                "placket, leaving the lower front saya edges plain white), along the inner kurta placket/neck opening edge, and edging the sleeve cuffs. "
+                "Make the thread sheen, tiny stitch texture, and shadows completely photorealistic."
             )
         else:
             parts.append(
@@ -678,12 +672,9 @@ def _build_customize_prompt(
         parts.append(
             f"BACK EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery design in Image {emb_img_num}. "
             f"If Image {emb_img_num} shows a heart-shaped / leaf-shaped (paan) or central ornamental motif, embroider that EXACT motif "
-            "centered neatly on the upper back of the saya (just below the back collar yoke, between the shoulder blades, "
+            "centered neatly on the upper back of the saya (just below the back collar, between the shoulder blades, "
             "appropriately sized ~12–16 cm and conforming naturally to the cloth folds). "
-            "CRITICAL ORIENTATION REQUIREMENT FOR THE BACK PAAN: The paan/heart motif MUST be oriented UPRIGHT like a classic heart (♥) — "
-            "with the TWO ROUNDED CURVED LOBES and top cleft at the TOP (closest to the back collar/shoulders) and the SINGLE SHARP POINTED TIP "
-            "pointing STRAIGHT DOWNWARD toward the waist/lower back. Even if the motif appears tilted or upside-down in Image "
-            f"{emb_img_num}, you MUST rotate it so the rounded lobes are at the TOP and the pointed tip points STRAIGHT DOWNWARD — NEVER upside-down like a spade (♠). "
+            "Orient the heart/paan motif UPRIGHT like a classic heart (two rounded lobes at the top near the collar, single pointed tip pointing straight downward — never upside-down). "
             f"Also wrap the matching strip/border embroidery from Image {emb_img_num} cleanly across the back of the standing collar band "
             "and along the visible edges of both sleeve cuffs."
         )
@@ -694,11 +685,10 @@ def _build_customize_prompt(
 
     if has_makhi:
         parts.append(
-            f"MAKHI COLOR ({color_label}): Apply ultra-fine, delicate hand-stitched makhi (thin narrow braided/scalloped edging only ~2–3 mm wide) "
-            f"in exact color {color_label} STRICTLY ONLY along the TOP UPPER RIM of the back standing collar (the very top edge of the standing collar "
-            "closest to the back of the head/hair — ABOVE the collar band, NEVER along the bottom seam where the collar joins the shoulders!). "
-            "CRITICAL: Keep the bottom seam of the back collar (where the collar meets the upper back/shoulders) 100% CLEAN with NO makhi line underneath. "
-            "Also apply fine matching makhi edging along the visible bottom rims of both sleeve cuffs. Ensure crisp thread texture with no smudging."
+            f"MAKHI COLOR ({color_label}): Apply fine, crisp hand-stitched makhi (delicate narrow decorative edging/piping, ~3–5 mm wide) "
+            f"in exact color {color_label} neatly along ONLY the top upper rim of the back standing collar (the upper edge nearest the head, "
+            "leaving the bottom collar seam clean with no makhi underneath) and along the edges of both sleeve cuffs. "
+            "Ensure realistic thread texture and natural shadows."
         )
     else:
         parts.append(
@@ -1449,7 +1439,7 @@ async def customize_session(
     size = _get_image_size()
 
     # Pure Gemini generation + permanent disk cache per (session, view, fabric, embroidery, makhi, model, size)
-    cache_src = f"GEMINI_V4|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}"
+    cache_src = f"GEMINI_V5|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}"
     render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
     render_path = sdir / "renders" / f"{render_key}.png"
 
