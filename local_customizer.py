@@ -58,8 +58,8 @@ def extract_gemini_makhi_layer(
     was_pale_cloth = (v_b > 118.0) & (s_b < 72.0)
 
     # Filter 2: pixel turned into emerald-teal Makhi thread (Hue 42..126 in OpenCV 0..179, gained saturation)
-    is_teal_hue = (h_t >= 40.0) & (h_t <= 128.0)
-    strong_seed = was_pale_cloth & is_teal_hue & (s_t >= 34.0) & (sat_diff >= 22.0) & (rgb_diff >= 24.0)
+    is_teal_hue = (h_t >= 42.0) & (h_t <= 126.0)
+    strong_seed = was_pale_cloth & is_teal_hue & (s_t >= 34.0) & (sat_diff >= 22.0) & (rgb_diff >= 22.0)
 
     # Remove tiny isolated speckle noise (< 10px) while keeping all fine makhi loops
     seed_u8 = strong_seed.astype(np.uint8) * 255
@@ -69,21 +69,21 @@ def extract_gemini_makhi_layer(
         if stats[lb, cv2.CC_STAT_AREA] >= 10:
             clean_seed[labels == lb] = 255
 
-    # Expand slightly (3px dilation) to include soft anti-aliased edge pixels & tiny dark pin-holes inside stitches
-    near_stitch = cv2.dilate(clean_seed, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))) > 0
+    # Tight 1px neighborhood ONLY (prevents any color halo/bleed onto surrounding white cotton!)
+    near_stitch = cv2.dilate(clean_seed, np.ones((3, 3), np.uint8)) > 0
 
-    # Continuous anti-aliased alpha strictly within near_stitch
-    # Captures both colored stitch core and subtle edge transition smoothly with zero jagged halo
-    alpha_sat = np.clip((sat_diff - 10.0) / 38.0, 0.0, 1.0)
-    alpha_diff = np.clip((rgb_diff - 14.0) / 42.0, 0.0, 1.0)
-    alpha = np.where(near_stitch & was_pale_cloth, np.maximum(alpha_sat, alpha_diff * 0.85), 0.0)
-    # Keep dark interior pin-stitch shadows right inside the stitch core
-    core = cv2.morphologyEx(clean_seed, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))) > 0
-    alpha = np.where(core, np.maximum(alpha, np.clip(rgb_diff / 35.0, 0.0, 1.0)), alpha)
+    # Continuous anti-aliased alpha strictly on ACTUAL teal-colored thread pixels (never uncolored cloth shadows!)
+    alpha_sat = np.clip((sat_diff - 14.0) / 34.0, 0.0, 1.0)
+    alpha = np.where(near_stitch & was_pale_cloth & is_teal_hue & (s_t >= 24.0), alpha_sat, 0.0)
 
-    # Gentle anti-alias smoothing
+    # Keep dark interior pin-stitch core pixels strictly inside the closed stitch body
+    core = cv2.morphologyEx(clean_seed, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) > 0
+    alpha = np.where(core & (rgb_diff >= 20.0), np.maximum(alpha, np.clip((rgb_diff - 16.0) / 36.0, 0.0, 1.0)), alpha)
+
+    # Light 3x3 anti-alias strictly clipped to near_stitch so white cloth around stitches stays 100% pure white!
     alpha_u8 = np.clip(alpha * 255.0, 0, 255).astype(np.uint8)
-    alpha_u8 = cv2.GaussianBlur(alpha_u8, (3, 3), 0)
+    alpha_blur = cv2.GaussianBlur(alpha_u8, (3, 3), 0)
+    alpha_u8 = np.where(near_stitch, alpha_blur, 0).astype(np.uint8)
 
     # Compute relative 3D stitch shading map from template luminance (preserves real thread relief & shadows!)
     tmpl_gray = cv2.cvtColor(tmpl_bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
