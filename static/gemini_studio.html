@@ -1268,7 +1268,7 @@
               <span class="focus-dot-color" id="focus-color-dot"></span>
               <span id="focus-text">✦ Full Length View</span>
             </div>
-            <span class="mode-badge ai" id="mode-badge">✨ Gemini AI · Disk Cached</span>
+            <span class="mode-badge" id="mode-badge">Saved look</span>
           </div>
 
           <div class="view-switcher">
@@ -1319,7 +1319,7 @@
         <!-- TAB 1: EMBROIDERY DESIGNS -->
         <div class="tab-body active" id="tab-embroidery">
           <div class="hint-banner">
-            <strong>Gemini AI Embroidery:</strong> Click any design to render photorealistic stitchwork on collar, cuffs &amp; upright back paan (♥). Every generated look is <strong>cached permanently on disk</strong> so switching back is instant.
+            Choose a design for the marked collar, cuffs or back panel.
           </div>
 
           <!-- Upload New Embroidery Design -->
@@ -1341,7 +1341,7 @@
         <!-- TAB 2: MAKHI COLOR -->
         <div class="tab-body" id="tab-makhi">
           <div class="hint-banner">
-            ⚡ <strong>Locked Placement · 0-API Color Swaps:</strong> Renders Makhi ONCE per design, then recolors those exact stitches in-place for all 15+ colors &amp; custom colors with <strong>0 API calls and zero position drift</strong>!
+            Choose a thread color for the saved Makhi placement.
           </div>
 
           <div class="swatch-grid" id="makhi-swatches"></div>
@@ -1359,7 +1359,7 @@
         <!-- TAB 3: FABRICS -->
         <div class="tab-body" id="tab-fabric">
           <div class="hint-banner">
-            Pick a <strong>Fabric</strong> swatch uploaded in the <a href="/admin" style="color:var(--gold);font-weight:700">Admin Panel</a>. Rendered with Gemini and cached permanently on disk.
+            Pick a <strong>Fabric</strong> swatch uploaded in the <a href="/admin" style="color:var(--gold);font-weight:700">Admin Panel</a>. Applied locally inside the marked fabric areas.
           </div>
           <div class="emb-grid" id="fabric-grid"></div>
         </div>
@@ -1378,9 +1378,7 @@
             <span>Makhi Color:</span>
             <span class="summary-pill" id="sum-makhi">Plain White</span>
           </div>
-          <button class="btn sm" id="btn-regen-look" style="width:100%;border-color:rgba(207,163,87,0.35);color:var(--muted)" title="Optional: Ask Gemini to regenerate this embroidery/makhi if you want a fresh variation">
-            ↻ Regenerate Current View (Gemini)
-          </button>
+          <button class="btn sm" id="edit-placement">Edit placement</button>
           <div class="footer-btns">
             <a class="btn" id="btn-download" download="kurta-saya-look.png" style="text-decoration:none">⬇ Save Image</a>
             <button class="btn primary" id="btn-qr">📱 QR Share</button>
@@ -1561,7 +1559,9 @@ async function apiJson(url, opts = {}) {
   const data = await res.json().catch(() => ({ detail: res.statusText }));
   if (!res.ok) {
     const msg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || 'Request failed');
-    throw new Error(msg);
+    const error = new Error(msg);
+    error.status = res.status;
+    throw error;
   }
   return data;
 }
@@ -2056,7 +2056,7 @@ async function runDressSession(skipAi = false) {
     ? 'Preparing Your Stored Look (Free · 0 API)…'
     : (state.backBlob ? 'Dressing Front & Back in Kurta Saya…' : 'Dressing you in your Kurta Saya…');
   $('busy-sub').textContent = skipAi
-    ? 'Storing your photo locally and auto-detecting collar, cuffs, upper-chest makhi & back paan zones.'
+    ? 'Saving the dressed photo for local editing.'
     : 'Gemini is fitting the master Kurta Saya ONCE and storing it permanently. Future Makhi & Embroidery changes will be 100% local (0 API)!';
   $('busy-overlay').classList.add('open');
   $('capture-status').className = 'status-box';
@@ -2526,22 +2526,8 @@ $('btn-apply-custom-makhi').onclick = () => {
 
 let customizeSeq = 0;
 
-function updateModeBadge(mode, apiCalled) {
-  const b = $('mode-badge');
-  if (!b) return;
-  if (mode === 'inplace_recolor') {
-    b.className = 'mode-badge';
-    b.textContent = '⚡ Locked Makhi Recolored · 0 API';
-  } else if (mode === 'cached' || !apiCalled) {
-    b.className = 'mode-badge';
-    b.textContent = '⚡ Loaded from Cache · 0 API';
-  } else if (mode === 'gemini_locked') {
-    b.className = 'mode-badge ai';
-    b.textContent = '✨ Gemini Locked (Future Colors 0 API)';
-  } else {
-    b.className = 'mode-badge ai';
-    b.textContent = '✨ Gemini AI · Saved to Cache';
-  }
+function updateModeBadge(mode) {
+  $('mode-badge').textContent = mode === 'local' ? 'Local render' : 'Saved look';
 }
 
 async function applyCustomization(focusAfter = null, force = false) {
@@ -2580,17 +2566,12 @@ async function applyCustomization(focusAfter = null, force = false) {
     updateModeBadge(res.mode || '', !!res.api_called);
     if (focusAfter) setZoomMode(focusAfter, false);
 
-    if (res.mode === 'inplace_recolor') {
-      toast('⚡ Makhi color changed in-place (0 API · placement locked!)');
-    } else if (res.cached || !res.api_called) {
-      toast('⚡ Loaded from saved cache instantly (0 API calls)');
-    } else if (res.mode === 'gemini_locked') {
-      toast('✓ Rendered & locked with Gemini — all other Makhi colors are now 0 API!');
-    } else {
-      toast('✓ Generated with Gemini & saved to disk cache');
-    }
+    toast(res.cached ? 'Saved look loaded' : 'Design applied locally');
   } catch (e) {
-    if (reqId === customizeSeq) toast(e.message, true);
+    if (reqId === customizeSeq) {
+      toast(e.message, true);
+      if (e.status === 409) $('edit-placement').click();
+    }
   } finally {
     if (reqId === customizeSeq) {
       state.customizing = false;
@@ -2598,15 +2579,6 @@ async function applyCustomization(focusAfter = null, force = false) {
     }
   }
 }
-
-$('btn-regen-look').onclick = async () => {
-  if (!state.sessionId) return;
-  if (!state.selectedFabricId && !state.selectedEmbroideryId && !state.selectedMakhiHex) {
-    toast('Select an Embroidery design or Makhi color first.');
-    return;
-  }
-  await applyCustomization(null, true);
-};
 
 function updateSummary() {
   const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
@@ -2647,5 +2619,26 @@ $('modal-qr').onclick = e => { if (e.target === $('modal-qr')) $('modal-qr').cla
   }
 })();
 </script>
+<dialog id="placement-dialog" style="background:#fcfaf6;color:#242722;border:0;border-radius:14px;width:min(95vw,960px);max-height:94vh;padding:18px">
+  <h2>Garment placement</h2>
+  <div style="display:flex;gap:16px;flex-wrap:wrap">
+    <div style="flex:2 1 310px;max-height:68vh;overflow:auto;background:#e7e4de">
+      <canvas id="placement-canvas" style="width:100%;display:block;touch-action:none"></canvas>
+    </div>
+    <div style="flex:1 1 220px;display:grid;align-content:start;gap:8px">
+      <label>Zone <select id="placement-kind"><option value="makhi">Makhi seam</option><option value="border">Collar or cuff border</option><option value="paan">Back motif</option><option value="saya">Saya fabric</option><option value="kurta">Kurta fabric</option></select></label>
+      <label>Stitch source <select id="placement-mode"><option value="pattern">Saved Makhi pattern</option><option value="existing">Recolor photographed stitches</option></select></label>
+      <label>Width (% of photo) <input id="placement-width" type="number" min=".05" max="15" value=".4" step=".05"></label>
+      <label>Photo zoom <select id="placement-zoom"><option value="100">1×</option><option value="200">2×</option><option value="350">3.5×</option></select></label>
+      <small>Click along each visible edge. Drag points to adjust. Start a separate line where the beard or a fold hides the trim. Outline fabric areas. For a back motif, mark four corners clockwise from top left.</small>
+      <select id="placement-list" aria-label="Marked zones"></select>
+      <div><button type="button" id="placement-new">New zone</button> <button type="button" id="placement-undo">Undo point</button> <button type="button" id="placement-remove">Remove zone</button></div>
+      <label><input type="checkbox" id="placement-default"> Reuse as this outfit’s starting layout</label>
+      <span role="status" id="placement-msg"></span>
+      <button class="btn primary" id="placement-save">Lock placement</button><button class="btn" id="placement-close">Cancel</button>
+    </div>
+  </div>
+</dialog>
+<script src="/static/studio-placement.js"></script>
 </body>
 </html>
