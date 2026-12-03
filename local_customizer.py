@@ -111,7 +111,11 @@ def apply_recolored_makhi_layer(
     shade_path: Path,
     hex_color: str,
 ) -> Image.Image:
-    """Composite the saved real-Gemini Makhi stitches recolored to `hex_color` onto `target_img` (~35ms, 0 API!)."""
+    """Composite the saved real-Gemini Makhi stitches recolored to `hex_color` onto `target_img` (~35ms, 0 API!).
+
+    Uses CIE Lab lightness-transfer recoloring so highlights stay natural matte cotton/silk thread
+    (never glowing/over-saturated neon or orange-shifted highlights!).
+    """
     tgt_rgb = np.asarray(target_img.convert("RGB"))
     H, W = tgt_rgb.shape[:2]
 
@@ -127,28 +131,64 @@ def apply_recolored_makhi_layer(
 
     hx = hex_color.lstrip("#")
     tr, tg, tb = int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
-    color_rgb = np.array([tr, tg, tb], dtype=np.float32)
 
-    # Decode preserved 3D stitch shading (highlights & thread crevices from Gemini's real render)
+    # Convert target thread color to OpenCV CIE Lab (L: 0..255, a: 0..255 centered at 128, b: 0..255 centered at 128)
+    tgt_bgr_px = np.uint8([[[tb, tg, tr]]])
+    tgt_lab = cv2.cvtColor(tgt_bgr_px, cv2.COLOR_BGR2LAB)[0, 0].astype(np.float32)
+    L_t, a_t, b_t = tgt_lab[0], tgt_lab[1], tgt_lab[2]
+
+    # Slightly soften extreme digital chroma to match realistic matte cotton/silk embroidery thread under studio light
+    a_nat = 128.0 + (a_t - 128.0) * 0.84
+    b_nat = 128.0 + (b_t - 128.0) * 0.84
+
+    # Decode preserved 3D stitch shading (128 = 1.0x median stitch lightness)
     rel_shade = shade_u8.astype(np.float32) / 128.0
+    delta = rel_shade - 1.0  # negative in stitch crevices/shadows, positive on lit thread ridges
 
-    # Keep dark colors rich (not washed out) and light colors (e.g. Ivory/Gold) subtly shaded so stitches pop
-    lum = 0.299 * tr + 0.587 * tg + 0.114 * tb
-    if lum < 55.0:
-        # Very dark thread (e.g. Charcoal): add subtle silk highlight so stitch texture stays visible
-        stitch_rgb = color_rgb[None, None, :] * rel_shade[:, :, None] + np.clip(rel_shade - 1.0, 0, 0.6)[:, :, None] * 42.0
-    elif lum > 185.0:
-        # Light thread (e.g. Ivory Cream): slightly deepen shading crevices so stitches show crisply on white cotton
-        deep_shade = np.clip((rel_shade - 1.0) * 1.35 + 0.92, 0.45, 1.15)
-        stitch_rgb = color_rgb[None, None, :] * deep_shade[:, :, None]
+    # In CIE Lab, modulating L ONLY preserves exact thread hue without ever turning browns orange or reds neon!
+    if L_t < 58.0:
+        # Dark thread (Charcoal / Navy / Deep Maroon): keep stitch ridges subtly visible via gentle L lift
+        L_map = np.clip(L_t + delta * 58.0, 6.0, 235.0)
+    elif L_t > 190.0:
+        # Light thread (Ivory Cream / Silver): deepen shadow crevices slightly so stitches stay crisp on white cloth
+        L_map = np.clip(L_t - 8.0 + delta * 75.0, 25.0, 245.0)
     else:
-        stitch_rgb = color_rgb[None, None, :] * rel_shade[:, :, None] + np.clip(rel_shade - 1.08, 0, 0.5)[:, :, None] * 24.0
+        L_map = np.clip(L_t + delta * 68.0, 10.0, 242.0)
 
-    stitch_rgb = np.clip(stitch_rgb, 0, 255)
+    # Natural photographic highlight roll-off: lit thread tops slightly desaturate toward ambient white light
+    hi_desat = 1.0 - np.clip(delta, 0.0, 0.55) * 0.35
+    a_map = 128.0 + (a_nat - 128.0) * hi_desat
+    b_map = 128.0 + (b_nat - 128.0) * hi_desat
+
+    lab_img = np.stack([L_map, a_map, b_map], axis=2).astype(np.uint8)
+    stitch_bgr = cv2.cvtColor(lab_img, cv2.COLOR_LAB2BGR)
+    stitch_rgb = cv2.cvtColor(stitch_bgr, cv2.COLOR_BGR2RGB).astype(np.float32)
+
     alpha = (mask_u8.astype(np.float32) / 255.0)[:, :, None]
-
     out = tgt_rgb.astype(np.float32) * (1.0 - alpha) + stitch_rgb * alpha
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
+def extract_dominant_thread_hex(emb_path: Path) -> Optional[str]:
+    """Extract the dominant embroidery thread color (#RRGGBB) from an uploaded embroidery swatch (0 API)."""
+    if not emb_path.is_file():
+        return None
+    try:
+        im = Image.open(emb_path).convert("RGB")
+        im.thumbnail((256, 256), Image.Resampling.LANCZOS)
+        rgb = np.asarray(im)
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+        # Ignore pure white cloth and near-black shadows; sample mid-dark colored embroidery threads
+        thread_px = rgb[(hsv[:, :, 1] >= 42) & (hsv[:, :, 2] >= 35) & (hsv[:, :, 2] <= 185)]
+        if len(thread_px) < 40:
+            thread_px = rgb[hsv[:, :, 2] <= 170]
+        if len(thread_px) == 0:
+            return None
+        med = np.median(thread_px, axis=0).astype(int)
+        return f"#{med[0]:02X}{med[1]:02X}{med[2]:02X}"
+    except Exception:
+        return None
 
 
 def detect_zoom_anchors_from_mask(mask_path: Optional[Path], im: Image.Image, view: str) -> dict[str, dict[str, float]]:

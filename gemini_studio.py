@@ -370,6 +370,7 @@ def _load_embroideries(include_disabled: bool = False) -> list[dict[str, Any]]:
             **it,
             "placement_label": EMB_PLACEMENTS.get(it["placement"], EMB_PLACEMENTS["both"]),
             "image_url": f"/api/gemini/embroideries/{it['id']}/image",
+            "thread_hex": lc.extract_dominant_thread_hex(EMB_DIR / it["filename"]),
         }
         for it in normalized
         if include_disabled or it["enabled"]
@@ -1461,7 +1462,7 @@ async def customize_session(
 
     mask_ver = int(mask_p.stat().st_mtime) if mask_p.is_file() else 0
 
-    final_cache_src = f"HYBRID_V4|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
+    final_cache_src = f"HYBRID_V5|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
     final_key = hashlib.sha256(final_cache_src.encode("utf-8")).hexdigest()[:20]
     final_path = sdir / "renders" / f"{final_key}.png"
 
@@ -1578,7 +1579,7 @@ async def customize_session(
                 meta.setdefault("anchors", {})[view] = lc.detect_zoom_anchors_from_mask(mask_p, base_im_tmp, view)
                 # Refresh render key since mask_p mtime just changed
                 mask_ver = int(mask_p.stat().st_mtime)
-                final_cache_src = f"HYBRID_V4|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
+                final_cache_src = f"HYBRID_V5|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
                 final_key = hashlib.sha256(final_cache_src.encode("utf-8")).hexdigest()[:20]
                 final_path = sdir / "renders" / f"{final_key}.png"
         except HTTPException:

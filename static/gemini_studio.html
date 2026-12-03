@@ -2374,6 +2374,7 @@ function renderEmbroideryGrid() {
 async function pickEmbroidery(embId) {
   state.selectedEmbroideryId = embId;
   renderEmbroideryGrid();
+  renderMakhiSwatches();
   updateSummary();
   setZoomMode('embroidery', true);
   await applyCustomization('embroidery');
@@ -2470,7 +2471,12 @@ async function loadMakhiColors() {
 function renderMakhiSwatches() {
   const wrap = $('makhi-swatches');
   wrap.innerHTML = '';
-  const list = state.makhiColors.length ? state.makhiColors : MAKHI_PRESETS;
+  const baseList = state.makhiColors.length ? state.makhiColors : MAKHI_PRESETS;
+  const list = [...baseList];
+  const activeEmb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
+  if (activeEmb && activeEmb.thread_hex) {
+    list.splice(1, 0, { name: '✦ Match Embroidery', hex: activeEmb.thread_hex });
+  }
   for (const sw of list) {
     const btn = document.createElement('button');
     const isSel = state.selectedMakhiHex.toUpperCase() === sw.hex.toUpperCase();
