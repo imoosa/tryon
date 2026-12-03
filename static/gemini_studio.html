@@ -1268,7 +1268,7 @@
               <span class="focus-dot-color" id="focus-color-dot"></span>
               <span id="focus-text">✦ Full Length View</span>
             </div>
-            <span class="mode-badge" id="mode-badge">⚡ Saved · 0 API Makhi Recolor</span>
+            <span class="mode-badge ai" id="mode-badge">✨ Gemini AI · Disk Cached</span>
           </div>
 
           <div class="view-switcher">
@@ -1319,7 +1319,7 @@
         <!-- TAB 1: EMBROIDERY DESIGNS -->
         <div class="tab-body active" id="tab-embroidery">
           <div class="hint-banner">
-            <strong>Photorealistic Gemini Embroidery:</strong> Each design renders ONCE on collar, cuffs &amp; upright back paan (♥) and is <strong>cached permanently</strong> — switching back or changing Makhi colors uses <strong>0 extra API calls</strong>!
+            <strong>Gemini AI Embroidery:</strong> Click any design to render photorealistic stitchwork on collar, cuffs &amp; upright back paan (♥). Every generated look is <strong>cached permanently on disk</strong> so switching back is instant.
           </div>
 
           <!-- Upload New Embroidery Design -->
@@ -1341,7 +1341,7 @@
         <!-- TAB 2: MAKHI COLOR -->
         <div class="tab-body" id="tab-makhi">
           <div class="hint-banner">
-            ⚡ <strong>Real Gemini Stitches · 0 API Color Swaps:</strong> Generates real hand-stitched upper-chest Makhi ONCE (stopping at chest/placket level), then recolors all 15+ colors &amp; custom colors <strong>instantly locally with 0 API calls</strong>!
+            Choose a <strong>Makhi</strong> thread color below — Gemini renders authentic upper-chest Makhi (placket + upper saya edges + cuff hems, and top rim of back collar) and caches each look permanently on disk.
           </div>
 
           <div class="swatch-grid" id="makhi-swatches"></div>
@@ -2505,18 +2505,9 @@ async function pickMakhiColor(hex, name) {
   await applyCustomization('makhi');
 }
 
-let pickerTimer = null;
 $('makhi-picker').oninput = e => {
-  const v = e.target.value.toUpperCase();
-  $('makhi-hex').value = v;
-  // Only live-recolor while dragging once the 1-time real Makhi stitch layer is already prepared (0 API!)
-  if (!state.sessionId || !(state.makhiLayersReady && state.makhiLayersReady[state.currentView])) return;
-  state.selectedMakhiHex = v;
-  state.selectedMakhiName = `Custom ${v}`;
-  renderMakhiSwatches();
-  updateSummary();
-  clearTimeout(pickerTimer);
-  pickerTimer = setTimeout(() => applyCustomization(null, false, true), 140);
+  $('makhi-hex').value = e.target.value.toUpperCase();
+  if (state.sessionId) setZoomMode('makhi', false);
 };
 $('makhi-hex').oninput = e => {
   const v = e.target.value.trim();
@@ -2531,45 +2522,37 @@ $('btn-apply-custom-makhi').onclick = () => {
   pickMakhiColor(v, `Custom ${v}`);
 };
 
-// ==================== APPLY CUSTOMIZATION (REAL GEMINI EMBROIDERY + 0-API MAKHI RECOLOR) ====================
+// ==================== APPLY CUSTOMIZATION VIA GEMINI (WITH PERMANENT DISK CACHE) ====================
 
 let customizeSeq = 0;
 
 function updateModeBadge(mode, apiCalled) {
   const b = $('mode-badge');
   if (!b) return;
-  if (mode === 'local_makhi_recolor') {
-    b.className = 'mode-badge';
-    b.textContent = '⚡ Real Stitches Recolored · 0 API';
-  } else if (mode === 'cached' || !apiCalled) {
+  if (mode === 'cached' || !apiCalled) {
     b.className = 'mode-badge';
     b.textContent = '⚡ Loaded from Cache · 0 API';
   } else {
     b.className = 'mode-badge ai';
-    b.textContent = '✨ Gemini Photorealistic (Cached)';
+    b.textContent = '✨ Gemini AI · Saved to Cache';
   }
 }
 
-async function applyCustomization(focusAfter = null, force = false, quiet = false) {
+async function applyCustomization(focusAfter = null, force = false) {
   if (!state.sessionId) return;
   const reqId = ++customizeSeq;
   state.customizing = true;
 
   const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
-  const makhiReady = !!(state.makhiLayersReady && state.makhiLayersReady[state.currentView]);
 
-  if (!quiet) {
-    $('loading-title').textContent = (state.selectedMakhiHex && makhiReady && !force)
-      ? 'Applying Real Makhi Color…'
-      : 'Updating with Gemini…';
-    $('loading-sub').textContent = [
-      fab ? `Fabric: ${fab.name}` : null,
-      emb ? `Embroidery: ${emb.name}` : null,
-      state.selectedMakhiHex ? `Makhi: ${state.selectedMakhiName}` : null,
-    ].filter(Boolean).join(' · ') || 'Restoring plain white base';
-    $('stage-loading').classList.add('on');
-  }
+  $('loading-title').textContent = 'Updating with Gemini…';
+  $('loading-sub').textContent = [
+    fab ? `Fabric: ${fab.name}` : null,
+    emb ? `Embroidery: ${emb.name}` : null,
+    state.selectedMakhiHex ? `Makhi: ${state.selectedMakhiName}` : null,
+  ].filter(Boolean).join(' · ') || 'Restoring plain white base';
+  $('stage-loading').classList.add('on');
 
   try {
     const fd = new FormData();
@@ -2586,28 +2569,15 @@ async function applyCustomization(focusAfter = null, force = false, quiet = fals
     });
 
     if (reqId !== customizeSeq) return; // superseded by newer click
-    if (state.selectedMakhiHex) {
-      state.makhiLayersReady = state.makhiLayersReady || {};
-      state.makhiLayersReady[state.currentView] = true;
-    }
-    if (res.anchors) {
-      state.anchors[state.currentView] = res.anchors;
-    }
     state.currentUrls[state.currentView] = res.image_url;
     showStageImage(res.image_url);
     updateModeBadge(res.mode || '', !!res.api_called);
     if (focusAfter) setZoomMode(focusAfter, false);
 
-    if (!quiet) {
-      if (res.mode === 'local_makhi_recolor') {
-        toast('⚡ Real Makhi stitches recolored instantly (0 API calls)');
-      } else if (!res.api_called) {
-        toast('⚡ Loaded from saved cache (0 API calls)');
-      } else if (res.mode === 'gemini_plus_makhi') {
-        toast('✓ Gemini Makhi stitches saved — all future Makhi colors are now 0 API!');
-      } else {
-        toast('✓ Rendered with Gemini & saved permanently to cache');
-      }
+    if (res.cached || !res.api_called) {
+      toast('⚡ Loaded from saved cache instantly (0 API calls)');
+    } else {
+      toast('✓ Generated with Gemini & saved to disk cache');
     }
   } catch (e) {
     if (reqId === customizeSeq) toast(e.message, true);
@@ -2625,7 +2595,7 @@ $('btn-regen-look').onclick = async () => {
     toast('Select an Embroidery design or Makhi color first.');
     return;
   }
-  await applyCustomization(null, true, false);
+  await applyCustomization(null, true);
 };
 
 function updateSummary() {

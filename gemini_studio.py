@@ -1448,19 +1448,13 @@ async def customize_session(
     model = _get_model()
     size = _get_image_size()
 
-    # Check final combined render cache first (instant 0 API!)
-    version = "v4" if view == "front" else "v2"
-    mask_p = sdir / f"makhi_mask_{version}_{view}.png"
-    shade_p = sdir / f"makhi_shade_{version}_{view}.png"
-    tmpl_p = sdir / f"makhi_template_{version}_{view}.png"
-    mask_ver = mask_p.stat().st_mtime_ns if mask_p.is_file() else 0
+    # Pure Gemini generation + permanent disk cache per (session, view, fabric, embroidery, makhi, model, size)
+    cache_src = f"GEMINI_V4|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}"
+    render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
+    render_path = sdir / "renders" / f"{render_key}.png"
 
-    final_cache_src = f"HYBRID_V6|{version}|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
-    final_key = hashlib.sha256(final_cache_src.encode("utf-8")).hexdigest()[:20]
-    final_path = sdir / "renders" / f"{final_key}.png"
-
-    if final_path.is_file() and not force:
-        url = f"/api/gemini/session/{session_id}/render/{final_key}"
+    if render_path.is_file() and not force:
+        url = f"/api/gemini/session/{session_id}/render/{render_key}"
         meta.setdefault("latest_urls", {})[view] = url
         _write_session_meta(session_id, meta)
         return {
@@ -1472,138 +1466,6 @@ async def customize_session(
             "view": view,
         }
 
-    api_called = False
-    mode_tag = "local_recolor"
-
-    # ------------------------------------------------------------------
-    # STEP A: Real Gemini Embroidery / Fabric Layer (cached per design!)
-    # ------------------------------------------------------------------
-    layer_path = base_path
-    if fab_item is not None or emb_item is not None:
-        layer_src = f"EMBLAYER_V3|{session_id}|{view}|{fab_id}|{emb_id}|{model}|{size}"
-        layer_key = hashlib.sha256(layer_src.encode("utf-8")).hexdigest()[:20]
-        layer_path = sdir / "renders" / f"{layer_key}.png"
-
-        if not layer_path.is_file() or force:
-            if not _get_api_key():
-                raise HTTPException(503, "Gemini API key not configured.")
-
-            def _gen_emb_layer() -> Image.Image:
-                base_im = Image.open(base_path).convert("RGB")
-                imgs = [base_im]
-                if fab_item:
-                    imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
-                if emb_item:
-                    imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
-                # Generate REAL photorealistic embroidery/fabric with PLAIN makhi edges
-                # so ANY Makhi color can be applied locally on top with 0 extra API calls!
-                prompt = _build_customize_prompt(
-                    view=view,
-                    embroidery_name=emb_item["name"] if emb_item else None,
-                    makhi_color=None,
-                    makhi_color_name=None,
-                    fabric_name=fab_item["name"] if fab_item else None,
-                    fabric_category=fab_item["category"] if fab_item else None,
-                    fabric_notes=fab_item.get("notes") if fab_item else None,
-                )
-                ar = _closest_aspect_ratio(base_im.width, base_im.height)
-                return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
-
-            try:
-                emb_im = await run_in_threadpool(_gen_emb_layer)
-                emb_im.save(layer_path, format="PNG")
-                api_called = True
-                mode_tag = "gemini_embroidery"
-            except HTTPException:
-                raise
-            except Exception as e:
-                raise HTTPException(
-                    502, f"Gemini embroidery customization failed: {type(e).__name__}: {str(e)[:280]}"
-                )
-
-    # If no Makhi color requested -> return the real Gemini embroidery/fabric image directly!
-    if not color:
-        url = (
-            f"/api/gemini/session/{session_id}/image/base_{view}"
-            if layer_path == base_path
-            else f"/api/gemini/session/{session_id}/render/{layer_path.stem}"
-        )
-        meta.setdefault("latest_urls", {})[view] = url
-        _write_session_meta(session_id, meta)
-        return {
-            "ok": True,
-            "cached": not api_called,
-            "api_called": api_called,
-            "mode": "gemini_embroidery" if api_called else "cached",
-            "image_url": url,
-            "view": view,
-        }
-
-    # ------------------------------------------------------------------
-    # STEP B: 1-Time Real Gemini Makhi Template + Zero-API Local Recolor!
-    # ------------------------------------------------------------------
-    mask_ok = mask_p.is_file() and shade_p.is_file()
-    if not mask_ok or force:
-        if not _get_api_key():
-            raise HTTPException(503, "Gemini API key not configured.")
-
-        def _gen_makhi_template() -> dict:
-            base_im = Image.open(base_path).convert("RGB")
-            prompt = _build_customize_prompt(
-                view=view,
-                embroidery_name=None,
-                makhi_color=lc.MAKHI_REF_HEX,
-                makhi_color_name=lc.MAKHI_REF_NAME,
-                fabric_name=None,
-            )
-            ar = _closest_aspect_ratio(base_im.width, base_im.height)
-            tmpl_im = _call_gemini_image(prompt, [base_im], aspect_ratio=ar, model=model, image_size=size)
-            tmpl_im.save(tmpl_p, format="PNG")
-            info = lc.extract_gemini_makhi_layer(base_im, tmpl_im, view, mask_p, shade_p)
-            return info
-
-        try:
-            info = await run_in_threadpool(_gen_makhi_template)
-            api_called = True
-            mask_ok = bool(info.get("ok"))
-            if mask_ok:
-                # Update zoom anchors from the actual Gemini stitch mask!
-                base_im_tmp = Image.open(base_path).convert("RGB")
-                meta.setdefault("anchors", {})[view] = lc.detect_zoom_anchors_from_mask(mask_p, base_im_tmp, view)
-                # Refresh render key since mask_p mtime just changed
-                mask_ver = mask_p.stat().st_mtime_ns
-                final_cache_src = f"HYBRID_V6|{version}|{session_id}|{view}|{fab_id}|{emb_id}|{color.upper()}|{model}|{size}|{mask_ver}"
-                final_key = hashlib.sha256(final_cache_src.encode("utf-8")).hexdigest()[:20]
-                final_path = sdir / "renders" / f"{final_key}.png"
-        except HTTPException:
-            raise
-        except Exception as e:
-            raise HTTPException(
-                502, f"Gemini Makhi setup failed: {type(e).__name__}: {str(e)[:280]}"
-            )
-
-    # Apply real Gemini stitches recolored locally to exact target hex color (0 API calls!)
-    if mask_ok:
-        def _composite_recolored() -> Image.Image:
-            target_im = Image.open(layer_path).convert("RGB")
-            return lc.apply_recolored_makhi_layer(target_im, mask_p, shade_p, color.upper())
-
-        out_im = await run_in_threadpool(_composite_recolored)
-        out_im.save(final_path, format="PNG")
-        url = f"/api/gemini/session/{session_id}/render/{final_key}"
-        meta.setdefault("latest_urls", {})[view] = url
-        _write_session_meta(session_id, meta)
-        return {
-            "ok": True,
-            "cached": False,
-            "api_called": api_called,
-            "mode": "local_makhi_recolor" if not api_called else "gemini_plus_makhi",
-            "image_url": url,
-            "view": view,
-            "anchors": meta.get("anchors", {}).get(view),
-        }
-
-    # Rare safety fallback: if mask extraction had too few pixels, render directly with Gemini once & cache
     if not _get_api_key():
         raise HTTPException(503, "Gemini API key not configured.")
 
@@ -1617,7 +1479,7 @@ async def customize_session(
         prompt = _build_customize_prompt(
             view=view,
             embroidery_name=emb_item["name"] if emb_item else None,
-            makhi_color=color.upper(),
+            makhi_color=color.upper() if color else None,
             makhi_color_name=color_name or None,
             fabric_name=fab_item["name"] if fab_item else None,
             fabric_category=fab_item["category"] if fab_item else None,
@@ -1628,15 +1490,15 @@ async def customize_session(
 
     try:
         out_im = await run_in_threadpool(_run_direct_gemini)
-        out_im.save(final_path, format="PNG")
-        url = f"/api/gemini/session/{session_id}/render/{final_key}"
+        out_im.save(render_path, format="PNG")
+        url = f"/api/gemini/session/{session_id}/render/{render_key}"
         meta.setdefault("latest_urls", {})[view] = url
         _write_session_meta(session_id, meta)
         return {
             "ok": True,
             "cached": False,
             "api_called": True,
-            "mode": "gemini_direct",
+            "mode": "gemini",
             "image_url": url,
             "view": view,
         }
