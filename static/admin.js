@@ -219,7 +219,7 @@ function renderEmbroideries() {
       </div>
       <div class="item-body">
         <div class="item-title">${esc(it.name)}</div>
-        <span class="item-tag">${esc(it.placement_label || 'Collar, Cuffs & Back Paan')}</span>
+        <span class="item-tag">${esc(it.placement_label || 'Collar & Back Paan')}</span>
         ${it.notes ? `<div class="item-note">${esc(it.notes)}</div>` : ''}
         <div class="item-actions">
           <button class="btn sm" data-act="toggle-emb" data-id="${esc(it.id)}" data-next="${!it.enabled}">

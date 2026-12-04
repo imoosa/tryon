@@ -2,8 +2,8 @@
 
 Uses the official `google-genai` SDK Interactions API (`client.interactions.create`)
 with `gemini-nano-banana-2.1` (default) or `gemini-3-pro-image` for:
-1. Dressing customer Front and Back photos into the single Master Kurta Saya outfit.
-2. Applying uploaded Embroidery designs (collar / cuffs on front, upper-back paan & collar on back)
+1. Dressing customer Front and Back photos into the single Master Kurta Saya outfit (in plain white or a chosen fabric).
+2. Applying uploaded Embroidery designs (standing collar on front, upper-back paan & collar on back; sleeves have Makhi only)
    and custom Makhi piping colors while preserving the customer and fabric drape.
 3. Caching every generated combination on disk so switching back between designs/colors is instant.
 """
@@ -79,8 +79,8 @@ FABRIC_CATEGORIES = {
 }
 
 EMB_PLACEMENTS = {
-    "both": "Collar, Cuffs & Back Paan",
-    "front": "Front Collar & Cuffs",
+    "both": "Collar & Back Paan",
+    "front": "Front Collar Only",
     "back": "Back Paan & Collar",
 }
 
@@ -548,36 +548,96 @@ def _master_path(side: str) -> Path:
 # Prompt builders
 # ---------------------------------------------------------------------------
 
-def _build_dress_prompt(view: str, has_back_master: bool) -> str:
+def _build_dress_prompt(
+    view: str,
+    has_back_master: bool,
+    fabric_name: Optional[str] = None,
+    fabric_category: Optional[str] = None,
+    fabric_notes: Optional[str] = None,
+) -> str:
+    has_fabric = bool(fabric_name)
+    cat = fabric_category or "saya_kurta"
+    note_str = f" ({fabric_notes})" if fabric_notes else ""
+
     if view == "front":
+        if has_fabric:
+            target_area = {
+                "saya_kurta": "BOTH the outer open-front saya robe AND the inner kurta (keeping izar trousers natural/complementary)",
+                "saya": "ONLY the outer open-front saya robe (keeping the inner kurta plain crisp white cotton)",
+                "kurta": "ONLY the inner kurta underneath (keeping the outer open-front saya robe plain crisp white cotton)",
+            }.get(cat, "both the outer saya robe and inner kurta")
+            fabric_clause = (
+                f"Image 3 is the selected FABRIC SWATCH ('{fabric_name}'{note_str}). "
+                f"Look closely at the exact fabric color, weave, texture, self-design, stripe, or motif pattern in Image 3. "
+                f"Tailor {target_area} from that EXACT fabric material shown in Image 3, preserving realistic pattern scale, "
+                "weave texture, natural draping folds, and studio lighting from Image 1. "
+                "Use Image 2 ONLY for the authentic Dawoodi Bohra Kurta Saya cut, length, silhouette, standing collar, front opening, and long sleeves. "
+            )
+            plain_zone_clause = (
+                "Keep the saya collar, front opening edges, inner kurta placket, sleeves, and sleeve cuffs clean tailored fabric "
+                "with NO embroidery and NO colored makhi trim yet (so embroidery and makhi color can be customized cleanly afterwards). "
+            )
+        else:
+            fabric_clause = (
+                "Edit Image 1 ONLY to dress the customer in this exact plain white Bohra Kurta Saya outfit matching the cut, "
+                "length, silhouette, and natural fabric drape of Image 2. "
+            )
+            plain_zone_clause = (
+                "Keep the saya collar, front opening edges, inner kurta placket, sleeves, and sleeve cuffs PLAIN crisp white cotton with "
+                "clean tailoring seams and NO embroidery and NO colored makhi trim yet (so embroidery and makhi color can be "
+                "customized cleanly afterwards). "
+            )
+
         return (
             "Image 1 is a full-length FRONT photograph of a customer standing in front of a standee camera. "
-            "Image 2 is the master reference photograph of a traditional Dawoodi Bohra white Kurta Saya outfit "
-            "(white inner kurta with standing collar and front button placket, long tailored open-front white saya coat "
+            "Image 2 is the master reference photograph of a traditional Dawoodi Bohra Kurta Saya outfit "
+            "(inner kurta with standing collar and front button placket, long tailored open-front saya coat "
             "with standing band collar and long sleeves, and plain light grey/white izar trousers). "
-            "Edit Image 1 ONLY to dress the customer in this exact plain white Bohra Kurta Saya outfit matching the cut, "
-            "length, silhouette, and natural fabric drape of Image 2. "
+            f"{fabric_clause}"
             "Preserve the customer's exact face, expression, glasses, topi (cap), beard, skin tone, hands, body proportions, "
             "posture, feet/socks/shoes, and the ENTIRE background, floor, wall, and lighting 100% unchanged from Image 1. "
-            "Keep the saya collar, front opening edges, inner kurta placket, and sleeve cuffs PLAIN crisp white cotton with "
-            "clean tailoring seams and NO embroidery and NO colored makhi trim yet (so embroidery and makhi color can be "
-            "customized cleanly afterwards). Do not transfer the identity or background of Image 2. "
+            f"{plain_zone_clause}"
+            "Do not transfer the identity or background of Image 2. "
             "Output one photorealistic full-length front photograph with no text or logos."
         )
+
     master_desc = (
-        "Image 2 is the master reference photograph of the BACK of the traditional Dawoodi Bohra white Kurta Saya outfit."
+        "Image 2 is the master reference photograph of the BACK of the traditional Dawoodi Bohra Kurta Saya outfit."
         if has_back_master
-        else "Image 2 shows the master front reference of the traditional Dawoodi Bohra white Kurta Saya outfit for fabric, length, collar, and tailoring consistency."
+        else "Image 2 shows the master front reference of the traditional Dawoodi Bohra Kurta Saya outfit for length, collar, silhouette, and tailoring consistency."
     )
+    if has_fabric:
+        target_area = (
+            "the visible outer saya robe from the back"
+            if cat in ("saya_kurta", "saya")
+            else "any visible inner kurta collar/hem while keeping the outer back saya crisp plain white cotton"
+        )
+        fabric_clause = (
+            f"Image 3 is the selected FABRIC SWATCH ('{fabric_name}'{note_str}). "
+            f"Tailor {target_area} in that EXACT fabric color, weave, texture, and design pattern shown in Image 3, "
+            "matching the full calf/ankle length, long sleeves, standing band collar, and tailored drape of Image 2. "
+        )
+        plain_zone_clause = (
+            "Keep the upper back panel, back of the standing collar, sleeves, and sleeve cuffs clean tailored fabric with NO embroidery "
+            "and NO colored trim yet. "
+        )
+    else:
+        fabric_clause = (
+            "Edit Image 1 ONLY to dress the customer from the back in this exact plain white Bohra Saya robe over izar trousers, "
+            "matching the crisp white cotton fabric, full calf/ankle length, long sleeves, standing band collar, and tailored drape of Image 2. "
+        )
+        plain_zone_clause = (
+            "Keep the upper back panel, back of the standing collar, sleeves, and sleeve cuffs PLAIN smooth white cotton with NO embroidery "
+            "and NO colored trim yet. "
+        )
     return (
         f"Image 1 is a full-length BACK photograph of a customer standing facing away from the standee camera. "
         f"{master_desc} "
-        "Edit Image 1 ONLY to dress the customer from the back in this exact plain white Bohra Saya robe over izar trousers, "
-        "matching the crisp white cotton fabric, full calf/ankle length, long sleeves, standing band collar, and tailored drape of Image 2. "
+        f"{fabric_clause}"
         "Preserve the customer's exact back of head/topi, shoulders, body proportions, posture, arms, hands, feet, and the ENTIRE "
         "background, wall, floor, and lighting 100% unchanged from Image 1. "
-        "Keep the upper back panel, back of the standing collar, and sleeve cuffs PLAIN smooth white cotton with NO embroidery "
-        "and NO colored trim yet. Do not add text or logos. Output one photorealistic full-length back photograph."
+        f"{plain_zone_clause}"
+        "Do not add text or logos. Output one photorealistic full-length back photograph."
     )
 
 
@@ -590,6 +650,7 @@ def _build_customize_prompt(
     fabric_category: Optional[str] = None,
     fabric_notes: Optional[str] = None,
     has_makhi_ref: bool = False,
+    reset_to_white_fabric: bool = False,
 ) -> str:
     has_fabric = bool(fabric_name)
     has_emb = bool(embroidery_name)
@@ -615,6 +676,17 @@ def _build_customize_prompt(
         makhi_ref_clause = ""
 
     def _fabric_instruction(v: str) -> str:
+        if reset_to_white_fabric:
+            area = (
+                "BOTH the outer open-front saya robe AND the inner kurta"
+                if v == "front"
+                else "the visible outer saya robe from the back"
+            )
+            return (
+                f"FABRIC RESET TO PLAIN WHITE: Replace the current garment fabric/pattern on {area} completely with "
+                "clean, plain crisp white cotton fabric (matching traditional plain white Bohra Kurta Saya cloth), "
+                "preserving all natural tailoring seams, draping folds, shadows, and lighting from Image 1."
+            )
         cat = fabric_category or "saya_kurta"
         if v == "front":
             target_area = {
@@ -631,32 +703,38 @@ def _build_customize_prompt(
         note_str = f" ({fabric_notes})" if fabric_notes else ""
         return (
             f"FABRIC (from Image {fabric_img_num} — '{fabric_name}'{note_str}): Look closely at the fabric color, weave, "
-            f"texture, and subtle pattern in Image {fabric_img_num}. Re-render {target_area} in that EXACT fabric material, "
-            "preserving all natural tailoring seams, draping folds, shadows, and lighting from Image 1."
+            f"texture, and design/pattern in Image {fabric_img_num}. Replace the existing garment fabric on {target_area} "
+            "completely with that EXACT fabric material, maintaining realistic pattern scale, natural tailoring seams, "
+            "draping folds, shadows, and lighting from Image 1."
         )
 
     if view == "front":
         parts = [
-            "Image 1 is a full-length FRONT photograph of a customer wearing a plain white traditional Dawoodi Bohra Kurta Saya.",
+            "Image 1 is a full-length FRONT photograph of a customer wearing a traditional Dawoodi Bohra Kurta Saya.",
             "Edit Image 1 ONLY on the designated garment fabric, embroidery, and makhi trim zones. "
             "Keep the customer's face, glasses, topi, beard, hands, body shape, posture, trousers, feet, "
             "the entire room/wall/floor background, lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
         ]
-        if has_fabric:
+        if has_fabric or reset_to_white_fabric:
             parts.append(_fabric_instruction("front"))
+        else:
+            parts.append(
+                "FABRIC: Preserve the exact existing garment fabric color, weave, texture, and pattern from Image 1 100% unchanged."
+            )
         if has_emb:
             parts.append(
                 f"EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery pattern, motifs, stitch density, "
-                f"and thread colors in Image {emb_img_num}. Apply that EXACT border/strip embroidery design STRICTLY ONLY onto TWO zones:\n"
+                f"and thread colors in Image {emb_img_num}. Apply that EXACT border/strip embroidery design STRICTLY ONLY onto ONE zone on the front:\n"
                 "  (A) OUTER SAYA STANDING COLLAR BAND ONLY: Wrapping neatly around the left and right standing collar panels and STOPPING COMPLETELY at the bottom front corners of the collar.\n"
-                "  (B) SLEEVE CUFFS ONLY: As a matching neat embroidered band around the wrist edges of both sleeve cuffs.\n"
-                "CRITICAL EXCLUSION — DO NOT put any wide embroidery strip/band down the vertical front opening edges of the outer saya coat, down the chest, or along the inner kurta placket! "
-                "Both vertical front opening edges of the outer saya coat below the collar MUST remain plain white fabric (receiving ONLY thin ~3–4 mm makhi edging if makhi is requested, NEVER wide embroidered strips). "
-                f"If Image {emb_img_num} has both a border strip and a large heart/paan motif, use ONLY the strip/border on the collar and cuffs (NEVER paste the back paan motif onto the front chest)."
+                "CRITICAL EXCLUSIONS —\n"
+                "  1. NO EMBROIDERY ON SLEEVES OR SLEEVE CUFFS! Keep both sleeves and both sleeve cuffs 100% FREE of any embroidery band, motif, or border strip (sleeve cuffs MUST remain clean garment fabric — receiving ONLY thin ~3–4 mm makhi edging around the outer wrist rim if makhi is requested, NEVER any embroidery!).\n"
+                "  2. DO NOT put any wide embroidery strip/band down the vertical front opening edges of the outer saya coat, down the chest, or along the inner kurta placket! "
+                "Both vertical front opening edges of the outer saya coat below the collar MUST remain clean matching garment fabric (receiving ONLY thin ~3–4 mm makhi edging if makhi is requested, NEVER wide embroidered strips).\n"
+                f"  3. If Image {emb_img_num} has both a border strip and a large heart/paan motif, use ONLY the strip/border on the standing collar (NEVER paste the back paan motif onto the front chest, and NEVER place any embroidery on the sleeves/cuffs)."
             )
         else:
             parts.append(
-                "EMBROIDERY: Keep the standing saya collar free of any embroidery pattern."
+                "EMBROIDERY: Keep the standing saya collar, sleeves, and sleeve cuffs completely free of any embroidery pattern."
             )
 
         if has_makhi:
@@ -665,20 +743,20 @@ def _build_customize_prompt(
                 f"a crisp, delicate ~3–4 mm wide narrow braided border lined with tiny, uniform triangular/scalloped "
                 f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
                 f"matte-silk zari thread sheen and subtle fabric shadow.{makhi_ref_clause} Place this exact thin scalloped makhi trim STRICTLY ONLY in these exact four places:\n"
-                "1. OUTER SAYA UPPER FRONT EDGES (CHEST ONLY — THIN MAKHI ONLY, NO WIDE EMBROIDERY): Running along BOTH vertical front opening edges of the PLAIN WHITE outer saya coat ONLY on the upper chest — "
+                "1. OUTER SAYA UPPER FRONT EDGES (CHEST ONLY — THIN MAKHI ONLY, NO WIDE EMBROIDERY): Running along BOTH vertical front opening edges of the outer saya coat ONLY on the upper chest — "
                 "starting right below the collar corners and STOPPING CLEANLY AT MID-CHEST LEVEL (aligned with the bottom end of the inner kurta placket). "
-                "These two vertical chest edges must have ONLY this thin ~3–4 mm scalloped makhi edging on plain white fabric (NEVER wide embroidery strips running down the front opening edges!). "
-                "Leave the entire lower half of both outer saya front edges (below mid-chest, past the waist and down to the bottom hem) 100% PLAIN WHITE with NO makhi and NO embroidery.\n"
+                "These two vertical chest edges must have ONLY this thin ~3–4 mm scalloped makhi edging on clean garment fabric (NEVER wide embroidery strips running down the front opening edges!). "
+                "Leave the entire lower half of both outer saya front edges (below mid-chest, past the waist and down to the bottom hem) 100% clean matching fabric with NO makhi and NO embroidery.\n"
                 "2. OUTER SAYA COLLAR (TOP RIM ONLY): Tracing neatly along ONLY the TOP upper rim of the saya's standing band collar (nearest the beard/neck; "
-                "if collar embroidery is also selected, along the top edge of the embroidered band). Leave the BOTTOM base seam of the collar (where the collar meets the shoulders) 100% PLAIN WHITE with NO makhi.\n"
+                "if collar embroidery is also selected, along the top edge of the embroidered band). Leave the BOTTOM base seam of the collar (where the collar meets the shoulders) 100% clean with NO makhi.\n"
                 "3. INNER KURTA PLACKET (SINGLE VERTICAL EDGE ONLY): Running as a SINGLE straight vertical line down ONLY the viewer's LEFT overlapping edge of the inner kurta button placket "
                 "(from the neck opening straight down to the end of the placket, matching the single straight vertical line in the reference photo). "
                 "Do NOT put makhi on the viewer's RIGHT side of the button placket and do NOT wrap makhi around the bottom edge/U-tip of the placket.\n"
-                "4. SLEEVE CUFFS: Edging the outer wrist rims of both saya sleeve cuffs with the same fine scalloped picot stitch."
+                "4. SLEEVE CUFFS (THIN MAKHI ONLY — NO EMBROIDERY): Edging the outer wrist rims of both saya sleeve cuffs ONLY with this fine ~3–4 mm scalloped picot makhi stitch — keep both sleeves and cuffs completely free of any embroidery band."
             )
         else:
             parts.append(
-                "MAKHI: Keep the front saya opening edges, inner kurta placket, collar rims, and cuffs clean with no colored makhi trim."
+                "MAKHI: Keep the front saya opening edges, inner kurta placket, collar rims, and sleeve cuffs clean with no colored makhi trim."
             )
 
         parts.append(
@@ -688,13 +766,17 @@ def _build_customize_prompt(
 
     # Back view customization
     parts = [
-        "Image 1 is a full-length BACK photograph of a customer wearing a plain white traditional Dawoodi Bohra Saya.",
+        "Image 1 is a full-length BACK photograph of a customer wearing a traditional Dawoodi Bohra Saya.",
         "Edit Image 1 ONLY on the designated garment fabric, embroidery, and makhi trim zones. "
         "Keep the customer's head/topi, posture, arms, hands, trousers, feet, the entire room/wall/floor background, "
         "lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
     ]
-    if has_fabric:
+    if has_fabric or reset_to_white_fabric:
         parts.append(_fabric_instruction("back"))
+    else:
+        parts.append(
+            "FABRIC: Preserve the exact existing garment fabric color, weave, texture, and pattern from Image 1 100% unchanged."
+        )
     if has_emb:
         parts.append(
             f"BACK EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery design in Image {emb_img_num}. "
@@ -702,12 +784,12 @@ def _build_customize_prompt(
             "centered neatly on the upper back of the saya (just below the back collar, between the shoulder blades, "
             "appropriately sized ~12–16 cm and conforming naturally to the cloth folds). "
             "Orient the heart/paan motif UPRIGHT like a classic heart (two rounded lobes at the top near the collar, single pointed tip pointing straight downward — never upside-down). "
-            f"Also wrap the matching strip/border embroidery from Image {emb_img_num} cleanly across the back of the standing collar band "
-            "and along the visible edges of both sleeve cuffs."
+            f"Also wrap the matching strip/border embroidery from Image {emb_img_num} cleanly across the back of the standing collar band ONLY. "
+            "CRITICAL EXCLUSION: DO NOT put any embroidery on the sleeves or sleeve cuffs! Keep both sleeves and sleeve cuffs 100% FREE of any embroidery band/pattern (they receive ONLY thin makhi edging if makhi is requested)."
         )
     else:
         parts.append(
-            "BACK EMBROIDERY: Keep the back collar and upper back panel free of any embroidery."
+            "BACK EMBROIDERY: Keep the back collar, upper back panel, sleeves, and sleeve cuffs completely free of any embroidery."
         )
 
     if has_makhi:
@@ -717,7 +799,8 @@ def _build_customize_prompt(
             f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
             f"matte-silk zari thread sheen.{makhi_ref_clause} Place it STRICTLY along ONLY the VERY TOP EDGE of the back standing collar "
             "RIGHT WHERE THE TOP OF THE COLLAR TOUCHES THE SKIN OF THE BACK OF THE NECK (with the standing collar band clearly visible BELOW the makhi line, "
-            "leaving the bottom collar-to-shoulder seam 100% clean with NO makhi underneath), and along the outer wrist edges of both sleeve cuffs."
+            "leaving the bottom collar-to-shoulder seam 100% clean with NO makhi underneath), and along the outer wrist edges of both sleeve cuffs "
+            "(thin ~3–4 mm makhi edging only on the cuffs, with NO embroidery on the sleeves or cuffs)."
         )
     else:
         parts.append(
@@ -1285,19 +1368,29 @@ async def create_dressed_session(
     front_photo: UploadFile = File(...),
     back_photo: Optional[UploadFile] = File(None),
     label: str = Form(""),
+    fabric_id: str = Form(""),
     skip_ai_dress: bool = Form(False),
     reuse_existing: bool = Form(True),
 ):
     front_im = await _read_uploaded_image(front_photo, max_side=1536)
     back_im = await _read_uploaded_image(back_photo, max_side=1536) if back_photo else None
 
-    # Compute photo fingerprint so re-uploading the same customer reuses the stored dressed image (0 API calls!)
+    fab_id = fabric_id.strip()
+    fab_item = None
+    if fab_id:
+        fab_item = _find_fabric(fab_id)
+        if not fab_item:
+            raise HTTPException(404, "Selected fabric no longer exists.")
+
+    # Compute photo + initial-fabric fingerprint so re-uploading the same customer & fabric reuses the stored dressed image (0 API calls!)
     hasher = hashlib.sha256()
     hasher.update(front_im.resize((128, 128)).tobytes())
     if back_im is not None:
         hasher.update(b"|BACK|")
         hasher.update(back_im.resize((128, 128)).tobytes())
     hasher.update(b"|DIRECT" if skip_ai_dress else b"|AI")
+    if fab_id and not skip_ai_dress:
+        hasher.update(f"|FAB:{fab_id}".encode("utf-8"))
     photo_hash = hasher.hexdigest()[:16]
 
     if reuse_existing:
@@ -1305,6 +1398,7 @@ async def create_dressed_session(
         if existing is not None:
             return {**existing, "reused": True}
 
+    fabric_im: Optional[Image.Image] = None
     if not skip_ai_dress:
         if not _get_api_key():
             raise HTTPException(
@@ -1324,6 +1418,8 @@ async def create_dressed_session(
             if master_back_path.is_file()
             else master_front_im
         )
+        if fab_item:
+            fabric_im = Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB")
     else:
         master_back_path = _master_path("back")
         master_front_im = None
@@ -1343,9 +1439,18 @@ async def create_dressed_session(
             dressed = cust_im.copy()
         else:
             ar = _closest_aspect_ratio(cust_im.width, cust_im.height)
-            prompt = _build_dress_prompt(view, has_back_master=master_back_path.is_file())
+            prompt = _build_dress_prompt(
+                view,
+                has_back_master=master_back_path.is_file(),
+                fabric_name=fab_item["name"] if fab_item else None,
+                fabric_category=fab_item["category"] if fab_item else None,
+                fabric_notes=fab_item.get("notes") if fab_item else None,
+            )
             assert ref_im is not None
-            dressed = _call_gemini_image(prompt, [cust_im, ref_im], aspect_ratio=ar)
+            imgs = [cust_im, ref_im]
+            if fabric_im is not None:
+                imgs.append(fabric_im)
+            dressed = _call_gemini_image(prompt, imgs, aspect_ratio=ar)
         # Save immediately so a dressed base image is NEVER lost
         dressed.save(sdir / f"base_{view}.png", format="PNG")
         anchors = lc.detect_zoom_anchors_from_mask(None, dressed, view)
@@ -1372,6 +1477,7 @@ async def create_dressed_session(
             original_urls["back"] = f"/api/gemini/session/{session_id}/image/original_back"
             latest_urls["back"] = base_urls["back"]
 
+        initial_fabric_id = "" if skip_ai_dress else fab_id
         clean_label = label.strip()[:60] or time.strftime("Customer %d %b · %I:%M %p")
         meta = {
             "session_id": session_id,
@@ -1384,7 +1490,13 @@ async def create_dressed_session(
             "base_urls": base_urls,
             "original_urls": original_urls,
             "latest_urls": latest_urls,
-            "saved_state": {"fabric_id": "", "embroidery_id": "", "makhi_color": "", "makhi_color_name": "Plain White"},
+            "initial_fabric_id": initial_fabric_id,
+            "saved_state": {
+                "fabric_id": initial_fabric_id,
+                "embroidery_id": "",
+                "makhi_color": "",
+                "makhi_color_name": "Plain White",
+            },
         }
         (sdir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         return {**meta, "reused": False, "makhi_layers_ready": {v: False for v in views}}
@@ -1406,7 +1518,7 @@ async def customize_session(
     makhi_color_name: str = Form(""),
     force: bool = Form(False),
 ):
-    """Apply saved fabric, design and Makhi geometry locally."""
+    """Apply fabric, embroidery (collar / back paan only — no sleeve embroidery), and Makhi color."""
     if view not in ("front", "back"):
         raise HTTPException(400, "View must be 'front' or 'back'.")
     meta = _read_session_meta(session_id)
@@ -1418,6 +1530,7 @@ async def customize_session(
     if not base_path.is_file():
         raise HTTPException(404, "Base dressed image not found.")
 
+    initial_fabric_id = (meta.get("initial_fabric_id") or "").strip()
     fab_id = fabric_id.strip()
     emb_id = embroidery_id.strip()
     color = makhi_color.strip()
@@ -1433,8 +1546,8 @@ async def customize_session(
         "makhi_color_name": color_name or ("Plain White" if not color else color.upper()),
     }
 
-    # Plain base look (no fabric, no embroidery, no makhi color) -> instant stored base image!
-    if not fab_id and not emb_id and not color:
+    # Matches the session's initial dressed base (same fabric as base, no embroidery, no makhi) -> instant stored base image!
+    if fab_id == initial_fabric_id and not emb_id and not color:
         url = f"/api/gemini/session/{session_id}/image/base_{view}"
         meta.setdefault("latest_urls", {})[view] = url
         _write_session_meta(session_id, meta)
@@ -1459,6 +1572,10 @@ async def customize_session(
         if not emb_item:
             raise HTTPException(404, "Selected embroidery design no longer exists.")
 
+    need_fabric_swap = bool(fab_item and fab_id != initial_fabric_id)
+    reset_to_white = bool(not fab_id and initial_fabric_id)
+    active_fab_path = (FABRICS_DIR / fab_item["filename"]) if fab_item else None
+
     model = _get_model()
     size = _get_image_size()
 
@@ -1467,8 +1584,8 @@ async def customize_session(
     # 1 Gemini call per (fabric, embroidery), cached permanently on disk!
     # ------------------------------------------------------------------
     if not color:
-        plain_ver = "PLAIN_EMB_V2" if (view == "front" and emb_id) else "PLAIN_EMB_V1"
-        cache_src = f"{plain_ver}|{session_id}|{view}|{fab_id}|{emb_id}|{model}|{size}"
+        plain_ver = "PLAIN_EMB_V3" if emb_id else "PLAIN_FAB_V2"
+        cache_src = f"{plain_ver}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{model}|{size}"
         render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
         render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -1491,7 +1608,7 @@ async def customize_session(
         def _run_emb_only() -> Image.Image:
             base_im = Image.open(base_path).convert("RGB")
             imgs = [base_im]
-            if fab_item:
+            if need_fabric_swap and fab_item:
                 imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
             if emb_item:
                 imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
@@ -1500,10 +1617,11 @@ async def customize_session(
                 embroidery_name=emb_item["name"] if emb_item else None,
                 makhi_color=None,
                 makhi_color_name=None,
-                fabric_name=fab_item["name"] if fab_item else None,
-                fabric_category=fab_item["category"] if fab_item else None,
-                fabric_notes=fab_item.get("notes") if fab_item else None,
+                fabric_name=fab_item["name"] if need_fabric_swap and fab_item else None,
+                fabric_category=fab_item["category"] if need_fabric_swap and fab_item else None,
+                fabric_notes=fab_item.get("notes") if need_fabric_swap and fab_item else None,
                 has_makhi_ref=False,
+                reset_to_white_fabric=reset_to_white,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
@@ -1532,7 +1650,7 @@ async def customize_session(
     # ------------------------------------------------------------------
     # CASE 2: Makhi color selected (with or without Embroidery / Fabric)
     # 1 Gemini call per (fabric, embroidery) renders real Embroidery + real
-    # Single Makhi in a chroma key color (#1557D6 Cobalt Blue or #16804A Green).
+    # Single Makhi in a chroma key color (#1557D6 Cobalt Blue / #16804A Green / #C818A0 Magenta).
     # ALL 15+ Makhi color swaps & custom colors recolor IN-PLACE on that EXACT
     # same image with 0 API calls and 0.0 px placement drift!
     # ------------------------------------------------------------------
@@ -1542,10 +1660,10 @@ async def customize_session(
     use_makhi_ref = makhi_ref_path.is_file()
 
     emb_file_path = (EMB_DIR / emb_item["filename"]) if emb_item else None
-    key_info = lc.pick_key_makhi_for_embroidery(emb_file_path)
+    key_info = lc.pick_key_makhi_for_embroidery(emb_file_path, fabric_path=active_fab_path)
 
-    km_ver_tag = "KEYMASTER_V2" if (view == "front" and emb_id) else "KEYMASTER_V1"
-    km_src = f"{km_ver_tag}|{session_id}|{view}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}"
+    km_ver_tag = "KEYMASTER_V3" if emb_id else "KEYMASTER_V2"
+    km_src = f"{km_ver_tag}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}"
     km_key = hashlib.sha256(km_src.encode("utf-8")).hexdigest()[:20]
     km_path = sdir / "renders" / f"km_{km_key}.png"
 
@@ -1557,7 +1675,7 @@ async def customize_session(
         def _gen_keymaster() -> Image.Image:
             base_im = Image.open(base_path).convert("RGB")
             imgs = [base_im]
-            if fab_item:
+            if need_fabric_swap and fab_item:
                 imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
             if emb_item:
                 imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
@@ -1568,10 +1686,11 @@ async def customize_session(
                 embroidery_name=emb_item["name"] if emb_item else None,
                 makhi_color=key_info["hex"],
                 makhi_color_name=key_info["name"],
-                fabric_name=fab_item["name"] if fab_item else None,
-                fabric_category=fab_item["category"] if fab_item else None,
-                fabric_notes=fab_item.get("notes") if fab_item else None,
+                fabric_name=fab_item["name"] if need_fabric_swap and fab_item else None,
+                fabric_category=fab_item["category"] if need_fabric_swap and fab_item else None,
+                fabric_notes=fab_item.get("notes") if need_fabric_swap and fab_item else None,
                 has_makhi_ref=use_makhi_ref,
+                reset_to_white_fabric=reset_to_white,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
@@ -1588,7 +1707,7 @@ async def customize_session(
             )
 
     km_ver = km_path.stat().st_mtime_ns
-    cache_src = f"INPLACE_V2|{km_key}|{km_ver}|{color.upper()}"
+    cache_src = f"INPLACE_V3|{km_key}|{km_ver}|{color.upper()}"
     render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
     render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -1608,7 +1727,13 @@ async def customize_session(
     def _recolor_inplace() -> tuple[Image.Image, int]:
         km_im = Image.open(km_path).convert("RGB")
         base_im = Image.open(base_path).convert("RGB")
-        return lc.recolor_inplace_makhi(km_im, base_im, color.upper(), key_channel=key_info["channel"])
+        return lc.recolor_inplace_makhi(
+            km_im,
+            base_im,
+            color.upper(),
+            key_channel=key_info["channel"],
+            colored_fabric=bool(fab_id),
+        )
 
     out_im, stitch_px = await run_in_threadpool(_recolor_inplace)
     out_im.save(render_path, format="PNG")
