@@ -122,17 +122,10 @@ def recolor_inplace_makhi(
     not_current_beard = ~((val < 82.0) & (sat < 50.0))
 
     if colored_fabric:
-        # On colored/patterned fabrics, the base garment itself may be saturated or dark,
-        # so protect skin tones rather than restricting to pale-white cloth.
-        base_ycrcb = cv2.cvtColor(base_rgb, cv2.COLOR_RGB2YCrCb)
-        is_skin = (
-            (base_ycrcb[:, :, 1] >= 133)
-            & (base_ycrcb[:, :, 1] <= 176)
-            & (base_ycrcb[:, :, 2] >= 77)
-            & (base_ycrcb[:, :, 2] <= 129)
-        )
-        not_skin = (~is_skin) | is_vivid_key_stitch
-        garment_guard = not_skin & not_dark_beard & not_current_beard
+        # On colored/patterned fabrics (including warm gold/beige/cream whose YCrCb overlaps skin),
+        # rely on key-hue + chroma-gain (`ex_gain`) plus dark-beard protection so warm fabrics
+        # never get falsely blocked by a skin filter.
+        garment_guard = not_dark_beard & not_current_beard
     else:
         # Guard: pixel was originally pale/white garment cloth (NEVER beard, hair, skin, dark shoes, or topi)
         # Also allow slight 4px garment-edge shift between base and key_img via small dilation of pale cloth mask
@@ -247,6 +240,13 @@ def recolor_inplace_makhi(
     recolored_pixel = a * stitch_rgb + (1.0 - a) * bg_est
     blend = np.clip(alpha * 1.70, 0.0, 1.0)[:, :, None]
     out = rgb_f * (1.0 - blend) + recolored_pixel * blend
+
+    # Gentle 2px outer-fringe de-spill to remove any faint neural/JPEG key-color halo next to stitches
+    outer_ring = (cv2.dilate(near_valid.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0) & (~valid)
+    spill_mask = outer_ring & garment_guard & hue_wide & (ex_gain > 2.5) & (blend[:, :, 0] < 0.85)
+    if np.any(spill_mask):
+        spill_w = np.where(spill_mask, np.clip((ex_gain - 2.0) / 14.0, 0.0, 0.85), 0.0)[:, :, None]
+        out = out * (1.0 - spill_w) + local_cloth_rgb * spill_w
 
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)), pixel_count
 

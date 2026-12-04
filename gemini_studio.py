@@ -84,6 +84,60 @@ EMB_PLACEMENTS = {
     "back": "Back Paan & Collar",
 }
 
+IZAR_STYLES: dict[str, dict[str, str]] = {
+    "original": {
+        "label": "Keep My Pants",
+        "short": "Own Pants / Jeans",
+        "desc": "Keep your own jeans or trousers visible below the Kurta Saya (same on Front & Back).",
+    },
+    "parallel_izar": {
+        "label": "Parallel Fit Izar",
+        "short": "Parallel Fit",
+        "desc": "Classic straight-cut parallel Bohra izar trousers falling cleanly to the shoes.",
+        "prompt": (
+            "straight-cut PARALLEL FIT Bohra izar trousers (clean, tailored straight cylindrical leg "
+            "falling evenly down to the ankles/shoes without bunching) in crisp matching/complementary "
+            "plain cotton harmonizing with the Kurta Saya"
+        ),
+    },
+    "churidar": {
+        "label": "Churidar Izar",
+        "short": "Churidar",
+        "desc": "Traditional fitted churidar with neat soft gathers (churis) stacked around the ankles.",
+        "prompt": (
+            "fitted traditional CHURIDAR izar trousers (slim close-fitting lower legs with authentic soft "
+            "horizontal fabric gathers/churis neatly stacked above the ankles) in crisp matching/complementary "
+            "plain cotton harmonizing with the Kurta Saya"
+        ),
+    },
+    "tapered_izar": {
+        "label": "Aligarhi / Tapered Izar",
+        "short": "Aligarhi Tapered",
+        "desc": "Comfortable upper leg tapering neatly to a clean narrow ankle hem.",
+        "prompt": (
+            "traditional ALIGARHI / TAPERED Bohra izar trousers (comfortable relaxed cut tapering cleanly "
+            "toward a neat narrow hem at the ankles) in crisp matching/complementary plain cotton "
+            "harmonizing with the Kurta Saya"
+        ),
+    },
+    "relaxed_izar": {
+        "label": "Relaxed Classic Izar",
+        "short": "Relaxed Classic",
+        "desc": "Traditional loose wide-leg Bohra pyjama/izar with straight hem.",
+        "prompt": (
+            "traditional RELAXED CLASSIC wide-leg Bohra izar trousers (loose, comfortable drape with a "
+            "clean straight ankle hem) in crisp matching/complementary plain cotton harmonizing with "
+            "the Kurta Saya"
+        ),
+    },
+}
+DEFAULT_IZAR_STYLE = "original"
+
+
+def _normalize_izar_style(style: Optional[str]) -> str:
+    s = (style or "").strip().lower()
+    return s if s in IZAR_STYLES else DEFAULT_IZAR_STYLE
+
 ALLOWED_MODELS = {
     "gemini-nano-banana-2.1": "Nano Banana 2.1 (Recommended — fast, high fidelity)",
     "gemini-3-pro-image": "Nano Banana Pro (Premium detail & reasoning)",
@@ -554,15 +608,31 @@ def _build_dress_prompt(
     fabric_name: Optional[str] = None,
     fabric_category: Optional[str] = None,
     fabric_notes: Optional[str] = None,
+    izar_style: str = DEFAULT_IZAR_STYLE,
 ) -> str:
     has_fabric = bool(fabric_name)
     cat = fabric_category or "saya_kurta"
     note_str = f" ({fabric_notes})" if fabric_notes else ""
+    izar = _normalize_izar_style(izar_style)
+
+    if izar == "original":
+        lower_bottom_clause = (
+            "LOWER BOTTOM / PANTS (CRITICAL — KEEP CUSTOMER'S OWN PANTS): Preserve the customer's EXACT original "
+            "jeans, trousers, or lower pants visible below the kurta saya hem 100% UNCHANGED from Image 1 — keep the "
+            "exact same fabric (e.g. denim/jeans/trousers), color, fit, cuffs, and shoes/socks from Image 1. "
+            "DO NOT replace the customer's jeans or trousers with white izar trousers (completely ignore any trousers/izar shown in Image 2). "
+        )
+    else:
+        style_info = IZAR_STYLES[izar]
+        lower_bottom_clause = (
+            f"LOWER BOTTOM / IZAR ({style_info['label']}): Dress ONLY the customer's lower legs visible below the "
+            f"kurta saya hem in {style_info['prompt']}. Keep the customer's exact shoes/socks/feet and floor 100% unchanged from Image 1. "
+        )
 
     if view == "front":
         if has_fabric:
             target_area = {
-                "saya_kurta": "BOTH the outer open-front saya robe AND the inner kurta (keeping izar trousers natural/complementary)",
+                "saya_kurta": "BOTH the outer open-front saya robe AND the inner kurta",
                 "saya": "ONLY the outer open-front saya robe (keeping the inner kurta plain crisp white cotton)",
                 "kurta": "ONLY the inner kurta underneath (keeping the outer open-front saya robe plain crisp white cotton)",
             }.get(cat, "both the outer saya robe and inner kurta")
@@ -591,9 +661,10 @@ def _build_dress_prompt(
         return (
             "Image 1 is a full-length FRONT photograph of a customer standing in front of a standee camera. "
             "Image 2 is the master reference photograph of a traditional Dawoodi Bohra Kurta Saya outfit "
-            "(inner kurta with standing collar and front button placket, long tailored open-front saya coat "
-            "with standing band collar and long sleeves, and plain light grey/white izar trousers). "
+            "(inner kurta with standing collar and front button placket, and long tailored open-front saya coat "
+            "with standing band collar and long sleeves). "
             f"{fabric_clause}"
+            f"{lower_bottom_clause}"
             "Preserve the customer's exact face, expression, glasses, topi (cap), beard, skin tone, hands, body proportions, "
             "posture, feet/socks/shoes, and the ENTIRE background, floor, wall, and lighting 100% unchanged from Image 1. "
             f"{plain_zone_clause}"
@@ -623,7 +694,7 @@ def _build_dress_prompt(
         )
     else:
         fabric_clause = (
-            "Edit Image 1 ONLY to dress the customer from the back in this exact plain white Bohra Saya robe over izar trousers, "
+            "Edit Image 1 ONLY to dress the customer from the back in this exact plain white Bohra Saya robe, "
             "matching the crisp white cotton fabric, full calf/ankle length, long sleeves, standing band collar, and tailored drape of Image 2. "
         )
         plain_zone_clause = (
@@ -634,7 +705,8 @@ def _build_dress_prompt(
         f"Image 1 is a full-length BACK photograph of a customer standing facing away from the standee camera. "
         f"{master_desc} "
         f"{fabric_clause}"
-        "Preserve the customer's exact back of head/topi, shoulders, body proportions, posture, arms, hands, feet, and the ENTIRE "
+        f"{lower_bottom_clause}"
+        "Preserve the customer's exact back of head/topi, shoulders, body proportions, posture, arms, hands, feet/shoes, and the ENTIRE "
         "background, wall, floor, and lighting 100% unchanged from Image 1. "
         f"{plain_zone_clause}"
         "Do not add text or logos. Output one photorealistic full-length back photograph."
@@ -651,16 +723,35 @@ def _build_customize_prompt(
     fabric_notes: Optional[str] = None,
     has_makhi_ref: bool = False,
     reset_to_white_fabric: bool = False,
+    izar_style_change: Optional[str] = None,
+    has_orig_pants_ref: bool = False,
 ) -> str:
     has_fabric = bool(fabric_name)
     has_emb = bool(embroidery_name)
     has_makhi = bool(makhi_color)
+    has_izar_change = bool(izar_style_change)
     color_label = (
         f"{makhi_color_name} ({makhi_color})" if makhi_color_name else (makhi_color or "")
     )
-    fabric_img_num = 2 if has_fabric else None
-    emb_img_num = (3 if has_fabric else 2) if has_emb else None
-    makhi_ref_img_num = (2 + (1 if has_fabric else 0) + (1 if has_emb else 0)) if (has_makhi and has_makhi_ref) else None
+
+    next_img = 2
+    fabric_img_num = None
+    if has_fabric:
+        fabric_img_num = next_img
+        next_img += 1
+    emb_img_num = None
+    if has_emb:
+        emb_img_num = next_img
+        next_img += 1
+    makhi_ref_img_num = None
+    if has_makhi and has_makhi_ref:
+        makhi_ref_img_num = next_img
+        next_img += 1
+    orig_pants_img_num = None
+    if has_izar_change and izar_style_change == "original" and has_orig_pants_ref:
+        orig_pants_img_num = next_img
+        next_img += 1
+
     if makhi_ref_img_num:
         if view == "back":
             makhi_ref_clause = (
@@ -690,7 +781,7 @@ def _build_customize_prompt(
         cat = fabric_category or "saya_kurta"
         if v == "front":
             target_area = {
-                "saya_kurta": "BOTH the outer open-front saya robe AND the inner kurta (keeping izar trousers natural/complementary)",
+                "saya_kurta": "BOTH the outer open-front saya robe AND the inner kurta",
                 "saya": "ONLY the outer open-front saya robe (keeping the inner kurta plain crisp white)",
                 "kurta": "ONLY the inner kurta underneath (keeping the outer open-front saya robe plain crisp white)",
             }.get(cat, "the kurta and saya")
@@ -708,11 +799,34 @@ def _build_customize_prompt(
             "draping folds, shadows, and lighting from Image 1."
         )
 
+    def _izar_instruction() -> Optional[str]:
+        if not has_izar_change:
+            return None
+        if izar_style_change == "original":
+            if orig_pants_img_num:
+                return (
+                    f"LOWER BOTTOM / PANTS (from Image {orig_pants_img_num} — RESTORE CUSTOMER'S OWN PANTS): "
+                    f"Replace ONLY the lower trousers visible below the kurta saya hem with the customer's EXACT original "
+                    f"jeans/pants from Image {orig_pants_img_num} (matching the exact denim/fabric, color, fit, cuffs, and shoes "
+                    f"visible in Image {orig_pants_img_num}). Keep the entire Kurta Saya upper garment, hem length, face, and background from Image 1."
+                )
+            return (
+                "LOWER BOTTOM / PANTS: Keep the customer's own original jeans/pants visible below the kurta saya hem unchanged."
+            )
+        style_info = IZAR_STYLES[_normalize_izar_style(izar_style_change)]
+        return (
+            f"LOWER BOTTOM / IZAR ({style_info['label']}): Replace ONLY the lower pants/trousers visible below the kurta saya hem "
+            f"with {style_info['prompt']}. Keep the Kurta Saya length/hem, shoes/socks, posture, and floor 100% identical to Image 1."
+        )
+
+    keep_trousers_word = "" if has_izar_change else "trousers, "
+    izar_part = _izar_instruction()
+
     if view == "front":
         parts = [
             "Image 1 is a full-length FRONT photograph of a customer wearing a traditional Dawoodi Bohra Kurta Saya.",
-            "Edit Image 1 ONLY on the designated garment fabric, embroidery, and makhi trim zones. "
-            "Keep the customer's face, glasses, topi, beard, hands, body shape, posture, trousers, feet, "
+            "Edit Image 1 ONLY on the designated garment fabric, lower-bottom, embroidery, and makhi trim zones. "
+            f"Keep the customer's face, glasses, topi, beard, hands, body shape, posture, {keep_trousers_word}shoes/feet, "
             "the entire room/wall/floor background, lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
         ]
         if has_fabric or reset_to_white_fabric:
@@ -721,6 +835,8 @@ def _build_customize_prompt(
             parts.append(
                 "FABRIC: Preserve the exact existing garment fabric color, weave, texture, and pattern from Image 1 100% unchanged."
             )
+        if izar_part:
+            parts.append(izar_part)
         if has_emb:
             parts.append(
                 f"EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery pattern, motifs, stitch density, "
@@ -767,8 +883,8 @@ def _build_customize_prompt(
     # Back view customization
     parts = [
         "Image 1 is a full-length BACK photograph of a customer wearing a traditional Dawoodi Bohra Saya.",
-        "Edit Image 1 ONLY on the designated garment fabric, embroidery, and makhi trim zones. "
-        "Keep the customer's head/topi, posture, arms, hands, trousers, feet, the entire room/wall/floor background, "
+        "Edit Image 1 ONLY on the designated garment fabric, lower-bottom, embroidery, and makhi trim zones. "
+        f"Keep the customer's head/topi, posture, arms, hands, {keep_trousers_word}shoes/feet, the entire room/wall/floor background, "
         "lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
     ]
     if has_fabric or reset_to_white_fabric:
@@ -777,6 +893,8 @@ def _build_customize_prompt(
         parts.append(
             "FABRIC: Preserve the exact existing garment fabric color, weave, texture, and pattern from Image 1 100% unchanged."
         )
+    if izar_part:
+        parts.append(izar_part)
     if has_emb:
         parts.append(
             f"BACK EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery design in Image {emb_img_num}. "
@@ -859,6 +977,10 @@ def get_config():
         "model": _get_model(),
         "image_size": _get_image_size(),
         "models": [{"id": k, "label": v} for k, v in ALLOWED_MODELS.items()],
+        "izar_styles": [
+            {"id": k, "label": v["label"], "short": v["short"], "desc": v["desc"]}
+            for k, v in IZAR_STYLES.items()
+        ],
         "has_master_front": mf.is_file(),
         "has_master_back": mb.is_file(),
         "master_front_url": f"/api/gemini/master-outfit/front?v={int(mf.stat().st_mtime)}" if mf.is_file() else None,
@@ -1369,6 +1491,7 @@ async def create_dressed_session(
     back_photo: Optional[UploadFile] = File(None),
     label: str = Form(""),
     fabric_id: str = Form(""),
+    izar_style: str = Form(DEFAULT_IZAR_STYLE),
     skip_ai_dress: bool = Form(False),
     reuse_existing: bool = Form(True),
 ):
@@ -1382,15 +1505,19 @@ async def create_dressed_session(
         if not fab_item:
             raise HTTPException(404, "Selected fabric no longer exists.")
 
-    # Compute photo + initial-fabric fingerprint so re-uploading the same customer & fabric reuses the stored dressed image (0 API calls!)
+    izar = _normalize_izar_style(izar_style)
+
+    # Compute photo + initial-fabric + lower-bottom fingerprint so re-uploading the same combo reuses the stored dressed image (0 API calls!)
     hasher = hashlib.sha256()
     hasher.update(front_im.resize((128, 128)).tobytes())
     if back_im is not None:
         hasher.update(b"|BACK|")
         hasher.update(back_im.resize((128, 128)).tobytes())
     hasher.update(b"|DIRECT" if skip_ai_dress else b"|AI")
-    if fab_id and not skip_ai_dress:
-        hasher.update(f"|FAB:{fab_id}".encode("utf-8"))
+    if not skip_ai_dress:
+        if fab_id:
+            hasher.update(f"|FAB:{fab_id}".encode("utf-8"))
+        hasher.update(f"|IZAR2:{izar}".encode("utf-8"))
     photo_hash = hasher.hexdigest()[:16]
 
     if reuse_existing:
@@ -1445,6 +1572,7 @@ async def create_dressed_session(
                 fabric_name=fab_item["name"] if fab_item else None,
                 fabric_category=fab_item["category"] if fab_item else None,
                 fabric_notes=fab_item.get("notes") if fab_item else None,
+                izar_style=izar,
             )
             assert ref_im is not None
             imgs = [cust_im, ref_im]
@@ -1478,6 +1606,7 @@ async def create_dressed_session(
             latest_urls["back"] = base_urls["back"]
 
         initial_fabric_id = "" if skip_ai_dress else fab_id
+        initial_izar_style = DEFAULT_IZAR_STYLE if skip_ai_dress else izar
         clean_label = label.strip()[:60] or time.strftime("Customer %d %b · %I:%M %p")
         meta = {
             "session_id": session_id,
@@ -1491,8 +1620,10 @@ async def create_dressed_session(
             "original_urls": original_urls,
             "latest_urls": latest_urls,
             "initial_fabric_id": initial_fabric_id,
+            "initial_izar_style": initial_izar_style,
             "saved_state": {
                 "fabric_id": initial_fabric_id,
+                "izar_style": initial_izar_style,
                 "embroidery_id": "",
                 "makhi_color": "",
                 "makhi_color_name": "Plain White",
@@ -1513,12 +1644,13 @@ async def customize_session(
     session_id: str,
     view: str = Form("front"),
     fabric_id: str = Form(""),
+    izar_style: str = Form(DEFAULT_IZAR_STYLE),
     embroidery_id: str = Form(""),
     makhi_color: str = Form(""),
     makhi_color_name: str = Form(""),
     force: bool = Form(False),
 ):
-    """Apply fabric, embroidery (collar / back paan only — no sleeve embroidery), and Makhi color."""
+    """Apply fabric, lower-bottom/izar style, embroidery (collar / back paan only), and Makhi color."""
     if view not in ("front", "back"):
         raise HTTPException(400, "View must be 'front' or 'back'.")
     meta = _read_session_meta(session_id)
@@ -1531,7 +1663,11 @@ async def customize_session(
         raise HTTPException(404, "Base dressed image not found.")
 
     initial_fabric_id = (meta.get("initial_fabric_id") or "").strip()
+    has_tracked_izar = "initial_izar_style" in meta
+    initial_izar_style = _normalize_izar_style(meta.get("initial_izar_style", DEFAULT_IZAR_STYLE))
+
     fab_id = fabric_id.strip()
+    izar = _normalize_izar_style(izar_style)
     emb_id = embroidery_id.strip()
     color = makhi_color.strip()
     color_name = makhi_color_name.strip()[:40]
@@ -1541,13 +1677,18 @@ async def customize_session(
 
     meta["saved_state"] = {
         "fabric_id": fab_id,
+        "izar_style": izar,
         "embroidery_id": emb_id,
         "makhi_color": color.upper(),
         "makhi_color_name": color_name or ("Plain White" if not color else color.upper()),
     }
 
-    # Matches the session's initial dressed base (same fabric as base, no embroidery, no makhi) -> instant stored base image!
-    if fab_id == initial_fabric_id and not emb_id and not color:
+    # Older sessions (before initial_izar_style existed) had white izar on front; allow restoring original pants on front!
+    legacy_front_izar = (not has_tracked_izar) and (view == "front") and (izar == "original")
+    need_izar_change = (izar != initial_izar_style) or (legacy_front_izar and force)
+
+    # Matches the session's initial dressed base -> instant stored base image!
+    if fab_id == initial_fabric_id and not need_izar_change and not emb_id and not color and not force:
         url = f"/api/gemini/session/{session_id}/image/base_{view}"
         meta.setdefault("latest_urls", {})[view] = url
         _write_session_meta(session_id, meta)
@@ -1575,17 +1716,21 @@ async def customize_session(
     need_fabric_swap = bool(fab_item and fab_id != initial_fabric_id)
     reset_to_white = bool(not fab_id and initial_fabric_id)
     active_fab_path = (FABRICS_DIR / fab_item["filename"]) if fab_item else None
+    orig_photo_path = sdir / f"original_{view}.jpg"
+    use_orig_pants_ref = bool(need_izar_change and izar == "original" and orig_photo_path.is_file())
+    izar_change_arg = izar if need_izar_change else None
 
     model = _get_model()
     size = _get_image_size()
 
     # ------------------------------------------------------------------
-    # CASE 1: No Makhi color selected (Embroidery / Fabric only)
-    # 1 Gemini call per (fabric, embroidery), cached permanently on disk!
+    # CASE 1: No Makhi color selected (Embroidery / Fabric / Izar only)
+    # 1 Gemini call per (fabric, izar, embroidery), cached permanently on disk!
     # ------------------------------------------------------------------
     if not color:
         plain_ver = "PLAIN_EMB_V3" if emb_id else "PLAIN_FAB_V2"
-        cache_src = f"{plain_ver}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{model}|{size}"
+        izar_tag = f"|IZAR:{izar}" if need_izar_change else ""
+        cache_src = f"{plain_ver}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{model}|{size}{izar_tag}"
         render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
         render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -1612,6 +1757,8 @@ async def customize_session(
                 imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
             if emb_item:
                 imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
+            if use_orig_pants_ref:
+                imgs.append(Image.open(orig_photo_path).convert("RGB"))
             prompt = _build_customize_prompt(
                 view=view,
                 embroidery_name=emb_item["name"] if emb_item else None,
@@ -1622,6 +1769,8 @@ async def customize_session(
                 fabric_notes=fab_item.get("notes") if need_fabric_swap and fab_item else None,
                 has_makhi_ref=False,
                 reset_to_white_fabric=reset_to_white,
+                izar_style_change=izar_change_arg,
+                has_orig_pants_ref=use_orig_pants_ref,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
@@ -1648,8 +1797,8 @@ async def customize_session(
             )
 
     # ------------------------------------------------------------------
-    # CASE 2: Makhi color selected (with or without Embroidery / Fabric)
-    # 1 Gemini call per (fabric, embroidery) renders real Embroidery + real
+    # CASE 2: Makhi color selected (with or without Embroidery / Fabric / Izar)
+    # 1 Gemini call per (fabric, izar, embroidery) renders real Embroidery + real
     # Single Makhi in a chroma key color (#1557D6 Cobalt Blue / #16804A Green / #C818A0 Magenta).
     # ALL 15+ Makhi color swaps & custom colors recolor IN-PLACE on that EXACT
     # same image with 0 API calls and 0.0 px placement drift!
@@ -1663,7 +1812,8 @@ async def customize_session(
     key_info = lc.pick_key_makhi_for_embroidery(emb_file_path, fabric_path=active_fab_path)
 
     km_ver_tag = "KEYMASTER_V3" if emb_id else "KEYMASTER_V2"
-    km_src = f"{km_ver_tag}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}"
+    izar_tag = f"|IZAR:{izar}" if need_izar_change else ""
+    km_src = f"{km_ver_tag}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}{izar_tag}"
     km_key = hashlib.sha256(km_src.encode("utf-8")).hexdigest()[:20]
     km_path = sdir / "renders" / f"km_{km_key}.png"
 
@@ -1681,6 +1831,8 @@ async def customize_session(
                 imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
             if use_makhi_ref:
                 imgs.append(Image.open(makhi_ref_path).convert("RGB"))
+            if use_orig_pants_ref:
+                imgs.append(Image.open(orig_photo_path).convert("RGB"))
             prompt = _build_customize_prompt(
                 view=view,
                 embroidery_name=emb_item["name"] if emb_item else None,
@@ -1691,6 +1843,8 @@ async def customize_session(
                 fabric_notes=fab_item.get("notes") if need_fabric_swap and fab_item else None,
                 has_makhi_ref=use_makhi_ref,
                 reset_to_white_fabric=reset_to_white,
+                izar_style_change=izar_change_arg,
+                has_orig_pants_ref=use_orig_pants_ref,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
@@ -1707,7 +1861,7 @@ async def customize_session(
             )
 
     km_ver = km_path.stat().st_mtime_ns
-    cache_src = f"INPLACE_V3|{km_key}|{km_ver}|{color.upper()}"
+    cache_src = f"INPLACE_V4|{km_key}|{km_ver}|{color.upper()}"
     render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
     render_path = sdir / "renders" / f"{render_key}.png"
 
