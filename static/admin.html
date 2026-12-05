@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Admin Panel · Bohra Kurta Saya Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -677,12 +677,94 @@
     .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .split-layout, .settings-grid { grid-template-columns: 1fr; }
   }
-  @media (max-width: 600px) {
-    header.topbar { padding: 12px 14px; }
-    .container { padding: 14px; }
-    .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-    .stat-card { padding: 12px; gap: 10px; }
+  @media (max-width: 680px) {
+    html, body { overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+    header.topbar {
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .brand { gap: 9px; }
+    .brand-mark { width: 34px; height: 34px; font-size: 17px; border-radius: 10px; }
+    .brand h1 { font-size: 16px; }
+    .brand small { font-size: 10px; }
+    .top-actions { gap: 6px; width: 100%; justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+    .top-actions::-webkit-scrollbar { display: none; }
+    .top-actions .btn { white-space: nowrap; flex-shrink: 0; }
+
+    .container { padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px)); }
+    .lock-wrap { margin: 24px auto; padding: 24px 18px; border-radius: 18px; }
+    .lock-wrap h2 { font-size: 21px; }
+
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 14px; }
+    .stat-card { padding: 11px 10px; gap: 9px; border-radius: 13px; }
+    .stat-ico { width: 36px; height: 36px; font-size: 17px; border-radius: 10px; }
+    .stat-meta small { font-size: 10px; }
+    .stat-meta strong { font-size: 17px; }
+    .stat-meta span { font-size: 11px; }
+
+    /* Clean 2x2 mobile tab navigation */
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 6px;
+      margin-bottom: 16px;
+    }
+    .nav-tab {
+      min-width: 0;
+      padding: 10px 8px;
+      font-size: 12.5px;
+      gap: 5px;
+    }
+
+    .card { padding: 15px 14px; border-radius: 14px; }
+    .card-head { margin-bottom: 12px; }
+    .card-head h2 { font-size: 18px; }
+
+    /* Prevent iOS Safari zoom on input focus */
+    .input, select.input, input[type="search"], input[type="text"], input[type="password"] {
+      font-size: 16px;
+    }
+
+    .dropzone { min-height: 145px; padding: 14px 12px; }
+    .grid-toolbar { gap: 8px; margin-bottom: 12px; }
+    .search-box { min-width: 100%; }
+
+    .item-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .item-body { padding: 9px; gap: 5px; }
+    .item-title { font-size: 13px; }
+    .item-actions { flex-direction: column; gap: 6px; }
+    .item-actions .btn { width: 100%; padding: 8px 8px; font-size: 12px; }
+
+    .makhi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+    .makhi-card { padding: 10px; gap: 8px; }
+    .makhi-circle { width: 32px; height: 32px; }
+    .makhi-card-info strong { font-size: 12.5px; }
+
     .master-pair { grid-template-columns: 1fr; }
+
+    .toast {
+      left: 12px;
+      right: 12px;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      transform: translateY(20px);
+      border-radius: 14px;
+      text-align: center;
+      padding: 11px 14px;
+      font-size: 13px;
+    }
+    .toast.show { transform: translateY(0); }
+  }
+
+  @media (max-width: 360px) {
+    .item-grid, .makhi-grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>

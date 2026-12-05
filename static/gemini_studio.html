@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bohra Kurta Saya · Virtual Try-On Standee</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -40,7 +40,9 @@
     display: flex;
     flex-direction: column;
     height: 100vh;
-    width: 100vw;
+    height: 100dvh;
+    width: 100%;
+    overflow-x: hidden;
   }
 
   /* Header */
@@ -1320,13 +1322,348 @@
   .zone-toolbar.open { display: flex; }
   .zone-toolbar small { color: #ecd099; font-size: 12.5px; font-weight: 600; }
 
+  /* Mobile-only stage expand toggle (hidden on desktop) */
+  #z-expand { display: none; }
+
+  .zoom-bar, .saved-strip, .fabric-strip {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .zoom-bar::-webkit-scrollbar,
+  .saved-strip::-webkit-scrollbar,
+  .fabric-strip::-webkit-scrollbar { display: none; }
+
+  #z-compare {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Touch devices: keep delete chips accessible without hover */
+  @media (hover: none) {
+    .emb-del, .saved-del { opacity: 0.88; }
+  }
+
+  /* ==================== TABLET & MOBILE (<= 960px) ==================== */
   @media (max-width: 960px) {
-    html, body { overflow: auto; }
-    .app { height: auto; min-height: 100vh; }
-    .capture-layout, .studio-layout { grid-template-columns: 1fr; height: auto; }
-    .camera-box { min-height: 440px; }
-    .viewport { min-height: 62vh; }
-    .side-panel { height: auto; border-left: 0; border-top: 1px solid var(--border); }
+    html, body {
+      height: auto;
+      min-height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app {
+      height: auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    /* Sticky compact header */
+    header {
+      position: sticky;
+      top: 0;
+      height: auto;
+      min-height: 56px;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+    }
+    .brand { gap: 9px; min-width: 0; }
+    .brand-mark { width: 32px; height: 32px; font-size: 17px; border-radius: 9px; flex-shrink: 0; }
+    .brand h1 { font-size: 16.5px; white-space: nowrap; }
+    .brand small { font-size: 10px; }
+    .header-actions {
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .header-actions::-webkit-scrollbar { display: none; }
+    .pill {
+      padding: 7px 11px;
+      font-size: 12px;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Screen 1: Capture scrolls naturally on mobile */
+    #screen-capture {
+      overflow: visible;
+      height: auto;
+    }
+    .capture-layout {
+      grid-template-columns: 1fr;
+      height: auto;
+      padding: 12px;
+      gap: 14px;
+    }
+    .panel { padding: 14px; border-radius: 14px; }
+    .slots-panel { overflow-y: visible; }
+    .step-banner { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .step-banner h2 { font-size: 18px; }
+    .step-chips { flex-wrap: wrap; gap: 6px; }
+    .step-chip { padding: 4px 10px; font-size: 11.5px; }
+
+    /* Compact camera box when idle; tall portrait when active */
+    .camera-box {
+      min-height: 230px;
+      flex: none;
+    }
+    .camera-box.live {
+      min-height: 0;
+      aspect-ratio: 3 / 4;
+      max-height: 60dvh;
+      width: 100%;
+    }
+    .cam-placeholder { padding: 18px 14px; }
+    .cam-placeholder .big-icon { font-size: 36px; margin-bottom: 6px; }
+    .standee-guide { inset: 6% 16%; }
+    .standee-guide::after {
+      font-size: 11px;
+      padding: 4px 10px;
+      white-space: normal;
+      text-align: center;
+      max-width: 92%;
+    }
+    .countdown { font-size: 92px; }
+
+    .cam-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .cam-controls .btn { width: 100%; padding: 11px 10px; font-size: 13px; }
+    #btn-stop-cam { grid-column: 1 / -1; }
+
+    /* Screen 2: App-like split view — preview always stays visible while customizing! */
+    #screen-studio.active {
+      display: flex;
+      height: calc(100vh - var(--header-h, 64px));
+      height: calc(100dvh - var(--header-h, 64px));
+      overflow: hidden;
+    }
+    .studio-layout {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      min-height: 0;
+    }
+    .stage-wrap {
+      height: 46dvh;
+      min-height: 250px;
+      flex-shrink: 0;
+      transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .studio-layout.stage-expanded .stage-wrap {
+      height: 76dvh;
+    }
+    #z-expand { display: inline-flex; align-items: center; }
+
+    .stage-top-bar {
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .stage-top-left {
+      min-width: 0;
+      flex: 1;
+      gap: 6px;
+    }
+    .focus-indicator {
+      padding: 6px 10px;
+      font-size: 11.5px;
+      max-width: 100%;
+      min-width: 0;
+    }
+    #focus-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .mode-badge { display: none; }
+    .view-switcher { padding: 3px; gap: 2px; flex-shrink: 0; }
+    .view-btn { padding: 6px 11px; font-size: 12px; }
+
+    .viewport {
+      min-height: 0;
+      height: 100%;
+      padding: 46px 10px 56px;
+    }
+    .zoom-stage {
+      height: 100%;
+      width: 100%;
+    }
+    .zoom-stage img {
+      max-height: 100%;
+      max-width: 100%;
+      border-radius: 10px;
+    }
+
+    .zoom-bar {
+      bottom: 8px;
+      padding: 4px;
+      gap: 3px;
+      max-width: calc(100% - 16px);
+    }
+    .z-btn { padding: 7px 10px; font-size: 12px; }
+    .z-val { font-size: 11px; min-width: 32px; }
+    .z-sep { height: 18px; }
+
+    .loading-card {
+      padding: 14px 18px;
+      margin: 0 14px;
+      gap: 12px;
+      border-radius: 14px;
+    }
+
+    /* Bottom customizer sheet */
+    .side-panel {
+      flex: 1;
+      height: auto;
+      min-height: 0;
+      border-left: 0;
+      border-top: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .tabs {
+      padding: 6px 6px 0;
+      gap: 2px;
+    }
+    .tab-btn {
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 4px 10px;
+      font-size: 11.5px;
+      line-height: 1.15;
+    }
+    .tab-body {
+      padding: 12px;
+      gap: 11px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .hint-banner {
+      padding: 8px 10px;
+      font-size: 11.5px;
+    }
+
+    /* Compact mobile side footer so cards get maximum screen height */
+    .side-footer {
+      padding: 9px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      gap: 7px;
+    }
+    .summary-stack {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 1px;
+    }
+    .summary-stack::-webkit-scrollbar { display: none; }
+    .summary-row {
+      flex: 0 0 auto;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 11px;
+      gap: 4px;
+    }
+    .summary-pill { max-width: 125px; font-size: 11px; }
+    #btn-regen-view { display: none; }
+    .footer-btns { gap: 7px; }
+    .footer-btns .btn { padding: 10px 10px; font-size: 12.5px; }
+    #btn-regen-mobile { display: inline-flex; flex: 0 0 auto; padding: 10px 12px; }
+
+    /* Modals & Toast */
+    .modal-bg { padding: 10px; align-items: flex-end; }
+    .modal {
+      max-height: 90dvh;
+      padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+      border-radius: 20px 20px 14px 14px;
+    }
+    .modal-head h2 { font-size: 19px; }
+    .toast {
+      left: 12px;
+      right: 12px;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      max-width: none;
+      text-align: center;
+      padding: 11px 14px;
+      font-size: 13px;
+    }
+  }
+
+  /* ==================== PHONES (<= 600px) ==================== */
+  @media (max-width: 600px) {
+    .brand small { display: none; }
+    .brand h1 { font-size: 15.5px; }
+
+    /* Prevent iOS Safari auto-zoom when focusing inputs */
+    input[type="text"],
+    input[type="password"],
+    input[type="search"],
+    select.field,
+    .field {
+      font-size: 16px;
+    }
+
+    .slots-grid { gap: 10px; }
+    .slot-card { padding: 9px; gap: 8px; }
+    .slot-head { flex-wrap: wrap; gap: 4px; }
+    .slot-head strong { font-size: 13px; }
+    .slot-btns .btn { padding: 9px 6px; font-size: 12px; }
+
+    .master-strip { padding: 10px; gap: 10px; }
+    .master-strip img { width: 46px; height: 60px; }
+    .master-strip .info strong { font-size: 13px; }
+    .master-strip .info small { font-size: 11.5px; }
+
+    .btn.lg { padding: 14px 14px; font-size: 14.5px; }
+    .form-row, .master-uploads { grid-template-columns: 1fr; }
+
+    .emb-grid { gap: 9px; }
+    .emb-card { padding: 7px; border-radius: 12px; }
+    .emb-card .name { font-size: 12px; }
+
+    .swatch-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .swatch-btn { padding: 8px 4px 7px; border-radius: 10px; }
+    .swatch-circle { width: 30px; height: 30px; }
+    .swatch-btn span { font-size: 10px; }
+
+    .izar-card { padding: 10px 11px; gap: 10px; }
+    .izar-ico { width: 34px; height: 34px; font-size: 16px; }
+    .izar-card strong { font-size: 13px; }
+    .izar-card small { font-size: 11.5px; }
+
+    .fab-modal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    #qr-img { width: min(230px, 72vw) !important; height: auto !important; }
+    .busy-overlay h2 { font-size: 22px; }
+    .busy-overlay p { font-size: 13.5px; }
+  }
+
+  /* Tiny phones (<= 380px) */
+  @media (max-width: 380px) {
+    .swatch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .slots-grid { grid-template-columns: 1fr; }
+    .slot-preview { aspect-ratio: 4 / 3; }
+    .tab-btn { font-size: 10.5px; }
+  }
+
+  /* Desktop hides the compact mobile regenerate icon button */
+  @media (min-width: 961px) {
+    #btn-regen-mobile { display: none; }
+    .summary-stack { display: flex; flex-direction: column; gap: 10px; }
   }
 </style>
 </head>
@@ -1527,7 +1864,7 @@
       <!-- Left Main Showcase Viewport -->
       <div class="stage-wrap">
         <div class="stage-top-bar">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="stage-top-left" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <div class="focus-indicator" id="focus-indicator">
               <span class="focus-dot-color" id="focus-color-dot"></span>
               <span id="focus-text">✦ Full Length View</span>
@@ -1536,8 +1873,8 @@
           </div>
 
           <div class="view-switcher">
-            <button class="view-btn active" id="view-front-btn">Front View</button>
-            <button class="view-btn" id="view-back-btn" disabled>Back View</button>
+            <button class="view-btn active" id="view-front-btn">Front</button>
+            <button class="view-btn" id="view-back-btn" disabled>Back</button>
           </div>
         </div>
 
@@ -1560,15 +1897,16 @@
 
         <!-- Floating Zoom Showcase Controls -->
         <div class="zoom-bar">
-          <button class="z-btn active" id="z-full">Full View</button>
-          <button class="z-btn" id="z-emb">✦ Embroidery Zoom</button>
-          <button class="z-btn" id="z-makhi">✦ Makhi Zoom</button>
+          <button class="z-btn active" id="z-full">Full</button>
+          <button class="z-btn" id="z-emb">✦ Embroidery</button>
+          <button class="z-btn" id="z-makhi">✦ Makhi</button>
           <div class="z-sep"></div>
           <button class="z-btn" id="z-out" title="Zoom out">−</button>
           <span class="z-val" id="z-label">1.0×</span>
           <button class="z-btn" id="z-in" title="Zoom in">+</button>
           <div class="z-sep"></div>
-          <button class="z-btn" id="z-compare" title="Press and hold to view original photo">👁 Hold: Original</button>
+          <button class="z-btn" id="z-compare" title="Press and hold to view original photo">👁 Original</button>
+          <button class="z-btn" id="z-expand" title="Expand or collapse preview">⤢</button>
         </div>
       </div>
 
@@ -1669,25 +2007,28 @@
 
         <!-- Side Panel Footer -->
         <div class="side-footer">
-          <div class="summary-row">
-            <span>Fabric:</span>
-            <span class="summary-pill" id="sum-fabric">Original White</span>
-          </div>
-          <div class="summary-row">
-            <span>Bottom / Izar:</span>
-            <span class="summary-pill" id="sum-izar">Keep My Pants</span>
-          </div>
-          <div class="summary-row">
-            <span>Embroidery:</span>
-            <span class="summary-pill" id="sum-emb">Plain (None)</span>
-          </div>
-          <div class="summary-row">
-            <span>Makhi Color:</span>
-            <span class="summary-pill" id="sum-makhi">Plain White</span>
+          <div class="summary-stack">
+            <div class="summary-row">
+              <span>Fabric:</span>
+              <span class="summary-pill" id="sum-fabric">Original White</span>
+            </div>
+            <div class="summary-row">
+              <span>Bottom / Izar:</span>
+              <span class="summary-pill" id="sum-izar">Keep My Pants</span>
+            </div>
+            <div class="summary-row">
+              <span>Embroidery:</span>
+              <span class="summary-pill" id="sum-emb">Plain (None)</span>
+            </div>
+            <div class="summary-row">
+              <span>Makhi:</span>
+              <span class="summary-pill" id="sum-makhi">Plain White</span>
+            </div>
           </div>
           <button class="btn sm" id="btn-regen-view" title="Force a fresh Gemini generation for the current view">↻ Regenerate Current View (Gemini)</button>
           <div class="footer-btns">
-            <a class="btn" id="btn-download" download="kurta-saya-look.png" style="text-decoration:none">⬇ Save Image</a>
+            <button class="btn" id="btn-regen-mobile" title="Regenerate current view with Gemini">↻</button>
+            <a class="btn" id="btn-download" download="kurta-saya-look.png" style="text-decoration:none">⬇ Save</a>
             <button class="btn primary" id="btn-qr">📱 QR Share</button>
           </div>
         </div>
@@ -2163,6 +2504,7 @@ async function startCamera(desiredFacing, notifySwitch = false) {
     await v.play().catch(() => {});
 
     $('cam-placeholder').style.display = 'none';
+    $('cam-video').closest('.camera-box')?.classList.add('live');
     $('cam-guide').classList.add('on');
     $('btn-snap-front').disabled = false;
     $('btn-snap-back').disabled = false;
@@ -2200,6 +2542,7 @@ function stopCamera() {
   $('cam-video').srcObject = null;
   $('cam-video').hidden = true;
   $('cam-placeholder').style.display = 'block';
+  $('cam-video').closest('.camera-box')?.classList.remove('live');
   $('cam-guide').classList.remove('on');
   $('btn-snap-front').disabled = true;
   $('btn-snap-back').disabled = true;
@@ -2492,7 +2835,8 @@ function enterStudioScreen() {
 
   const hasBack = state.views.includes('back');
   $('view-back-btn').disabled = !hasBack;
-  $('view-back-btn').textContent = hasBack ? 'Back View' : 'Back (Not Captured)';
+  $('view-back-btn').textContent = hasBack ? 'Back' : 'No Back';
+  syncHeaderHeight();
 
   updateViewButtons();
   updateSummary();
@@ -2607,28 +2951,112 @@ $('z-out').onclick = () => {
   }
 };
 
-// Drag to pan when zoomed + wheel zoom
+// Sync --header-h CSS variable so mobile split-view fills the exact viewport height
+function syncHeaderHeight() {
+  const hdr = document.querySelector('header');
+  if (hdr) {
+    document.documentElement.style.setProperty('--header-h', `${Math.ceil(hdr.getBoundingClientRect().height)}px`);
+  }
+}
+window.addEventListener('resize', syncHeaderHeight);
+window.addEventListener('orientationchange', () => setTimeout(syncHeaderHeight, 120));
+syncHeaderHeight();
+
+// Mobile stage expand / collapse toggle
+if ($('z-expand')) {
+  $('z-expand').onclick = () => {
+    const layout = document.querySelector('.studio-layout');
+    if (!layout) return;
+    const expanded = layout.classList.toggle('stage-expanded');
+    $('z-expand').textContent = expanded ? '⤡' : '⤢';
+    $('z-expand').classList.toggle('active', expanded);
+  };
+}
+
+// Drag to pan + two-finger pinch-to-zoom + double-tap zoom + wheel zoom
 (() => {
   const vp = $('viewport');
+  const pointers = new Map();
   let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  let pinching = false, pinchStartDist = 0, pinchStartScale = 1;
+  let lastTapTime = 0;
+
+  function dist2() {
+    const pts = [...pointers.values()];
+    return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+  }
 
   vp.addEventListener('pointerdown', e => {
-    if (state.scale <= 1.02) return;
-    dragging = true;
-    sx = e.clientX; sy = e.clientY;
-    ox = state.panX; oy = state.panY;
-    vp.classList.add('grabbing');
-    vp.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+
+    if (pointers.size === 2) {
+      pinching = true;
+      dragging = false;
+      pinchStartDist = Math.max(10, dist2());
+      pinchStartScale = state.scale;
+      vp.classList.remove('grabbing');
+      return;
+    }
+
+    if (pointers.size === 1) {
+      const now = Date.now();
+      if (now - lastTapTime < 280) {
+        lastTapTime = 0;
+        if (state.scale > 1.15) setZoomMode('full', false);
+        else setZoomMode('embroidery', true);
+        return;
+      }
+      lastTapTime = now;
+
+      if (state.scale > 1.02) {
+        dragging = true;
+        sx = e.clientX; sy = e.clientY;
+        ox = state.panX; oy = state.panY;
+        vp.classList.add('grabbing');
+      }
+    }
   });
+
   vp.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    state.panX = ox + (e.clientX - sx);
-    state.panY = oy + (e.clientY - sy);
-    applyZoomTransform(true);
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pinching && pointers.size >= 2) {
+      const ratio = dist2() / pinchStartDist;
+      const next = Math.min(4.2, Math.max(1.0, +(pinchStartScale * ratio).toFixed(2)));
+      if (next <= 1.02) {
+        state.scale = 1.0;
+        state.panX = 0;
+        state.panY = 0;
+        state.anchorX = 0.5;
+        state.anchorY = 0.5;
+        state.zoomMode = 'full';
+      } else {
+        state.zoomMode = 'custom';
+        state.scale = next;
+      }
+      applyZoomTransform(true);
+      return;
+    }
+
+    if (dragging && pointers.size === 1) {
+      state.panX = ox + (e.clientX - sx);
+      state.panY = oy + (e.clientY - sy);
+      applyZoomTransform(true);
+    }
   });
-  const endDrag = () => { dragging = false; vp.classList.remove('grabbing'); };
-  vp.addEventListener('pointerup', endDrag);
-  vp.addEventListener('pointercancel', endDrag);
+
+  const endPointer = e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinching = false;
+    if (pointers.size === 0) {
+      dragging = false;
+      vp.classList.remove('grabbing');
+    }
+  };
+  vp.addEventListener('pointerup', endPointer);
+  vp.addEventListener('pointercancel', endPointer);
 
   vp.addEventListener('wheel', e => {
     e.preventDefault();
@@ -2644,7 +3072,7 @@ $('z-out').onclick = () => {
   }, { passive: false });
 })();
 
-// Press & Hold Compare Original
+// Press & Hold Compare Original (mouse + touch safe)
 function setOriginalCompare(on) {
   if (!state.sessionId) return;
   state.showingOriginal = on;
@@ -2652,9 +3080,11 @@ function setOriginalCompare(on) {
   if (url) $('stage-img').src = url;
   updateFocusBadge();
 }
-$('z-compare').addEventListener('pointerdown', () => setOriginalCompare(true));
+$('z-compare').addEventListener('pointerdown', e => { e.preventDefault(); setOriginalCompare(true); });
 $('z-compare').addEventListener('pointerup', () => setOriginalCompare(false));
+$('z-compare').addEventListener('pointercancel', () => setOriginalCompare(false));
 $('z-compare').addEventListener('pointerleave', () => { if (state.showingOriginal) setOriginalCompare(false); });
+$('z-compare').addEventListener('contextmenu', e => e.preventDefault());
 
 function showStageImage(url) {
   const img = $('stage-img');
@@ -3290,6 +3720,9 @@ $('btn-regen-view').onclick = () => {
   if (!state.sessionId) return;
   applyCustomization(state.zoomMode === 'full' ? null : state.zoomMode, true);
 };
+if ($('btn-regen-mobile')) {
+  $('btn-regen-mobile').onclick = () => $('btn-regen-view').click();
+}
 
 async function applyCustomization(focusAfter = null, force = false) {
   if (!state.sessionId) return;
