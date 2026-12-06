@@ -406,7 +406,7 @@ function updateStats() {
     const pill = $('top-api-pill');
     pill.classList.toggle('ok', !!state.config.configured);
     $('top-api-text').textContent = state.config.configured
-      ? `Gemini Ready · ${state.config.model === 'gemini-3-pro-image' ? 'Pro' : '2.1'}`
+      ? `Studio AI Ready · ${state.config.model === 'gemini-3-pro-image' ? 'Pro HD' : 'Fast HD'}`
       : 'API Key Needed';
   }
 }
@@ -1081,7 +1081,7 @@ function renderSettings() {
   if (!cfg) return;
   $('adm-key-hint').textContent = cfg.configured
     ? `Saved key: ${cfg.masked_key} (leave blank to keep current key)`
-    : 'No Gemini API key saved yet.';
+    : 'No API key saved yet.';
 
   const sel = $('adm-model');
   sel.innerHTML = '';
@@ -1140,7 +1140,7 @@ $('btn-adm-save-cfg').onclick = async () => {
     updateStats();
     $('adm-cfg-msg').style.color = 'var(--ok)';
     $('adm-cfg-msg').textContent = 'Settings saved to .env';
-    toast('Gemini settings saved');
+    toast('AI studio settings saved');
   } catch (e) {
     $('adm-cfg-msg').style.color = 'var(--err)';
     $('adm-cfg-msg').textContent = e.message;
@@ -1154,7 +1154,7 @@ $('btn-adm-test-cfg').onclick = async () => {
   const k = $('adm-api-key').value.trim();
   if (k) fd.append('api_key', k);
   $('adm-cfg-msg').style.color = 'var(--muted)';
-  $('adm-cfg-msg').textContent = 'Testing Gemini API connection…';
+  $('adm-cfg-msg').textContent = 'Testing API connection…';
   $('btn-adm-test-cfg').disabled = true;
   try {
     const res = await apiJson('/api/gemini/test', { method: 'POST', body: fd });

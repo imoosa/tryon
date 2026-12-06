@@ -160,8 +160,8 @@ def _normalize_izar_style(style: Optional[str]) -> str:
     return s if s in IZAR_STYLES else DEFAULT_IZAR_STYLE
 
 ALLOWED_MODELS = {
-    "gemini-nano-banana-2.1": "Nano Banana 2.1 (Recommended — fast, high fidelity)",
-    "gemini-3-pro-image": "Nano Banana Pro (Premium detail & reasoning)",
+    "gemini-nano-banana-2.1": "Studio Fast HD (Recommended — fast, high fidelity)",
+    "gemini-3-pro-image": "Studio Pro HD (Premium detail & precision)",
 }
 DEFAULT_MODEL = "gemini-nano-banana-2.1"
 ALLOWED_SIZES = {"1K", "2K"}
@@ -292,8 +292,8 @@ def _extract_interaction_image(interaction: Any) -> Image.Image:
                 return Image.open(io.BytesIO(raw)).convert("RGB")
 
     txt = getattr(interaction, "output_text", None) or ""
-    hint = f" Model response: {txt[:220]}" if txt else ""
-    raise RuntimeError(f"Gemini did not return an image.{hint}")
+    hint = f" Engine response: {txt[:220]}" if txt else ""
+    raise RuntimeError(f"Virtual try-on engine did not return an image.{hint}")
 
 
 def _call_gemini_image(
@@ -306,7 +306,7 @@ def _call_gemini_image(
     api_key = _get_api_key()
     if not api_key:
         raise RuntimeError(
-            "GEMINI_API_KEY is not configured. Click 'Setup & API Key' in the top bar to enter your Gemini API key."
+            "Studio API key is not configured. Open the Admin Panel to configure your API key."
         )
 
     from google import genai
@@ -1235,8 +1235,7 @@ def studio_page():
     return FileResponse(ROOT / "static" / "gemini_studio.html")
 
 
-@router.get("/api/gemini/config")
-def get_config():
+def _build_config_payload(include_admin_fields: bool = False) -> dict[str, Any]:
     key = _get_api_key()
     mf = _master_path("front")
     mb = _master_path("back")
@@ -1244,9 +1243,8 @@ def get_config():
     mkub = _master_path("kurta_back")
     mkf = _master_path("makhi_front")
     mkb = _master_path("makhi_back")
-    return {
+    data: dict[str, Any] = {
         "configured": bool(key),
-        "masked_key": _mask_key(key),
         "model": _get_model(),
         "image_size": _get_image_size(),
         "models": [{"id": k, "label": v} for k, v in ALLOWED_MODELS.items()],
@@ -1281,6 +1279,15 @@ def get_config():
         "makhi_ref_back_updated_at": int(mkb.stat().st_mtime) if mkb.is_file() else None,
         "has_sample_front": (SAMPLES_DIR / "sample_front.jpg").is_file(),
     }
+    if include_admin_fields:
+        data["masked_key"] = _mask_key(key)
+    return data
+
+
+@router.get("/api/gemini/config")
+def get_config(x_admin_password: Optional[str] = Header(None)):
+    is_admin = bool(x_admin_password and x_admin_password == os.environ.get("ADMIN_PASSWORD", "demo123"))
+    return _build_config_payload(include_admin_fields=is_admin)
 
 
 @router.post("/api/gemini/config")
@@ -1288,7 +1295,9 @@ async def update_config(
     api_key: Optional[str] = Form(None),
     model: Optional[str] = Form(None),
     image_size: Optional[str] = Form(None),
+    x_admin_password: Optional[str] = Header(None),
 ):
+    _check_admin_password(x_admin_password)
     updates: dict[str, str] = {}
     if api_key is not None and api_key.strip():
         updates["GEMINI_API_KEY"] = api_key.strip()
@@ -1298,27 +1307,29 @@ async def update_config(
         updates["GEMINI_IMAGE_SIZE"] = _normalize_size(image_size)
     if updates:
         _save_env_values(updates)
-    return get_config()
+    return _build_config_payload(include_admin_fields=True)
 
 
 @router.post("/api/gemini/test")
-async def test_api_key(api_key: Optional[str] = Form(None)):
+async def test_api_key(
+    api_key: Optional[str] = Form(None),
+    x_admin_password: Optional[str] = Header(None),
+):
+    _check_admin_password(x_admin_password)
     key = (api_key or "").strip() or _get_api_key()
     if not key:
-        raise HTTPException(400, "Enter a Gemini API key first.")
+        raise HTTPException(400, "Enter an API key first.")
 
     def _ping() -> str:
         from google import genai
 
         client = genai.Client(api_key=key)
-        # Validate key directly via lightweight models lookup first (unaffected by generation traffic spikes)
         chosen = _get_model()
+        label = ALLOWED_MODELS.get(chosen, "Studio Engine")
         try:
-            m = client.models.get(model=chosen)
-            name = getattr(m, "display_name", None) or getattr(m, "name", None) or chosen
-            return f"Key valid · {name}"
+            client.models.get(model=chosen)
+            return f"Key valid · {label}"
         except Exception as first_err:
-            # If the specific model lookup isn't supported, fall back to listing first available model
             status = getattr(first_err, "status_code", None)
             if status in (400, 401, 403):
                 raise
@@ -1326,20 +1337,22 @@ async def test_api_key(api_key: Optional[str] = Form(None)):
             first = next(models_iter, None)
             if first is None:
                 raise first_err
-            return f"Key valid · {chosen}"
+            return f"Key valid · {label}"
 
     try:
         reply = await run_in_threadpool(_ping)
         return {"ok": True, "reply": reply, "model": _get_model()}
     except Exception as e:
-        raise HTTPException(400, f"Gemini API check failed: {type(e).__name__}: {str(e)[:220]}")
+        raise HTTPException(400, f"API connection check failed: {type(e).__name__}: {str(e)[:220]}")
 
 
 @router.post("/api/gemini/master-outfit")
 async def upload_master_outfit(
     side: str = Form("front"),
     image: UploadFile = File(...),
+    x_admin_password: Optional[str] = Header(None),
 ):
+    _check_admin_password(x_admin_password)
     target = _master_path(side)
     im = await _read_uploaded_image(image, max_side=1600)
     im.save(target, format="JPEG", quality=93)
@@ -1935,7 +1948,7 @@ def admin_overview(x_admin_password: Optional[str] = Header(None)):
     fabrics = _load_fabrics(include_disabled=True)
     makhi_colors = _load_makhi_colors(include_disabled=True)
     sessions = _collect_admin_sessions()
-    cfg = get_config()
+    cfg = _build_config_payload(include_admin_fields=True)
 
     uploads: list[dict[str, Any]] = []
     for it in embroideries:
@@ -2127,7 +2140,7 @@ async def create_dressed_session(
         if not _get_api_key():
             raise HTTPException(
                 503,
-                "Gemini API key not set. Open 'Setup & API Key' in the top bar and paste your Gemini API key.",
+                "Virtual Try-On engine is not configured yet. Please set up the API key in Admin Panel.",
             )
         kurta_front_path = _master_path("kurta_front")
         kurta_back_path = _master_path("kurta_back")
@@ -2135,7 +2148,7 @@ async def create_dressed_session(
         if not master_front_path.is_file():
             raise HTTPException(
                 400,
-                "Master Kurta Saya outfit image is missing. Upload the master outfit in 'Setup & API Key'.",
+                "Master Kurta Saya outfit image is missing. Please upload the master outfit in Admin Panel.",
             )
         master_back_path = kurta_back_path if (mode == "kurta_only" and kurta_back_path.is_file()) else _master_path("back")
         master_front_im = Image.open(master_front_path).convert("RGB")
@@ -2426,7 +2439,7 @@ async def customize_session(
             }
 
         if not _get_api_key():
-            raise HTTPException(503, "Gemini API key not configured.")
+            raise HTTPException(503, "Studio API key is not configured. Please add it in Admin Panel.")
 
         def _run_emb_only() -> Image.Image:
             base_im = Image.open(base_path).convert("RGB")
@@ -2477,7 +2490,7 @@ async def customize_session(
             raise
         except Exception as e:
             raise HTTPException(
-                502, f"Gemini customization failed: {type(e).__name__}: {str(e)[:280]}"
+                502, f"Virtual customization failed: {type(e).__name__}: {str(e)[:280]}"
             )
 
     # ------------------------------------------------------------------
@@ -2503,7 +2516,7 @@ async def customize_session(
     api_called = False
     if not km_path.is_file() or force:
         if not _get_api_key():
-            raise HTTPException(503, "Gemini API key not configured.")
+            raise HTTPException(503, "Studio API key is not configured. Please add it in Admin Panel.")
 
         def _gen_keymaster() -> Image.Image:
             base_im = Image.open(base_path).convert("RGB")
@@ -2546,7 +2559,7 @@ async def customize_session(
             raise
         except Exception as e:
             raise HTTPException(
-                502, f"Gemini customization failed: {type(e).__name__}: {str(e)[:280]}"
+                502, f"Virtual customization failed: {type(e).__name__}: {str(e)[:280]}"
             )
 
     km_ver = km_path.stat().st_mtime_ns

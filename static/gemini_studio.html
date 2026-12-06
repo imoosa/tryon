@@ -1809,17 +1809,13 @@
       <div class="brand-mark">B</div>
       <div>
         <h1>Bohra Kurta Saya Studio</h1>
-        <small>Gemini Virtual Try-On Standee</small>
+        <small>Virtual Try-On Standee</small>
       </div>
     </div>
     <div class="header-actions">
       <button class="pill" id="btn-saved-looks">📂 Saved Looks</button>
       <button class="pill" id="btn-new-session" style="display:none">↻ New Customer</button>
       <a class="pill" href="/admin" style="text-decoration:none">⚙ Admin Panel</a>
-      <button class="pill" id="btn-api-status">
-        <span class="dot" id="api-dot"></span>
-        <span id="api-label">Setup &amp; Gemini API Key</span>
-      </button>
     </div>
   </header>
 
@@ -2010,10 +2006,10 @@
           </div>
         </div>
 
-        <!-- Saved Dressed Looks Strip (Zero-API Reload!) -->
+        <!-- Saved Dressed Looks Strip -->
         <div class="saved-looks-box" id="capture-saved-box" style="display:none">
           <div class="saved-looks-head">
-            <strong>📂 Stored Dressed Photos (Reopen Free · 0 API)</strong>
+            <strong>📂 Saved Dressed Photos (Instant Reopen)</strong>
             <small style="color:var(--muted);font-size:11.5px">Click any saved look</small>
           </div>
           <div class="saved-strip" id="capture-saved-strip"></div>
@@ -2024,21 +2020,20 @@
           <img id="master-thumb" alt="Master Outfit">
           <div class="info">
             <strong>Master Kurta Saya Outfit</strong>
-            <small id="master-status">Ready — dresses once via Gemini, then stores permanently</small>
+            <small id="master-status">Ready — dresses once and stores your look for instant customization</small>
           </div>
-          <button class="btn sm" id="btn-change-master">Change</button>
         </div>
 
         <input class="field" type="text" id="customer-label" placeholder="Optional customer / model name (saved for reuse, e.g. Shop Model)" maxlength="60">
 
-        <div class="status-box" id="capture-status">Capture or upload your Front (and Back) photo and pick a Fabric above. You can change fabric, embroidery &amp; Makhi anytime afterwards!</div>
+        <div class="status-box" id="capture-status">Capture or upload your Front (and Back) photo and pick a Fabric above. You can change outfit, fabric, embroidery &amp; Makhi anytime afterwards!</div>
 
         <div style="display:flex;flex-direction:column;gap:8px">
           <button class="btn primary lg" id="btn-dress" disabled>
-            ✦ Dress in Kurta Saya (1× Gemini · Stored Permanently)
+            ✦ Dress in Kurta Saya
           </button>
-          <button class="btn sm" id="btn-dress-direct" disabled title="Use your uploaded photo directly without calling Gemini (if already wearing plain white Kurta Saya)">
-            ⚡ Already Wearing Kurta Saya — Skip AI Dress (100% Free)
+          <button class="btn sm" id="btn-dress-direct" disabled title="Use your uploaded photo directly (if already wearing plain white Kurta Saya)">
+            ⚡ Already Wearing Kurta Saya — Direct Mode
           </button>
         </div>
       </div>
@@ -2076,8 +2071,8 @@
           <div class="loading-card">
             <div class="spinner"></div>
             <div>
-              <strong style="display:block;color:var(--gold)" id="loading-title">Updating with Gemini…</strong>
-              <small style="color:var(--muted)" id="loading-sub">Rendering photorealistic embroidery &amp; caching permanently</small>
+              <strong style="display:block;color:var(--accent)" id="loading-title">Updating Your Look…</strong>
+              <small style="color:var(--muted)" id="loading-sub">Applying photorealistic embroidery &amp; details</small>
             </div>
           </div>
         </div>
@@ -2113,7 +2108,7 @@
         <!-- TAB 1: EMBROIDERY DESIGNS -->
         <div class="tab-body active" id="tab-embroidery">
           <div class="hint-banner">
-            <strong>1× Gemini per Design (Cached Forever):</strong> Standing collar on Front; upright Paan &amp; collar on Back (sleeves have Makhi only — no embroidery). Switching back is instant (0 API).
+            <strong>Embroidery Preview:</strong> Standing collar on Front; upright Paan &amp; collar on Back (sleeves have Makhi only — no embroidery). Previously tried designs switch instantly.
           </div>
 
           <!-- Upload New Embroidery Design -->
@@ -2135,7 +2130,7 @@
         <!-- TAB 2: MAKHI COLOR -->
         <div class="tab-body" id="tab-makhi">
           <div class="hint-banner">
-            <strong>⚡ Locked Placement · 0-API Color Switching:</strong> Single Makhi stitches lock once with Gemini, then all 15+ colors &amp; custom shades switch instantaneously in-place with zero drift!
+            <strong>⚡ Instant Makhi Switching:</strong> Hand-stitched single Makhi locks cleanly in place so you can preview all 15+ shades &amp; custom colors instantaneously with zero drift.
           </div>
 
           <div class="swatch-grid" id="makhi-swatches"></div>
@@ -2243,9 +2238,9 @@
               <span class="summary-pill" id="sum-makhi">Plain White</span>
             </div>
           </div>
-          <button class="btn sm" id="btn-regen-view" title="Force a fresh Gemini generation for the current view">↻ Regenerate Current View (Gemini)</button>
+          <button class="btn sm" id="btn-regen-view" title="Refresh and regenerate the current view">↻ Regenerate Current View</button>
           <div class="footer-btns">
-            <button class="btn" id="btn-regen-mobile" title="Regenerate current view with Gemini">↻</button>
+            <button class="btn" id="btn-regen-mobile" title="Regenerate current view">↻</button>
             <a class="btn" id="btn-download" download="kurta-saya-look.png" style="text-decoration:none">⬇ Save</a>
             <button class="btn primary" id="btn-qr">📱 QR Share</button>
           </div>
@@ -2253,65 +2248,6 @@
       </aside>
     </div>
   </section>
-</div>
-
-<!-- ==================== SETUP & GEMINI API KEY MODAL ==================== -->
-<div class="modal-bg" id="modal-setup">
-  <div class="modal">
-    <div class="modal-head">
-      <h2>Setup &amp; Gemini API Key</h2>
-      <button class="close-x" id="btn-close-setup">✕</button>
-    </div>
-
-    <div class="modal-section">
-      <h3>1. Gemini API Configuration</h3>
-      <label style="font-size:13px;color:var(--muted)">Gemini API Key (saved locally in <code>.env</code>)</label>
-      <div style="display:flex;gap:8px">
-        <input class="field" type="password" id="cfg-api-key" placeholder="Paste your AIza... Gemini API key" autocomplete="off">
-        <button class="btn sm" type="button" id="btn-toggle-key">Show</button>
-      </div>
-      <small id="cfg-key-hint" style="color:var(--muted);font-size:12px"></small>
-
-      <div class="form-row">
-        <div>
-          <label style="font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px">Gemini Image Model</label>
-          <select class="field" id="cfg-model"></select>
-        </div>
-        <div>
-          <label style="font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px">Output Resolution</label>
-          <select class="field" id="cfg-size">
-            <option value="1K">1K — Fast &amp; Crisp (Recommended)</option>
-            <option value="2K">2K — Ultra Sharp Zoom Detail</option>
-          </select>
-        </div>
-      </div>
-
-      <div style="display:flex;gap:10px;margin-top:4px">
-        <button class="btn primary" id="btn-save-cfg" style="flex:1">Save Gemini Settings</button>
-        <button class="btn" id="btn-test-cfg">Test Connection</button>
-      </div>
-      <div id="cfg-msg" style="font-size:13px;color:var(--muted);min-height:18px"></div>
-    </div>
-
-    <div class="modal-section">
-      <h3>2. Master Base Kurta Saya Outfit</h3>
-      <small style="color:var(--muted);font-size:12.5px">This one reference outfit dresses every customer's Front and Back photos.</small>
-      <div class="master-uploads">
-        <div class="master-box">
-          <strong style="font-size:13px">Master Front Outfit</strong>
-          <img id="modal-master-front" alt="Master Front">
-          <button class="btn sm" id="btn-up-master-front">Upload Front Outfit</button>
-          <input type="file" id="file-master-front" accept="image/*" hidden>
-        </div>
-        <div class="master-box">
-          <strong style="font-size:13px">Master Back (Optional)</strong>
-          <img id="modal-master-back" alt="Master Back">
-          <button class="btn sm" id="btn-up-master-back">Upload Back Outfit</button>
-          <input type="file" id="file-master-back" accept="image/*" hidden>
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
 
 <!-- ==================== QR SHARE MODAL ==================== -->
@@ -2330,11 +2266,11 @@
 <div class="modal-bg" id="modal-saved">
   <div class="modal" style="max-width:680px">
     <div class="modal-head">
-      <h2>📂 Saved Dressed Looks (0 API Reload)</h2>
+      <h2>📂 Saved Dressed Looks</h2>
       <button class="close-x" id="btn-close-saved">✕</button>
     </div>
     <p style="color:var(--muted);margin:0 0 14px;font-size:13.5px">
-      Every dressed customer photo is stored permanently on disk. Click any look below to reopen and try unlimited Embroidery designs &amp; Makhi colors with <strong>0 Gemini API calls</strong>.
+      Every dressed customer photo is saved permanently. Click any look below to reopen and try Embroidery designs, Fabrics &amp; Makhi colors instantly.
     </p>
     <div id="modal-saved-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:12px"></div>
   </div>
@@ -2367,8 +2303,8 @@
 <!-- ==================== BUSY DRESSING OVERLAY ==================== -->
 <div class="busy-overlay" id="busy-overlay">
   <div class="spinner" style="width:46px;height:46px;border-width:4px"></div>
-  <h2 id="busy-title">Dressing you in your Kurta Saya…</h2>
-  <p id="busy-sub">Gemini is fitting the master Kurta Saya onto your photo while preserving your face, posture, and lighting.</p>
+  <h2 id="busy-title">Preparing your Kurta Saya look…</h2>
+  <p id="busy-sub">Tailoring your Kurta Saya onto your photo while preserving your face, posture, and natural lighting.</p>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -2496,110 +2432,18 @@ async function loadConfig() {
   renderCaptureIzarPills();
   renderIzarList();
 
-  const dot = $('api-dot');
-  const btn = $('btn-api-status');
-  if (cfg.configured) {
-    dot.classList.add('ok');
-    btn.classList.remove('warn-pulse');
-    $('api-label').textContent = `Gemini Ready · ${cfg.model === 'gemini-3-pro-image' ? 'Pro' : '2.1'}`;
-    $('cfg-key-hint').textContent = `Saved key: ${cfg.masked_key} (leave blank to keep current key)`;
-  } else {
-    dot.classList.remove('ok');
-    btn.classList.add('warn-pulse');
-    $('api-label').textContent = 'Enter Gemini API Key';
-    $('cfg-key-hint').textContent = 'No API key configured yet. Get one from Google AI Studio.';
-  }
-
-  $('cfg-model').innerHTML = cfg.models
-    .map(m => `<option value="${m.id}">${m.label}</option>`)
-    .join('');
-  $('cfg-model').value = cfg.model;
-  $('cfg-size').value = cfg.image_size;
-
   if (cfg.master_front_url) {
     $('master-thumb').src = cfg.master_front_url;
-    $('modal-master-front').src = cfg.master_front_url;
     $('master-status').textContent = cfg.has_master_back
-      ? 'Front & Back master outfit loaded'
-      : 'Master Kurta Saya loaded (dresses both Front & Back)';
+      ? 'Front & Back master outfit ready'
+      : 'Master Kurta Saya loaded & ready';
   } else {
-    $('master-status').textContent = 'No master outfit uploaded — click Change to upload.';
-  }
-  if (cfg.master_back_url) {
-    $('modal-master-back').src = cfg.master_back_url;
-  } else if (cfg.master_front_url) {
-    $('modal-master-back').src = cfg.master_front_url;
+    $('master-status').textContent = 'No master outfit uploaded yet — configure it in Admin Panel.';
   }
 
   $('btn-load-sample').style.display = cfg.has_sample_front ? 'inline-flex' : 'none';
   refreshDressReady();
 }
-
-$('btn-api-status').onclick = () => $('modal-setup').classList.add('open');
-$('btn-change-master').onclick = () => $('modal-setup').classList.add('open');
-$('btn-close-setup').onclick = () => $('modal-setup').classList.remove('open');
-$('modal-setup').onclick = e => { if (e.target === $('modal-setup')) $('modal-setup').classList.remove('open'); };
-
-$('btn-toggle-key').onclick = () => {
-  const inp = $('cfg-api-key');
-  const show = inp.type === 'password';
-  inp.type = show ? 'text' : 'password';
-  $('btn-toggle-key').textContent = show ? 'Hide' : 'Show';
-};
-
-$('btn-save-cfg').onclick = async () => {
-  const fd = new FormData();
-  const k = $('cfg-api-key').value.trim();
-  if (k) fd.append('api_key', k);
-  fd.append('model', $('cfg-model').value);
-  fd.append('image_size', $('cfg-size').value);
-  $('cfg-msg').textContent = 'Saving…';
-  try {
-    await apiJson('/api/gemini/config', { method: 'POST', body: fd });
-    $('cfg-api-key').value = '';
-    await loadConfig();
-    $('cfg-msg').style.color = 'var(--ok)';
-    $('cfg-msg').textContent = '✓ Saved successfully.';
-    toast('Gemini settings saved');
-  } catch (e) {
-    $('cfg-msg').style.color = 'var(--err)';
-    $('cfg-msg').textContent = e.message;
-  }
-};
-
-$('btn-test-cfg').onclick = async () => {
-  const fd = new FormData();
-  const k = $('cfg-api-key').value.trim();
-  if (k) fd.append('api_key', k);
-  $('cfg-msg').style.color = 'var(--muted)';
-  $('cfg-msg').textContent = 'Testing Gemini API connection…';
-  try {
-    const res = await apiJson('/api/gemini/test', { method: 'POST', body: fd });
-    $('cfg-msg').style.color = 'var(--ok)';
-    $('cfg-msg').textContent = `✓ Connected! Gemini responded: "${res.reply}"`;
-  } catch (e) {
-    $('cfg-msg').style.color = 'var(--err)';
-    $('cfg-msg').textContent = e.message;
-  }
-};
-
-async function uploadMaster(side, file) {
-  if (!file) return;
-  const fd = new FormData();
-  fd.append('side', side);
-  fd.append('image', file);
-  try {
-    await apiJson('/api/gemini/master-outfit', { method: 'POST', body: fd });
-    await loadConfig();
-    toast(`Master ${side} outfit updated`);
-  } catch (e) {
-    toast(e.message, true);
-  }
-}
-$('btn-up-master-front').onclick = () => $('file-master-front').click();
-$('btn-up-master-back').onclick = () => $('file-master-back').click();
-$('file-master-front').onchange = e => { uploadMaster('front', e.target.files[0]); e.target.value = ''; };
-$('file-master-back').onchange = e => { uploadMaster('back', e.target.files[0]); e.target.value = ''; };
 
 // ==================== STANDEE CAMERA & PHOTO CAPTURE ====================
 
@@ -2627,8 +2471,8 @@ function refreshDressReady() {
   const outfitName = isKurtaOnly ? 'Kurta Only' : 'Kurta Saya';
   $('btn-dress').disabled = !state.frontBlob;
   $('btn-dress').textContent = capFab
-    ? `✦ Dress in ${capFab.name} ${outfitName} (1× Gemini)`
-    : `✦ Dress in ${outfitName} (1× Gemini · Stored Permanently)`;
+    ? `✦ Dress in ${capFab.name} ${outfitName}`
+    : `✦ Dress in ${outfitName}`;
   if ($('capture-fabric-badge')) {
     $('capture-fabric-badge').textContent = capFab ? capFab.name : 'Default White';
   }
@@ -3084,7 +2928,7 @@ function renderSavedLooks() {
         card.innerHTML = `
           <img src="${s.thumb_url}" alt="">
           <div class="lbl" style="font-size:12px"></div>
-          <small style="font-size:10px;color:var(--muted)">${viewsBadge}${s.has_makhi_layer ? ' · ⚡ 0-API Makhi' : ''}</small>
+          <small style="font-size:10px;color:var(--muted)">${viewsBadge}${s.has_makhi_layer ? ' · ⚡ Instant Makhi' : ''}</small>
           <span class="saved-del" title="Delete saved look">✕</span>
         `;
         card.querySelector('.lbl').textContent = s.label || s.session_id.slice(0, 6);
@@ -3160,7 +3004,7 @@ async function openStoredSession(sessionId, silent = false) {
     state.makhiLayersReady = data.makhi_layers_ready || {};
     enterStudioScreen();
     renderSavedLooks();
-    if (!silent) toast(`Loaded "${state.sessionLabel || 'Stored Look'}" instantly (0 API calls)`);
+    if (!silent) toast(`Loaded "${state.sessionLabel || 'Saved Look'}" instantly`);
   } catch (e) {
     if (!silent) toast(e.message, true);
   }
@@ -3173,13 +3017,12 @@ $('btn-saved-looks').onclick = async () => {
 $('btn-close-saved').onclick = () => $('modal-saved').classList.remove('open');
 $('modal-saved').onclick = e => { if (e.target === $('modal-saved')) $('modal-saved').classList.remove('open'); };
 
-// ==================== DRESS SESSION (GEMINI BASE TRY-ON OR DIRECT FREE) ====================
+// ==================== DRESS SESSION ====================
 
 async function runDressSession(skipAi = false) {
   if (!state.frontBlob) return;
   if (!skipAi && !state.config?.configured) {
-    $('modal-setup').classList.add('open');
-    toast('Please enter your Gemini API key first, or click "Already Wearing Kurta Saya (Free)".', true);
+    toast('Virtual Try-On is not configured yet. Please configure the API key in Admin Panel.', true);
     return;
   }
 
@@ -3193,18 +3036,18 @@ async function runDressSession(skipAi = false) {
 
   stopCamera();
   $('busy-title').textContent = skipAi
-    ? 'Preparing Your Stored Look (Free · 0 API)…'
+    ? 'Preparing Your Saved Look…'
     : (chosenFab
-        ? (state.backBlob ? `Dressing Front & Back in ${chosenFab.name} ${outfitLabel}…` : `Dressing you in ${chosenFab.name} ${outfitLabel}…`)
-        : (state.backBlob ? `Dressing Front & Back in ${outfitLabel}…` : `Dressing you in your ${outfitLabel}…`));
+        ? (state.backBlob ? `Preparing Front & Back in ${chosenFab.name} ${outfitLabel}…` : `Preparing your ${chosenFab.name} ${outfitLabel}…`)
+        : (state.backBlob ? `Preparing Front & Back ${outfitLabel}…` : `Preparing your ${outfitLabel}…`));
   $('busy-sub').textContent = skipAi
     ? 'Saving your photo so you can customize outfit, fabric, bottom/izar, embroidery & Makhi.'
     : (chosenFab
-        ? `Gemini is tailoring your ${outfitLabel} in "${chosenFab.name}" and storing it permanently. You can change outfit, fabric, bottom/izar, embroidery & Makhi anytime afterwards!`
-        : `Gemini is fitting your ${outfitLabel} ONCE and storing it permanently. You can change outfit, fabric, bottom/izar, embroidery & Makhi anytime afterwards!`);
+        ? `Tailoring your ${outfitLabel} in "${chosenFab.name}" while preserving your face, posture, and lighting.`
+        : `Tailoring your ${outfitLabel} onto your photo while preserving your face, posture, and lighting.`);
   $('busy-overlay').classList.add('open');
   $('capture-status').className = 'status-box';
-  $('capture-status').textContent = skipAi ? 'Saving photo locally…' : 'Sending to Gemini (1-time dress)…';
+  $('capture-status').textContent = skipAi ? 'Saving photo…' : 'Preparing your virtual try-on…';
 
   try {
     const fd = new FormData();
@@ -3234,16 +3077,16 @@ async function runDressSession(skipAi = false) {
         updateSummary();
         await applyCustomization(null);
       } else {
-        toast('Photo stored! Configure Gemini API key to render your selected fabric/izar.', true);
+        toast('Photo saved! Configure the API key in Admin Panel to render custom fabrics/izar.', true);
       }
     } else if (data.reused) {
-      toast('Reused already-stored dressed photo (0 API calls used!)');
+      toast('Loaded your previously saved look instantly!');
     } else if (skipAi) {
-      toast('Stored directly! Try fabrics, Embroidery & Makhi colors anytime.');
+      toast('Saved directly! Try fabrics, Embroidery & Makhi colors anytime.');
     } else if (chosenFab) {
-      toast(`Dressed in "${chosenFab.name}"! You can still switch fabric, embroidery & Makhi anytime.`);
+      toast(`Dressed in "${chosenFab.name}"! You can switch outfit, fabric, embroidery & Makhi anytime.`);
     } else {
-      toast('Dressed & stored permanently! Switch fabric, embroidery & Makhi anytime.');
+      toast('Look ready! Switch outfit, fabric, embroidery & Makhi anytime.');
     }
   } catch (e) {
     $('capture-status').className = 'status-box err';
@@ -4370,19 +4213,19 @@ async function pickIzarStyle(izarId) {
   await applyCustomization(null);
 }
 
-// ==================== APPLY CUSTOMIZATION VIA GEMINI (WITH PERMANENT DISK CACHE) ====================
+// ==================== APPLY CUSTOMIZATION (WITH PERMANENT DISK CACHE) ====================
 
 let customizeSeq = 0;
 
 function updateModeBadge(mode, apiCalled = false) {
   if (mode === 'inplace_recolor') {
-    $('mode-badge').textContent = '⚡ Locked Makhi Recolored · 0 API';
+    $('mode-badge').textContent = '⚡ Instant Makhi Switch';
   } else if (mode === 'gemini_locked') {
-    $('mode-badge').textContent = '✨ Gemini Locked (Future Colors 0 API)';
+    $('mode-badge').textContent = '✨ Makhi Locked · Instant Colors';
   } else if (mode === 'cached') {
-    $('mode-badge').textContent = '⚡ Cached · 0 API';
+    $('mode-badge').textContent = '⚡ Instant Preview';
   } else if (apiCalled || mode === 'gemini') {
-    $('mode-badge').textContent = '✨ Gemini Photorealistic';
+    $('mode-badge').textContent = '✨ HD Tailored Look';
   } else {
     $('mode-badge').textContent = 'Saved Look';
   }
@@ -4406,7 +4249,7 @@ async function applyCustomization(focusAfter = null, force = false) {
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
   const izarInfo = getIzarInfo(state.selectedIzarStyle);
 
-  $('loading-title').textContent = force ? 'Regenerating via Gemini…' : 'Updating Look…';
+  $('loading-title').textContent = force ? 'Refreshing Your Look…' : 'Updating Your Look…';
   $('loading-sub').textContent = [
     state.selectedOutfitMode === 'kurta_only' ? 'Kurta Only' : null,
     fab ? `Fabric: ${fab.name}` : null,
@@ -4442,13 +4285,13 @@ async function applyCustomization(focusAfter = null, force = false) {
     if (focusAfter) setZoomMode(focusAfter, false);
 
     if (res.mode === 'inplace_recolor') {
-      toast(`Makhi switched to ${state.selectedMakhiName} (0 API · placement locked)`);
+      toast(`Makhi switched to ${state.selectedMakhiName}`);
     } else if (res.mode === 'gemini_locked') {
-      toast('Generated & locked Makhi stitches! Future colors are 0 API.');
+      toast('Makhi applied! Switch any Makhi shade instantaneously.');
     } else if (res.cached) {
-      toast('Loaded instantly from cache (0 API)');
+      toast('Loaded saved preview instantly');
     } else {
-      toast('Updated with Gemini photorealistic render');
+      toast('Look updated');
     }
   } catch (e) {
     if (reqId === customizeSeq) {
