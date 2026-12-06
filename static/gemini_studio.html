@@ -314,9 +314,62 @@
   .camera-box video {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
+    transform-origin: center center;
+    transition: transform 0.12s ease-out;
   }
-  .camera-box video.mirrored { transform: scaleX(-1); }
+  .cam-zoom-bar {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(20, 92, 73, 0.22);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    z-index: 6;
+    max-width: calc(100% - 20px);
+  }
+  .camera-box.live .cam-zoom-bar { display: flex; }
+  .cam-z-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .cam-z-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: #eaf2ef; }
+  .cam-zoom-slider {
+    width: 120px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    margin: 0;
+  }
+  .cam-z-val {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    min-width: 40px;
+    text-align: center;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    white-space: nowrap;
+  }
+  .cam-z-val:hover { background: var(--accent); color: #ffffff; }
   .cam-placeholder {
     text-align: center;
     padding: 24px 20px;
@@ -347,7 +400,7 @@
   .standee-guide::after {
     content: attr(data-label);
     position: absolute;
-    bottom: 12px;
+    top: 10px;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(255, 255, 255, 0.94);
@@ -1785,7 +1838,7 @@
         </div>
 
         <div class="camera-box">
-          <video id="cam-video" autoplay playsinline muted class="mirrored" hidden></video>
+          <video id="cam-video" autoplay playsinline muted hidden></video>
           <div class="cam-placeholder" id="cam-placeholder">
             <div class="big-icon">📷</div>
             <p style="margin:0 0 14px;color:var(--cream);font-weight:600">Standee Portrait Camera</p>
@@ -1796,6 +1849,12 @@
             </div>
           </div>
           <div class="standee-guide" id="cam-guide" data-label="Stand facing the camera (Front)"></div>
+          <div class="cam-zoom-bar" id="cam-zoom-bar">
+            <button type="button" class="cam-z-btn" id="btn-cam-zoom-out" title="Zoom out">−</button>
+            <input type="range" class="cam-zoom-slider" id="cam-zoom-slider" min="1" max="3" step="0.1" value="1" aria-label="Camera zoom">
+            <button type="button" class="cam-z-btn" id="btn-cam-zoom-in" title="Zoom in">+</button>
+            <button type="button" class="cam-z-val" id="btn-cam-zoom-reset" title="Reset to widest view">1.0×</button>
+          </div>
           <div class="countdown" id="cam-count"></div>
         </div>
 
@@ -2354,6 +2413,11 @@ const state = {
   facingMode: 'user',
   camDeviceId: null,
   mirrored: true,
+  camZoom: 1.0,
+  camZoomMin: 1.0,
+  camZoomMax: 3.0,
+  camZoomStep: 0.1,
+  camHwZoom: false,
   frontBlob: null,
   backBlob: null,
   frontPreviewUrl: null,
@@ -2644,21 +2708,28 @@ function setSlotPhoto(side, blob) {
 }
 
 async function openCameraStream(mode, prevDeviceId = null) {
+  // Avoid forced 9:16 portrait crop constraints that cause drivers to digitally zoom in on wide sensors!
+  const baseVideo = { resizeMode: 'none' };
   const attempts = [
-    { video: { facingMode: { exact: mode }, width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: false },
+    { video: { ...baseVideo, facingMode: { exact: mode }, width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false },
   ];
 
-  // Fallback by deviceId (helps on phones/tablets where exact facingMode fails or has multiple rear lenses)
+  // Fallback by deviceId (prefer ultra-wide / standard wide rear lens over telephoto on multi-lens phones)
   if (navigator.mediaDevices?.enumerateDevices) {
     try {
       const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
       const wantBack = mode === 'environment';
       const rx = wantBack ? /back|rear|environment/i : /front|user|face/i;
-      const matched = cams.find(c => c.deviceId && c.deviceId !== prevDeviceId && rx.test(c.label || ''))
+      const wideRx = /ultra|wide|0\.5|0\.6/i;
+      const avoidRx = /tele|zoom|macro/i;
+      const candidates = cams.filter(c => c.deviceId && c.deviceId !== prevDeviceId && rx.test(c.label || ''));
+      const matched = candidates.find(c => wideRx.test(c.label || ''))
+        || candidates.find(c => !avoidRx.test(c.label || ''))
+        || candidates[0]
         || cams.find(c => c.deviceId && c.deviceId !== prevDeviceId);
       if (matched) {
         attempts.push({
-          video: { deviceId: { exact: matched.deviceId }, width: { ideal: 1080 }, height: { ideal: 1920 } },
+          video: { ...baseVideo, deviceId: { exact: matched.deviceId }, width: { ideal: 1600 }, height: { ideal: 1200 } },
           audio: false,
         });
       }
@@ -2666,7 +2737,8 @@ async function openCameraStream(mode, prevDeviceId = null) {
   }
 
   attempts.push(
-    { video: { facingMode: { ideal: mode }, width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: false },
+    { video: { facingMode: { ideal: mode }, width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false },
+    { video: { facingMode: { ideal: mode } }, audio: false },
     { video: true, audio: false },
   );
 
@@ -2680,6 +2752,86 @@ async function openCameraStream(mode, prevDeviceId = null) {
     }
   }
   throw lastErr || new Error('Camera unavailable');
+}
+
+function getCamDigitalScale() {
+  if (state.camHwZoom) return 1.0;
+  return Math.max(1.0, state.camZoom || 1.0);
+}
+
+function updateCameraVideoTransform() {
+  const v = $('cam-video');
+  if (!v) return;
+  const s = getCamDigitalScale();
+  const mirror = state.mirrored ? 'scaleX(-1) ' : '';
+  v.style.transform = `${mirror}scale(${s.toFixed(3)})`;
+}
+
+function syncCameraZoomUI() {
+  const slider = $('cam-zoom-slider');
+  const resetBtn = $('btn-cam-zoom-reset');
+  const outBtn = $('btn-cam-zoom-out');
+  const inBtn = $('btn-cam-zoom-in');
+  if (slider) {
+    slider.min = String(state.camZoomMin);
+    slider.max = String(state.camZoomMax);
+    slider.step = String(state.camZoomStep);
+    slider.value = String(state.camZoom);
+  }
+  if (resetBtn) resetBtn.textContent = `${state.camZoom.toFixed(1)}×`;
+  if (outBtn) outBtn.disabled = state.camZoom <= state.camZoomMin + 0.01;
+  if (inBtn) inBtn.disabled = state.camZoom >= state.camZoomMax - 0.01;
+}
+
+async function setCameraZoom(nextVal) {
+  const clamped = Math.min(state.camZoomMax, Math.max(state.camZoomMin, +Number(nextVal).toFixed(2)));
+  state.camZoom = clamped;
+  const track = state.camStream?.getVideoTracks?.()[0];
+  if (state.camHwZoom && track && track.applyConstraints) {
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: clamped }] });
+    } catch (_) {
+      // Fallback to digital zoom if hardware constraint rejected
+      state.camHwZoom = false;
+      state.camZoomMin = 1.0;
+      state.camZoomMax = 3.0;
+      state.camZoomStep = 0.1;
+      state.camZoom = Math.min(3.0, Math.max(1.0, clamped));
+    }
+  }
+  updateCameraVideoTransform();
+  syncCameraZoomUI();
+}
+
+async function initCameraZoom(track) {
+  state.camHwZoom = false;
+  state.camZoomMin = 1.0;
+  state.camZoomMax = 3.0;
+  state.camZoomStep = 0.1;
+  state.camZoom = 1.0;
+
+  if (track && typeof track.getCapabilities === 'function') {
+    try {
+      const caps = track.getCapabilities();
+      if (caps && caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number' && caps.zoom.max > caps.zoom.min) {
+        state.camHwZoom = true;
+        state.camZoomMin = +caps.zoom.min.toFixed(2);
+        state.camZoomMax = +Math.min(caps.zoom.max, 5.0).toFixed(2);
+        state.camZoomStep = Math.max(0.05, Math.min(0.2, +(caps.zoom.step || 0.1).toFixed(2)));
+        // Start completely zoomed OUT (widest possible field of view!)
+        state.camZoom = state.camZoomMin;
+        await track.applyConstraints({ advanced: [{ zoom: state.camZoomMin }] });
+      }
+    } catch (_) {
+      state.camHwZoom = false;
+      state.camZoomMin = 1.0;
+      state.camZoomMax = 3.0;
+      state.camZoomStep = 0.1;
+      state.camZoom = 1.0;
+    }
+  }
+  updateCameraVideoTransform();
+  syncCameraZoomUI();
 }
 
 async function startCamera(desiredFacing, notifySwitch = false) {
@@ -2708,9 +2860,9 @@ async function startCamera(desiredFacing, notifySwitch = false) {
 
     const v = $('cam-video');
     v.srcObject = state.camStream;
-    v.classList.toggle('mirrored', state.mirrored);
     v.hidden = false;
     await v.play().catch(() => {});
+    await initCameraZoom(track);
 
     $('cam-placeholder').style.display = 'none';
     $('cam-video').closest('.camera-box')?.classList.add('live');
@@ -2749,7 +2901,10 @@ function stopCamera() {
     state.camStream = null;
   }
   state.camDeviceId = null;
+  state.camZoom = 1.0;
+  state.camHwZoom = false;
   $('cam-video').srcObject = null;
+  $('cam-video').style.transform = '';
   $('cam-video').hidden = true;
   $('cam-placeholder').style.display = 'block';
   $('cam-video').closest('.camera-box')?.classList.remove('live');
@@ -2775,15 +2930,23 @@ async function captureFromCamera(side) {
   $('cam-count').textContent = '';
 
   const v = $('cam-video');
+  const vw = v.videoWidth || 1280;
+  const vh = v.videoHeight || 960;
+  const digScale = getCamDigitalScale();
+  const sw = Math.round(vw / digScale);
+  const sh = Math.round(vh / digScale);
+  const sx = Math.round((vw - sw) / 2);
+  const sy = Math.round((vh - sh) / 2);
+
   const c = document.createElement('canvas');
-  c.width = v.videoWidth || 1080;
-  c.height = v.videoHeight || 1440;
+  c.width = sw;
+  c.height = sh;
   const ctx = c.getContext('2d');
   if (state.mirrored) {
     ctx.translate(c.width, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(v, 0, 0, c.width, c.height);
+  ctx.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.93));
   setSlotPhoto(side, blob);
   toast(side === 'front' ? 'Front photo captured! Now turn for Back photo or click Dress.' : 'Back photo captured!');
@@ -2802,8 +2965,51 @@ $('btn-snap-front').onclick = () => captureFromCamera('front');
 $('btn-snap-back').onclick = () => captureFromCamera('back');
 $('btn-mirror').onclick = () => {
   state.mirrored = !state.mirrored;
-  $('cam-video').classList.toggle('mirrored', state.mirrored);
+  updateCameraVideoTransform();
 };
+if ($('btn-cam-zoom-out')) {
+  $('btn-cam-zoom-out').onclick = () => setCameraZoom(state.camZoom - Math.max(0.2, state.camZoomStep));
+}
+if ($('btn-cam-zoom-in')) {
+  $('btn-cam-zoom-in').onclick = () => setCameraZoom(state.camZoom + Math.max(0.2, state.camZoomStep));
+}
+if ($('btn-cam-zoom-reset')) {
+  $('btn-cam-zoom-reset').onclick = () => setCameraZoom(state.camZoomMin);
+}
+if ($('cam-zoom-slider')) {
+  $('cam-zoom-slider').oninput = e => setCameraZoom(parseFloat(e.target.value));
+}
+
+// Pinch-to-zoom directly on the live camera preview (mobile)
+(() => {
+  const box = $('cam-video')?.closest('.camera-box');
+  if (!box) return;
+  const pts = new Map();
+  let startDist = 0, startZoom = 1;
+  const d2 = () => {
+    const p = [...pts.values()];
+    return Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y);
+  };
+  box.addEventListener('pointerdown', e => {
+    if (!state.camStream || e.target.closest('.cam-zoom-bar')) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) {
+      startDist = Math.max(10, d2());
+      startZoom = state.camZoom;
+    }
+  });
+  box.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && startDist > 0) {
+      const ratio = d2() / startDist;
+      setCameraZoom(startZoom * ratio);
+    }
+  });
+  const end = e => { pts.delete(e.pointerId); if (pts.size < 2) startDist = 0; };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+})();
 
 $('btn-upload-front').onclick = () => $('file-front').click();
 $('btn-upload-back').onclick = () => $('file-back').click();
