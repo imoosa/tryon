@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -159,6 +160,7 @@ SUPPORTED_ASPECT_RATIOS: list[tuple[str, float]] = [
 ]
 
 router = APIRouter()
+_CATALOG_LOCK = threading.RLock()
 
 
 def _normalize_model(model_name: Optional[str]) -> str:
@@ -367,86 +369,142 @@ def _detect_zoom_anchors(im: Image.Image, view: str) -> dict[str, dict[str, floa
 # Embroidery, Fabric & Makhi Color catalogue persistence
 # ---------------------------------------------------------------------------
 
-def _load_embroideries(include_disabled: bool = False) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = []
-    if EMB_META_FILE.exists():
-        try:
-            items = json.loads(EMB_META_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            items = []
+def _looks_like_hex_stub_name(name: str, filename: str) -> bool:
+    stem = Path(filename).stem.lower()
+    return bool(re.fullmatch(r"[a-f0-9]{10,32}", stem)) and name.strip().lower() == stem
 
-    # Remove entries whose image file no longer exists
-    items = [it for it in items if (EMB_DIR / it["filename"]).is_file()]
-    known_files = {it["filename"] for it in items}
 
-    # Auto-register any seeded image files (e.g., classic_brown_floral.jpg), skipping extracted _strip/_paan PNGs
+def _dedupe_catalog_by_filename(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], bool]:
+    """Ensure every filename maps to at most one catalogue entry, keeping the real user-named entry."""
+    by_file: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
     changed = False
-    for img_path in sorted(EMB_DIR.glob("*")):
-        if img_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
-            continue
-        if img_path.stem.endswith("_strip") or img_path.stem.endswith("_paan"):
-            continue
-        if img_path.name in known_files:
-            continue
-        pretty = img_path.stem.replace("_", " ").replace("-", " ").title()
-        if img_path.stem == "classic_brown_floral":
-            pretty = "Classic Brown Floral & Paan"
-        items.append(
-            {
-                "id": uuid.uuid4().hex[:12],
-                "name": pretty,
-                "filename": img_path.name,
-                "placement": "both",
-                "notes": "",
-                "enabled": True,
-                "created_at": int(time.time()),
-            }
-        )
-        changed = True
-
-    normalized: list[dict[str, Any]] = []
     for it in items:
-        entry = {
-            "id": it["id"],
-            "name": it["name"],
-            "filename": it["filename"],
-            "placement": it.get("placement") if it.get("placement") in EMB_PLACEMENTS else "both",
-            "notes": (it.get("notes") or "").strip(),
-            "enabled": bool(it.get("enabled", True)),
-            "created_at": it.get("created_at", int(time.time())),
-        }
-        normalized.append(entry)
+        fn = it.get("filename")
+        if not fn:
+            changed = True
+            continue
+        if fn not in by_file:
+            by_file[fn] = it
+            order.append(fn)
+            continue
+        changed = True
+        prev = by_file[fn]
+        prev_stub = _looks_like_hex_stub_name(str(prev.get("name", "")), fn)
+        curr_stub = _looks_like_hex_stub_name(str(it.get("name", "")), fn)
+        stem = Path(fn).stem
+        if prev_stub and not curr_stub:
+            by_file[fn] = it
+        elif prev_stub == curr_stub and it.get("id") == stem and prev.get("id") != stem:
+            by_file[fn] = it
+    return [by_file[fn] for fn in order], changed
 
-    if changed or not EMB_META_FILE.exists():
-        EMB_META_FILE.write_text(json.dumps(normalized, indent=2), encoding="utf-8")
 
-    out = [
-        {
-            **it,
-            "placement_label": EMB_PLACEMENTS.get(it["placement"], EMB_PLACEMENTS["both"]),
-            "image_url": f"/api/gemini/embroideries/{it['id']}/image",
-            "thread_hex": lc.extract_dominant_thread_hex(EMB_DIR / it["filename"]),
-        }
-        for it in normalized
-        if include_disabled or it["enabled"]
-    ]
-    return out
+def _resolve_upload_source(source: Optional[str], x_admin_password: Optional[str]) -> str:
+    s = (source or "").strip().lower()
+    if s in ("admin", "studio", "kiosk", "seed"):
+        return s
+    expected = os.environ.get("ADMIN_PASSWORD", "demo123")
+    if x_admin_password and x_admin_password == expected:
+        return "admin"
+    return "studio"
+
+
+def _load_embroideries(include_disabled: bool = False) -> list[dict[str, Any]]:
+    with _CATALOG_LOCK:
+        items: list[dict[str, Any]] = []
+        if EMB_META_FILE.exists():
+            try:
+                items = json.loads(EMB_META_FILE.read_text(encoding="utf-8"))
+            except Exception:
+                items = []
+
+        orig_len = len(items)
+        # Remove entries whose image file no longer exists
+        items = [it for it in items if it.get("filename") and (EMB_DIR / it["filename"]).is_file()]
+        changed = len(items) != orig_len
+
+        items, deduped = _dedupe_catalog_by_filename(items)
+        if deduped:
+            changed = True
+
+        known_files = {it["filename"] for it in items}
+
+        # Auto-register any seeded image files (e.g., classic_brown_floral.jpg), skipping extracted _strip/_paan PNGs
+        for img_path in sorted(EMB_DIR.glob("*")):
+            if img_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+                continue
+            if img_path.stem.endswith("_strip") or img_path.stem.endswith("_paan"):
+                continue
+            if img_path.name in known_files:
+                continue
+            pretty = img_path.stem.replace("_", " ").replace("-", " ").title()
+            if img_path.stem == "classic_brown_floral":
+                pretty = "Classic Brown Floral & Paan"
+            items.append(
+                {
+                    "id": uuid.uuid4().hex[:12],
+                    "name": pretty,
+                    "filename": img_path.name,
+                    "placement": "both",
+                    "notes": "",
+                    "enabled": True,
+                    "uploaded_from": "seed",
+                    "original_filename": img_path.name,
+                    "created_at": int(img_path.stat().st_mtime),
+                }
+            )
+            changed = True
+
+        normalized: list[dict[str, Any]] = []
+        for it in items:
+            entry = {
+                "id": it["id"],
+                "name": it["name"],
+                "filename": it["filename"],
+                "placement": it.get("placement") if it.get("placement") in EMB_PLACEMENTS else "both",
+                "notes": (it.get("notes") or "").strip(),
+                "enabled": bool(it.get("enabled", True)),
+                "uploaded_from": (it.get("uploaded_from") or "admin").strip() or "admin",
+                "original_filename": (it.get("original_filename") or it["filename"]).strip(),
+                "created_at": int(it.get("created_at") or time.time()),
+            }
+            normalized.append(entry)
+
+        if changed or not EMB_META_FILE.exists():
+            EMB_META_FILE.write_text(json.dumps(normalized, indent=2), encoding="utf-8")
+
+        out = [
+            {
+                **it,
+                "placement_label": EMB_PLACEMENTS.get(it["placement"], EMB_PLACEMENTS["both"]),
+                "image_url": f"/api/gemini/embroideries/{it['id']}/image",
+                "thread_hex": lc.extract_dominant_thread_hex(EMB_DIR / it["filename"]),
+            }
+            for it in normalized
+            if include_disabled or it["enabled"]
+        ]
+        return out
 
 
 def _save_embroideries(items: list[dict[str, Any]]) -> None:
-    clean = [
-        {
-            "id": it["id"],
-            "name": it["name"],
-            "filename": it["filename"],
-            "placement": it.get("placement") if it.get("placement") in EMB_PLACEMENTS else "both",
-            "notes": (it.get("notes") or "").strip(),
-            "enabled": bool(it.get("enabled", True)),
-            "created_at": it.get("created_at", int(time.time())),
-        }
-        for it in items
-    ]
-    EMB_META_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    with _CATALOG_LOCK:
+        deduped_items, _ = _dedupe_catalog_by_filename(items)
+        clean = [
+            {
+                "id": it["id"],
+                "name": it["name"],
+                "filename": it["filename"],
+                "placement": it.get("placement") if it.get("placement") in EMB_PLACEMENTS else "both",
+                "notes": (it.get("notes") or "").strip(),
+                "enabled": bool(it.get("enabled", True)),
+                "uploaded_from": (it.get("uploaded_from") or "admin").strip() or "admin",
+                "original_filename": (it.get("original_filename") or it["filename"]).strip(),
+                "created_at": int(it.get("created_at") or time.time()),
+            }
+            for it in deduped_items
+        ]
+        EMB_META_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
 
 
 def _find_embroidery(emb_id: str) -> Optional[dict[str, Any]]:
@@ -457,79 +515,94 @@ def _find_embroidery(emb_id: str) -> Optional[dict[str, Any]]:
 
 
 def _load_fabrics(include_disabled: bool = False) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = []
-    if FABRICS_META_FILE.exists():
-        try:
-            items = json.loads(FABRICS_META_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            items = []
+    with _CATALOG_LOCK:
+        items: list[dict[str, Any]] = []
+        if FABRICS_META_FILE.exists():
+            try:
+                items = json.loads(FABRICS_META_FILE.read_text(encoding="utf-8"))
+            except Exception:
+                items = []
 
-    items = [it for it in items if (FABRICS_DIR / it["filename"]).is_file()]
-    known_files = {it["filename"] for it in items}
+        orig_len = len(items)
+        items = [it for it in items if it.get("filename") and (FABRICS_DIR / it["filename"]).is_file()]
+        changed = len(items) != orig_len
 
-    changed = False
-    for img_path in sorted(FABRICS_DIR.glob("*")):
-        if img_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
-            continue
-        if img_path.name in known_files:
-            continue
-        pretty = img_path.stem.replace("_", " ").replace("-", " ").title()
-        items.append(
+        items, deduped = _dedupe_catalog_by_filename(items)
+        if deduped:
+            changed = True
+
+        known_files = {it["filename"] for it in items}
+
+        for img_path in sorted(FABRICS_DIR.glob("*")):
+            if img_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+                continue
+            if img_path.name in known_files:
+                continue
+            pretty = img_path.stem.replace("_", " ").replace("-", " ").title()
+            items.append(
+                {
+                    "id": uuid.uuid4().hex[:12],
+                    "name": pretty,
+                    "filename": img_path.name,
+                    "category": "saya_kurta",
+                    "notes": "",
+                    "enabled": True,
+                    "uploaded_from": "seed",
+                    "original_filename": img_path.name,
+                    "created_at": int(img_path.stat().st_mtime),
+                }
+            )
+            changed = True
+
+        normalized: list[dict[str, Any]] = []
+        for it in items:
+            cat = it.get("category") if it.get("category") in FABRIC_CATEGORIES else "saya_kurta"
+            normalized.append(
+                {
+                    "id": it["id"],
+                    "name": it["name"],
+                    "filename": it["filename"],
+                    "category": cat,
+                    "notes": (it.get("notes") or "").strip(),
+                    "enabled": bool(it.get("enabled", True)),
+                    "uploaded_from": (it.get("uploaded_from") or "admin").strip() or "admin",
+                    "original_filename": (it.get("original_filename") or it["filename"]).strip(),
+                    "created_at": int(it.get("created_at") or time.time()),
+                }
+            )
+
+        if changed or not FABRICS_META_FILE.exists():
+            FABRICS_META_FILE.write_text(json.dumps(normalized, indent=2), encoding="utf-8")
+
+        return [
             {
-                "id": uuid.uuid4().hex[:12],
-                "name": pretty,
-                "filename": img_path.name,
-                "category": "saya_kurta",
-                "notes": "",
-                "enabled": True,
-                "created_at": int(time.time()),
+                **it,
+                "category_label": FABRIC_CATEGORIES.get(it["category"], FABRIC_CATEGORIES["saya_kurta"]),
+                "image_url": f"/api/gemini/fabrics/{it['id']}/image",
             }
-        )
-        changed = True
+            for it in normalized
+            if include_disabled or it["enabled"]
+        ]
 
-    normalized: list[dict[str, Any]] = []
-    for it in items:
-        cat = it.get("category") if it.get("category") in FABRIC_CATEGORIES else "saya_kurta"
-        normalized.append(
+
+def _save_fabrics(items: list[dict[str, Any]]) -> None:
+    with _CATALOG_LOCK:
+        deduped_items, _ = _dedupe_catalog_by_filename(items)
+        clean = [
             {
                 "id": it["id"],
                 "name": it["name"],
                 "filename": it["filename"],
-                "category": cat,
+                "category": it.get("category") if it.get("category") in FABRIC_CATEGORIES else "saya_kurta",
                 "notes": (it.get("notes") or "").strip(),
                 "enabled": bool(it.get("enabled", True)),
-                "created_at": it.get("created_at", int(time.time())),
+                "uploaded_from": (it.get("uploaded_from") or "admin").strip() or "admin",
+                "original_filename": (it.get("original_filename") or it["filename"]).strip(),
+                "created_at": int(it.get("created_at") or time.time()),
             }
-        )
-
-    if changed or not FABRICS_META_FILE.exists():
-        FABRICS_META_FILE.write_text(json.dumps(normalized, indent=2), encoding="utf-8")
-
-    return [
-        {
-            **it,
-            "category_label": FABRIC_CATEGORIES.get(it["category"], FABRIC_CATEGORIES["saya_kurta"]),
-            "image_url": f"/api/gemini/fabrics/{it['id']}/image",
-        }
-        for it in normalized
-        if include_disabled or it["enabled"]
-    ]
-
-
-def _save_fabrics(items: list[dict[str, Any]]) -> None:
-    clean = [
-        {
-            "id": it["id"],
-            "name": it["name"],
-            "filename": it["filename"],
-            "category": it.get("category") if it.get("category") in FABRIC_CATEGORIES else "saya_kurta",
-            "notes": (it.get("notes") or "").strip(),
-            "enabled": bool(it.get("enabled", True)),
-            "created_at": it.get("created_at", int(time.time())),
-        }
-        for it in items
-    ]
-    FABRICS_META_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+            for it in deduped_items
+        ]
+        FABRICS_META_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
 
 
 def _find_fabric(fabric_id: str) -> Optional[dict[str, Any]]:
@@ -540,46 +613,50 @@ def _find_fabric(fabric_id: str) -> Optional[dict[str, Any]]:
 
 
 def _load_makhi_colors(include_disabled: bool = False) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = []
-    if MAKHI_COLORS_FILE.exists():
-        try:
-            items = json.loads(MAKHI_COLORS_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            items = []
-    if not items and not MAKHI_COLORS_FILE.exists():
-        now = int(time.time())
-        items = [{**c, "created_at": now} for c in DEFAULT_MAKHI_COLORS]
-        MAKHI_COLORS_FILE.write_text(json.dumps(items, indent=2), encoding="utf-8")
+    with _CATALOG_LOCK:
+        items: list[dict[str, Any]] = []
+        if MAKHI_COLORS_FILE.exists():
+            try:
+                items = json.loads(MAKHI_COLORS_FILE.read_text(encoding="utf-8"))
+            except Exception:
+                items = []
+        if not items and not MAKHI_COLORS_FILE.exists():
+            now = int(time.time())
+            items = [{**c, "uploaded_from": "seed", "created_at": now} for c in DEFAULT_MAKHI_COLORS]
+            MAKHI_COLORS_FILE.write_text(json.dumps(items, indent=2), encoding="utf-8")
 
-    normalized: list[dict[str, Any]] = []
-    for it in items:
-        hx = (it.get("hex") or "").strip().upper()
-        if not re.fullmatch(r"#[0-9A-F]{6}", hx):
-            continue
-        normalized.append(
-            {
-                "id": it.get("id") or uuid.uuid4().hex[:10],
-                "name": (it.get("name") or hx).strip()[:50],
-                "hex": hx,
-                "enabled": bool(it.get("enabled", True)),
-                "created_at": it.get("created_at", int(time.time())),
-            }
-        )
-    return [it for it in normalized if include_disabled or it["enabled"]]
+        normalized: list[dict[str, Any]] = []
+        for it in items:
+            hx = (it.get("hex") or "").strip().upper()
+            if not re.fullmatch(r"#[0-9A-F]{6}", hx):
+                continue
+            normalized.append(
+                {
+                    "id": it.get("id") or uuid.uuid4().hex[:10],
+                    "name": (it.get("name") or hx).strip()[:50],
+                    "hex": hx,
+                    "enabled": bool(it.get("enabled", True)),
+                    "uploaded_from": (it.get("uploaded_from") or "admin").strip() or "admin",
+                    "created_at": int(it.get("created_at") or time.time()),
+                }
+            )
+        return [it for it in normalized if include_disabled or it["enabled"]]
 
 
 def _save_makhi_colors(items: list[dict[str, Any]]) -> None:
-    clean = [
-        {
-            "id": it["id"],
-            "name": it["name"],
-            "hex": it["hex"].upper(),
-            "enabled": bool(it.get("enabled", True)),
-            "created_at": it.get("created_at", int(time.time())),
-        }
-        for it in items
-    ]
-    MAKHI_COLORS_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    with _CATALOG_LOCK:
+        clean = [
+            {
+                "id": it["id"],
+                "name": it["name"],
+                "hex": it["hex"].upper(),
+                "enabled": bool(it.get("enabled", True)),
+                "uploaded_from": (it.get("uploaded_from") or "admin").strip() or "admin",
+                "created_at": int(it.get("created_at") or time.time()),
+            }
+            for it in items
+        ]
+        MAKHI_COLORS_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
 
 
 def _check_admin_password(pw: Optional[str]) -> None:
@@ -592,10 +669,19 @@ def _check_admin_password(pw: Optional[str]) -> None:
 # Master outfit helpers
 # ---------------------------------------------------------------------------
 
+MASTER_ASSET_MAP = {
+    "front": "master_front.jpg",
+    "back": "master_back.jpg",
+    "makhi_front": "makhi_ref.jpg",
+    "makhi_back": "makhi_back_ref.jpg",
+}
+
+
 def _master_path(side: str) -> Path:
-    if side not in ("front", "back"):
+    fname = MASTER_ASSET_MAP.get(side)
+    if not fname:
         raise HTTPException(400, "Invalid outfit side.")
-    return MASTER_DIR / f"master_{side}.jpg"
+    return MASTER_DIR / fname
 
 
 # ---------------------------------------------------------------------------
@@ -971,6 +1057,8 @@ def get_config():
     key = _get_api_key()
     mf = _master_path("front")
     mb = _master_path("back")
+    mkf = _master_path("makhi_front")
+    mkb = _master_path("makhi_back")
     return {
         "configured": bool(key),
         "masked_key": _mask_key(key),
@@ -983,8 +1071,16 @@ def get_config():
         ],
         "has_master_front": mf.is_file(),
         "has_master_back": mb.is_file(),
+        "has_makhi_ref_front": mkf.is_file(),
+        "has_makhi_ref_back": mkb.is_file(),
         "master_front_url": f"/api/gemini/master-outfit/front?v={int(mf.stat().st_mtime)}" if mf.is_file() else None,
         "master_back_url": f"/api/gemini/master-outfit/back?v={int(mb.stat().st_mtime)}" if mb.is_file() else None,
+        "makhi_ref_front_url": f"/api/gemini/master-outfit/makhi_front?v={int(mkf.stat().st_mtime)}" if mkf.is_file() else None,
+        "makhi_ref_back_url": f"/api/gemini/master-outfit/makhi_back?v={int(mkb.stat().st_mtime)}" if mkb.is_file() else None,
+        "master_front_updated_at": int(mf.stat().st_mtime) if mf.is_file() else None,
+        "master_back_updated_at": int(mb.stat().st_mtime) if mb.is_file() else None,
+        "makhi_ref_front_updated_at": int(mkf.stat().st_mtime) if mkf.is_file() else None,
+        "makhi_ref_back_updated_at": int(mkb.stat().st_mtime) if mkb.is_file() else None,
         "has_sample_front": (SAMPLES_DIR / "sample_front.jpg").is_file(),
     }
 
@@ -1064,6 +1160,20 @@ def get_master_outfit(side: str):
     return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
+@router.delete("/api/gemini/master-outfit/{side}")
+def delete_master_outfit(side: str, x_admin_password: Optional[str] = Header(None)):
+    _check_admin_password(x_admin_password)
+    if side == "front":
+        raise HTTPException(400, "Master Front outfit is required and can only be replaced, not deleted.")
+    p = _master_path(side)
+    if p.is_file():
+        try:
+            p.unlink()
+        except OSError:
+            pass
+    return {"ok": True, "side": side}
+
+
 @router.get("/api/gemini/sample/{name}")
 def get_sample(name: str):
     if name not in ("front", "expected"):
@@ -1091,34 +1201,44 @@ async def upload_embroidery(
     image: UploadFile = File(...),
     placement: str = Form("both"),
     notes: str = Form(""),
+    source: str = Form(""),
+    x_admin_password: Optional[str] = Header(None),
 ):
     clean_name = name.strip()[:80]
     if not clean_name:
         raise HTTPException(400, "Please enter a name for this embroidery design.")
     clean_placement = placement if placement in EMB_PLACEMENTS else "both"
     clean_notes = notes.strip()[:120]
+    clean_source = _resolve_upload_source(source, x_admin_password)
+    orig_filename = Path(image.filename or "").name[:120]
     im = await _read_uploaded_image(image, max_side=1400, preserve_alpha=True)
     emb_id = uuid.uuid4().hex[:12]
     fname = f"{emb_id}.png" if im.mode == "RGBA" else f"{emb_id}.jpg"
-    im.save(EMB_DIR / fname, quality=93)
-    items = _load_embroideries(include_disabled=True)
-    entry = {
-        "id": emb_id,
-        "name": clean_name,
-        "filename": fname,
-        "placement": clean_placement,
-        "notes": clean_notes,
-        "enabled": True,
-        "created_at": int(time.time()),
-    }
-    items.append(entry)
-    _save_embroideries(items)
+    now = int(time.time())
+    with _CATALOG_LOCK:
+        # Load BEFORE saving the image file so auto-registration NEVER duplicates the new upload!
+        items = _load_embroideries(include_disabled=True)
+        im.save(EMB_DIR / fname, quality=93)
+        entry = {
+            "id": emb_id,
+            "name": clean_name,
+            "filename": fname,
+            "placement": clean_placement,
+            "notes": clean_notes,
+            "enabled": True,
+            "uploaded_from": clean_source,
+            "original_filename": orig_filename or fname,
+            "created_at": now,
+        }
+        items.append(entry)
+        _save_embroideries(items)
     return {
         "ok": True,
         "item": {
             **entry,
             "placement_label": EMB_PLACEMENTS[clean_placement],
             "image_url": f"/api/gemini/embroideries/{emb_id}/image",
+            "thread_hex": lc.extract_dominant_thread_hex(EMB_DIR / fname),
         },
     }
 
@@ -1131,23 +1251,24 @@ def update_embroidery(
     placement: Optional[str] = Form(None),
     notes: Optional[str] = Form(None),
 ):
-    items = _load_embroideries(include_disabled=True)
-    found = None
-    for it in items:
-        if it["id"] == emb_id:
-            if enabled is not None:
-                it["enabled"] = bool(enabled)
-            if name is not None and name.strip():
-                it["name"] = name.strip()[:80]
-            if placement is not None and placement in EMB_PLACEMENTS:
-                it["placement"] = placement
-            if notes is not None:
-                it["notes"] = notes.strip()[:120]
-            found = it
-            break
-    if not found:
-        raise HTTPException(404, "Embroidery design not found.")
-    _save_embroideries(items)
+    with _CATALOG_LOCK:
+        items = _load_embroideries(include_disabled=True)
+        found = None
+        for it in items:
+            if it["id"] == emb_id:
+                if enabled is not None:
+                    it["enabled"] = bool(enabled)
+                if name is not None and name.strip():
+                    it["name"] = name.strip()[:80]
+                if placement is not None and placement in EMB_PLACEMENTS:
+                    it["placement"] = placement
+                if notes is not None:
+                    it["notes"] = notes.strip()[:120]
+                found = it
+                break
+        if not found:
+            raise HTTPException(404, "Embroidery design not found.")
+        _save_embroideries(items)
     return {
         "ok": True,
         "item": {
@@ -1160,27 +1281,31 @@ def update_embroidery(
 
 @router.delete("/api/gemini/embroideries/{emb_id}")
 def delete_embroidery(emb_id: str):
-    items = _load_embroideries(include_disabled=True)
-    kept = []
-    removed = None
-    for it in items:
-        if it["id"] == emb_id:
-            removed = it
-        else:
-            kept.append(it)
-    if not removed:
-        raise HTTPException(404, "Embroidery design not found.")
-    for p in (
-        EMB_DIR / removed["filename"],
-        EMB_DIR / f"{emb_id}_strip.png",
-        EMB_DIR / f"{emb_id}_paan.png",
-    ):
-        if p.is_file():
-            try:
-                p.unlink()
-            except OSError:
-                pass
-    _save_embroideries(kept)
+    with _CATALOG_LOCK:
+        items = _load_embroideries(include_disabled=True)
+        kept = []
+        removed = None
+        for it in items:
+            if it["id"] == emb_id:
+                removed = it
+            else:
+                kept.append(it)
+        if not removed:
+            raise HTTPException(404, "Embroidery design not found.")
+        still_referenced = any(it.get("filename") == removed["filename"] for it in kept)
+        paths_to_remove = [
+            EMB_DIR / f"{emb_id}_strip.png",
+            EMB_DIR / f"{emb_id}_paan.png",
+        ]
+        if not still_referenced:
+            paths_to_remove.append(EMB_DIR / removed["filename"])
+        for p in paths_to_remove:
+            if p.is_file():
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+        _save_embroideries(kept)
     return {"ok": True}
 
 
@@ -1210,28 +1335,37 @@ async def upload_fabric(
     image: UploadFile = File(...),
     category: str = Form("saya_kurta"),
     notes: str = Form(""),
+    source: str = Form(""),
+    x_admin_password: Optional[str] = Header(None),
 ):
     clean_name = name.strip()[:80]
     if not clean_name:
         raise HTTPException(400, "Please enter a name for this fabric.")
     clean_cat = category if category in FABRIC_CATEGORIES else "saya_kurta"
     clean_notes = notes.strip()[:120]
+    clean_source = _resolve_upload_source(source, x_admin_password)
+    orig_filename = Path(image.filename or "").name[:120]
     im = await _read_uploaded_image(image, max_side=1400)
     fabric_id = uuid.uuid4().hex[:12]
     fname = f"{fabric_id}.jpg"
-    im.save(FABRICS_DIR / fname, format="JPEG", quality=93)
-    items = _load_fabrics(include_disabled=True)
-    entry = {
-        "id": fabric_id,
-        "name": clean_name,
-        "filename": fname,
-        "category": clean_cat,
-        "notes": clean_notes,
-        "enabled": True,
-        "created_at": int(time.time()),
-    }
-    items.append(entry)
-    _save_fabrics(items)
+    now = int(time.time())
+    with _CATALOG_LOCK:
+        # Load BEFORE saving the image file so auto-registration NEVER duplicates the new upload!
+        items = _load_fabrics(include_disabled=True)
+        im.save(FABRICS_DIR / fname, format="JPEG", quality=93)
+        entry = {
+            "id": fabric_id,
+            "name": clean_name,
+            "filename": fname,
+            "category": clean_cat,
+            "notes": clean_notes,
+            "enabled": True,
+            "uploaded_from": clean_source,
+            "original_filename": orig_filename or fname,
+            "created_at": now,
+        }
+        items.append(entry)
+        _save_fabrics(items)
     return {
         "ok": True,
         "item": {
@@ -1250,23 +1384,24 @@ def update_fabric(
     category: Optional[str] = Form(None),
     notes: Optional[str] = Form(None),
 ):
-    items = _load_fabrics(include_disabled=True)
-    found = None
-    for it in items:
-        if it["id"] == fabric_id:
-            if enabled is not None:
-                it["enabled"] = bool(enabled)
-            if name is not None and name.strip():
-                it["name"] = name.strip()[:80]
-            if category is not None and category in FABRIC_CATEGORIES:
-                it["category"] = category
-            if notes is not None:
-                it["notes"] = notes.strip()[:120]
-            found = it
-            break
-    if not found:
-        raise HTTPException(404, "Fabric not found.")
-    _save_fabrics(items)
+    with _CATALOG_LOCK:
+        items = _load_fabrics(include_disabled=True)
+        found = None
+        for it in items:
+            if it["id"] == fabric_id:
+                if enabled is not None:
+                    it["enabled"] = bool(enabled)
+                if name is not None and name.strip():
+                    it["name"] = name.strip()[:80]
+                if category is not None and category in FABRIC_CATEGORIES:
+                    it["category"] = category
+                if notes is not None:
+                    it["notes"] = notes.strip()[:120]
+                found = it
+                break
+        if not found:
+            raise HTTPException(404, "Fabric not found.")
+        _save_fabrics(items)
     return {
         "ok": True,
         "item": {
@@ -1279,23 +1414,26 @@ def update_fabric(
 
 @router.delete("/api/gemini/fabrics/{fabric_id}")
 def delete_fabric(fabric_id: str):
-    items = _load_fabrics(include_disabled=True)
-    kept = []
-    removed = None
-    for it in items:
-        if it["id"] == fabric_id:
-            removed = it
-        else:
-            kept.append(it)
-    if not removed:
-        raise HTTPException(404, "Fabric not found.")
-    p = FABRICS_DIR / removed["filename"]
-    if p.is_file():
-        try:
-            p.unlink()
-        except OSError:
-            pass
-    _save_fabrics(kept)
+    with _CATALOG_LOCK:
+        items = _load_fabrics(include_disabled=True)
+        kept = []
+        removed = None
+        for it in items:
+            if it["id"] == fabric_id:
+                removed = it
+            else:
+                kept.append(it)
+        if not removed:
+            raise HTTPException(404, "Fabric not found.")
+        still_referenced = any(it.get("filename") == removed["filename"] for it in kept)
+        if not still_referenced:
+            p = FABRICS_DIR / removed["filename"]
+            if p.is_file():
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+        _save_fabrics(kept)
     return {"ok": True}
 
 
@@ -1323,6 +1461,8 @@ def list_makhi_colors(all: bool = False):
 def add_makhi_color(
     name: str = Form(...),
     hex: str = Form(...),
+    source: str = Form(""),
+    x_admin_password: Optional[str] = Header(None),
 ):
     clean_name = name.strip()[:50]
     clean_hex = hex.strip().upper()
@@ -1330,16 +1470,24 @@ def add_makhi_color(
         raise HTTPException(400, "Please enter a name for this Makhi color.")
     if not re.fullmatch(r"#[0-9A-F]{6}", clean_hex):
         raise HTTPException(422, "Makhi color must be a valid hex code like #7A3E26.")
-    items = _load_makhi_colors(include_disabled=True)
-    entry = {
-        "id": uuid.uuid4().hex[:10],
-        "name": clean_name,
-        "hex": clean_hex,
-        "enabled": True,
-        "created_at": int(time.time()),
-    }
-    items.append(entry)
-    _save_makhi_colors(items)
+    clean_source = _resolve_upload_source(source, x_admin_password)
+    with _CATALOG_LOCK:
+        items = _load_makhi_colors(include_disabled=True)
+        for existing in items:
+            if existing["hex"].upper() == clean_hex and existing["name"].strip().lower() == clean_name.lower():
+                existing["enabled"] = True
+                _save_makhi_colors(items)
+                return {"ok": True, "item": existing, "duplicate": True}
+        entry = {
+            "id": uuid.uuid4().hex[:10],
+            "name": clean_name,
+            "hex": clean_hex,
+            "enabled": True,
+            "uploaded_from": clean_source,
+            "created_at": int(time.time()),
+        }
+        items.append(entry)
+        _save_makhi_colors(items)
     return {"ok": True, "item": entry}
 
 
@@ -1350,42 +1498,45 @@ def update_makhi_color(
     name: Optional[str] = Form(None),
     hex: Optional[str] = Form(None),
 ):
-    items = _load_makhi_colors(include_disabled=True)
-    found = None
-    for it in items:
-        if it["id"] == color_id:
-            if enabled is not None:
-                it["enabled"] = bool(enabled)
-            if name is not None and name.strip():
-                it["name"] = name.strip()[:50]
-            if hex is not None and hex.strip():
-                hx = hex.strip().upper()
-                if not re.fullmatch(r"#[0-9A-F]{6}", hx):
-                    raise HTTPException(422, "Invalid hex color.")
-                it["hex"] = hx
-            found = it
-            break
-    if not found:
-        raise HTTPException(404, "Makhi color not found.")
-    _save_makhi_colors(items)
+    with _CATALOG_LOCK:
+        items = _load_makhi_colors(include_disabled=True)
+        found = None
+        for it in items:
+            if it["id"] == color_id:
+                if enabled is not None:
+                    it["enabled"] = bool(enabled)
+                if name is not None and name.strip():
+                    it["name"] = name.strip()[:50]
+                if hex is not None and hex.strip():
+                    hx = hex.strip().upper()
+                    if not re.fullmatch(r"#[0-9A-F]{6}", hx):
+                        raise HTTPException(422, "Invalid hex color.")
+                    it["hex"] = hx
+                found = it
+                break
+        if not found:
+            raise HTTPException(404, "Makhi color not found.")
+        _save_makhi_colors(items)
     return {"ok": True, "item": found}
 
 
 @router.delete("/api/gemini/makhi-colors/{color_id}")
 def delete_makhi_color(color_id: str):
-    items = _load_makhi_colors(include_disabled=True)
-    kept = [it for it in items if it["id"] != color_id]
-    if len(kept) == len(items):
-        raise HTTPException(404, "Makhi color not found.")
-    _save_makhi_colors(kept)
+    with _CATALOG_LOCK:
+        items = _load_makhi_colors(include_disabled=True)
+        kept = [it for it in items if it["id"] != color_id]
+        if len(kept) == len(items):
+            raise HTTPException(404, "Makhi color not found.")
+        _save_makhi_colors(kept)
     return {"ok": True}
 
 
 @router.post("/api/gemini/makhi-colors/reset")
 def reset_makhi_colors():
     now = int(time.time())
-    items = [{**c, "created_at": now} for c in DEFAULT_MAKHI_COLORS]
-    _save_makhi_colors(items)
+    with _CATALOG_LOCK:
+        items = [{**c, "uploaded_from": "seed", "created_at": now} for c in DEFAULT_MAKHI_COLORS]
+        _save_makhi_colors(items)
     return {"ok": True, "items": items}
 
 
@@ -1467,12 +1618,233 @@ def get_stored_session(session_id: str):
     return meta
 
 
+def _collect_admin_sessions() -> list[dict[str, Any]]:
+    """Collect all customer upload sessions (both dressed looks and original-only uploads) for the Admin Panel."""
+    fab_map = {f["id"]: f["name"] for f in _load_fabrics(include_disabled=True)}
+    emb_map = {e["id"]: e["name"] for e in _load_embroideries(include_disabled=True)}
+    out: list[dict[str, Any]] = []
+    for sdir in sorted(SESSIONS_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        if not sdir.is_dir():
+            continue
+        sid = sdir.name
+        if not re.fullmatch(r"[a-f0-9]{16}", sid):
+            continue
+        has_orig_front = (sdir / "original_front.jpg").is_file()
+        has_orig_back = (sdir / "original_back.jpg").is_file()
+        has_base_front = (sdir / "base_front.png").is_file()
+        has_base_back = (sdir / "base_back.png").is_file()
+        if not (has_orig_front or has_base_front):
+            continue
+
+        mf = sdir / "meta.json"
+        meta: dict[str, Any] = {}
+        if mf.is_file():
+            try:
+                meta = json.loads(mf.read_text(encoding="utf-8"))
+            except Exception:
+                meta = {}
+
+        rdir = sdir / "renders"
+        render_count = sum(1 for _ in rdir.glob("*.png")) if rdir.is_dir() else 0
+
+        original_urls: dict[str, str] = {}
+        if has_orig_front:
+            original_urls["front"] = f"/api/gemini/session/{sid}/image/original_front"
+        if has_orig_back:
+            original_urls["back"] = f"/api/gemini/session/{sid}/image/original_back"
+
+        base_urls: dict[str, str] = {}
+        if has_base_front:
+            base_urls["front"] = f"/api/gemini/session/{sid}/image/base_front"
+        if has_base_back:
+            base_urls["back"] = f"/api/gemini/session/{sid}/image/base_back"
+
+        latest_raw = meta.get("latest_urls") or {}
+        latest_urls: dict[str, str] = {}
+        if has_base_front:
+            latest_urls["front"] = latest_raw.get("front") or base_urls["front"]
+        if has_base_back:
+            latest_urls["back"] = latest_raw.get("back") or base_urls["back"]
+
+        views = []
+        if has_base_front or has_orig_front:
+            views.append("front")
+        if has_base_back or has_orig_back:
+            views.append("back")
+
+        saved_state = meta.get("saved_state") or {}
+        fab_id = (saved_state.get("fabric_id") or "").strip()
+        emb_id = (saved_state.get("embroidery_id") or "").strip()
+        izar_id = _normalize_izar_style(saved_state.get("izar_style"))
+
+        created_at = int(meta.get("created_at") or (mf.stat().st_mtime if mf.is_file() else sdir.stat().st_mtime))
+        status = "ready" if has_base_front else (meta.get("status") or "original_only")
+        thumb = (
+            latest_urls.get("front")
+            or base_urls.get("front")
+            or original_urls.get("front")
+        )
+        out.append(
+            {
+                "session_id": sid,
+                "label": meta.get("label") or f"Customer Upload {sid[:6]}",
+                "created_at": created_at,
+                "status": status,
+                "error": meta.get("error") or "",
+                "model": meta.get("model") or ("pending" if not has_base_front else ""),
+                "views": views,
+                "has_dressed": has_base_front,
+                "has_back": "back" in views,
+                "thumb_url": thumb,
+                "original_urls": original_urls,
+                "base_urls": base_urls,
+                "latest_urls": latest_urls,
+                "render_count": render_count,
+                "has_makhi_layer": _has_makhi_layer(sdir, "front"),
+                "saved_state": {
+                    "fabric_id": fab_id,
+                    "fabric_name": fab_map.get(fab_id, "Default White") if fab_id else "Default White",
+                    "embroidery_id": emb_id,
+                    "embroidery_name": emb_map.get(emb_id, "None") if emb_id else "None",
+                    "izar_style": izar_id,
+                    "izar_label": IZAR_STYLES.get(izar_id, IZAR_STYLES[DEFAULT_IZAR_STYLE])["label"],
+                    "makhi_color": saved_state.get("makhi_color") or "",
+                    "makhi_color_name": saved_state.get("makhi_color_name") or "Plain White",
+                },
+            }
+        )
+    out.sort(key=lambda x: x["created_at"], reverse=True)
+    return out
+
+
+@router.get("/api/gemini/admin/sessions")
+def admin_list_sessions(x_admin_password: Optional[str] = Header(None)):
+    _check_admin_password(x_admin_password)
+    return {"items": _collect_admin_sessions()}
+
+
+@router.get("/api/gemini/admin/overview")
+def admin_overview(x_admin_password: Optional[str] = Header(None)):
+    """Unified Admin Panel feed of EVERYTHING uploaded across Embroideries, Fabrics, Customer Photos, Master Outfits, and Makhi Colors."""
+    _check_admin_password(x_admin_password)
+    embroideries = _load_embroideries(include_disabled=True)
+    fabrics = _load_fabrics(include_disabled=True)
+    makhi_colors = _load_makhi_colors(include_disabled=True)
+    sessions = _collect_admin_sessions()
+    cfg = get_config()
+
+    uploads: list[dict[str, Any]] = []
+    for it in embroideries:
+        uploads.append(
+            {
+                "kind": "embroidery",
+                "kind_label": "Embroidery",
+                "id": it["id"],
+                "name": it["name"],
+                "subtitle": it.get("placement_label") or "Collar & Back Paan",
+                "notes": it.get("notes") or "",
+                "image_url": it["image_url"],
+                "enabled": it["enabled"],
+                "uploaded_from": it.get("uploaded_from") or "admin",
+                "created_at": it.get("created_at", 0),
+                "tab": "embroidery",
+            }
+        )
+    for it in fabrics:
+        uploads.append(
+            {
+                "kind": "fabric",
+                "kind_label": "Fabric",
+                "id": it["id"],
+                "name": it["name"],
+                "subtitle": it.get("category_label") or "Full Kurta & Saya",
+                "notes": it.get("notes") or "",
+                "image_url": it["image_url"],
+                "enabled": it["enabled"],
+                "uploaded_from": it.get("uploaded_from") or "admin",
+                "created_at": it.get("created_at", 0),
+                "tab": "fabrics",
+            }
+        )
+    for s in sessions:
+        views_txt = "Front & Back" if s["has_back"] else "Front Only"
+        status_txt = "Dressed Ready" if s["has_dressed"] else "Original Photo Only"
+        uploads.append(
+            {
+                "kind": "session",
+                "kind_label": "Customer Photo",
+                "id": s["session_id"],
+                "name": s["label"],
+                "subtitle": f"{views_txt} · {status_txt}",
+                "notes": f"Fabric: {s['saved_state']['fabric_name']} · Embroidery: {s['saved_state']['embroidery_name']}",
+                "image_url": s["thumb_url"],
+                "enabled": s["has_dressed"],
+                "uploaded_from": "studio",
+                "created_at": s["created_at"],
+                "tab": "sessions",
+            }
+        )
+    master_defs = [
+        ("front", "Master Front Outfit", cfg.get("master_front_url"), cfg.get("master_front_updated_at")),
+        ("back", "Master Back Outfit", cfg.get("master_back_url"), cfg.get("master_back_updated_at")),
+        ("makhi_front", "Makhi Stitch Reference (Front)", cfg.get("makhi_ref_front_url"), cfg.get("makhi_ref_front_updated_at")),
+        ("makhi_back", "Makhi Stitch Reference (Back)", cfg.get("makhi_ref_back_url"), cfg.get("makhi_ref_back_updated_at")),
+    ]
+    for side, title, url, ts in master_defs:
+        if url:
+            uploads.append(
+                {
+                    "kind": "master",
+                    "kind_label": "Master / Ref",
+                    "id": f"master-{side}",
+                    "name": title,
+                    "subtitle": "Base Studio Reference",
+                    "notes": "",
+                    "image_url": url,
+                    "enabled": True,
+                    "uploaded_from": "admin",
+                    "created_at": ts or 0,
+                    "tab": "settings",
+                }
+            )
+
+    uploads.sort(key=lambda x: x.get("created_at") or 0, reverse=True)
+    return {
+        "counts": {
+            "total_uploads": len(uploads),
+            "embroideries": len(embroideries),
+            "embroideries_visible": sum(1 for x in embroideries if x["enabled"]),
+            "fabrics": len(fabrics),
+            "fabrics_visible": sum(1 for x in fabrics if x["enabled"]),
+            "makhi_colors": len(makhi_colors),
+            "makhi_visible": sum(1 for x in makhi_colors if x["enabled"]),
+            "sessions": len(sessions),
+            "sessions_ready": sum(1 for x in sessions if x["has_dressed"]),
+        },
+        "uploads": uploads,
+        "embroideries": embroideries,
+        "fabrics": fabrics,
+        "makhi_colors": makhi_colors,
+        "sessions": sessions,
+        "config": cfg,
+    }
+
+
 @router.post("/api/gemini/session/{session_id}/label")
 def rename_stored_session(session_id: str, label: str = Form(...)):
-    meta = _read_session_meta(session_id)
+    sdir = _session_dir(session_id)
     clean = label.strip()[:60]
     if not clean:
         raise HTTPException(400, "Label cannot be empty.")
+    mf = sdir / "meta.json"
+    if mf.is_file():
+        meta = json.loads(mf.read_text(encoding="utf-8"))
+    else:
+        meta = {
+            "session_id": session_id,
+            "created_at": int(sdir.stat().st_mtime),
+            "status": "ready" if (sdir / "base_front.png").is_file() else "original_only",
+        }
     meta["label"] = clean
     _write_session_meta(session_id, meta)
     return {"ok": True, "label": clean}
@@ -1561,6 +1933,37 @@ async def create_dressed_session(
     if back_im is not None:
         back_im.save(sdir / "original_back.jpg", format="JPEG", quality=93)
 
+    initial_fabric_id = "" if skip_ai_dress else fab_id
+    initial_izar_style = DEFAULT_IZAR_STYLE if skip_ai_dress else izar
+    clean_label = label.strip()[:60] or time.strftime("Customer %d %b · %I:%M %p")
+    created_ts = int(time.time())
+    init_original_urls = {"front": f"/api/gemini/session/{session_id}/image/original_front"}
+    if back_im is not None:
+        init_original_urls["back"] = f"/api/gemini/session/{session_id}/image/original_back"
+    # Persist initial metadata immediately so every customer photo upload is tracked in Admin Panel
+    pending_meta = {
+        "session_id": session_id,
+        "label": clean_label,
+        "status": "processing",
+        "photo_hash": photo_hash,
+        "created_at": created_ts,
+        "model": "local-direct" if skip_ai_dress else _get_model(),
+        "views": ["front", "back"] if back_im is not None else ["front"],
+        "original_urls": init_original_urls,
+        "base_urls": {},
+        "latest_urls": {},
+        "initial_fabric_id": initial_fabric_id,
+        "initial_izar_style": initial_izar_style,
+        "saved_state": {
+            "fabric_id": initial_fabric_id,
+            "izar_style": initial_izar_style,
+            "embroidery_id": "",
+            "makhi_color": "",
+            "makhi_color_name": "Plain White",
+        },
+    }
+    (sdir / "meta.json").write_text(json.dumps(pending_meta, indent=2), encoding="utf-8")
+
     def _prepare_view(view: str, cust_im: Image.Image, ref_im: Optional[Image.Image]):
         if skip_ai_dress:
             dressed = cust_im.copy()
@@ -1605,14 +2008,12 @@ async def create_dressed_session(
             original_urls["back"] = f"/api/gemini/session/{session_id}/image/original_back"
             latest_urls["back"] = base_urls["back"]
 
-        initial_fabric_id = "" if skip_ai_dress else fab_id
-        initial_izar_style = DEFAULT_IZAR_STYLE if skip_ai_dress else izar
-        clean_label = label.strip()[:60] or time.strftime("Customer %d %b · %I:%M %p")
         meta = {
             "session_id": session_id,
             "label": clean_label,
+            "status": "ready",
             "photo_hash": photo_hash,
-            "created_at": int(time.time()),
+            "created_at": created_ts,
             "model": "local-direct" if skip_ai_dress else _get_model(),
             "views": views,
             "anchors": anchors,
@@ -1632,8 +2033,13 @@ async def create_dressed_session(
         (sdir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         return {**meta, "reused": False, "makhi_layers_ready": {v: False for v in views}}
     except HTTPException:
+        pending_meta["status"] = "failed"
+        (sdir / "meta.json").write_text(json.dumps(pending_meta, indent=2), encoding="utf-8")
         raise
     except Exception as e:
+        pending_meta["status"] = "failed"
+        pending_meta["error"] = f"{type(e).__name__}: {str(e)[:220]}"
+        (sdir / "meta.json").write_text(json.dumps(pending_meta, indent=2), encoding="utf-8")
         raise HTTPException(
             502, f"Virtual try-on failed: {type(e).__name__}: {str(e)[:280]}"
         )

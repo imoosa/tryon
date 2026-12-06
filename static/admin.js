@@ -15,12 +15,27 @@ const QUICK_SHADES = [
 
 const state = {
   password: '',
-  activeTab: 'embroidery',
+  activeTab: 'uploads',
+  uploads: [],
   embroideries: [],
   makhiColors: [],
   fabrics: [],
+  sessions: [],
   config: null,
+  counts: null,
+  // Filters
+  allKindFilter: 'all',
+  embStatusFilter: 'all',
   fabricFilter: 'all',
+  fabStatusFilter: 'all',
+  makhiStatusFilter: 'all',
+  sessFilter: 'all',
+  // Per-session preview state { [session_id]: { mode: 'dressed'|'original', side: 'front'|'back' } }
+  sessViewState: {},
+  // Active edit modal target
+  editTarget: null,
+  // In-flight submission locks
+  busy: { emb: false, fab: false, makhi: false, edit: false },
 };
 
 function toast(msg, isErr = false) {
@@ -35,6 +50,41 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
+}
+
+function formatDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (sameDay) return `Today · ${timeStr}`;
+  const dateStr = d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return `${dateStr} · ${timeStr}`;
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function prettyNameFromFile(filename) {
+  const stem = String(filename || '').replace(/\.[^.]+$/, '');
+  return stem.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, c => c.toUpperCase()).slice(0, 80);
+}
+
+function sourceBadgeHtml(src) {
+  const s = (src || 'admin').toLowerCase();
+  if (s === 'studio' || s === 'kiosk') {
+    return '<span class="src-badge studio">↗ From Studio</span>';
+  }
+  if (s === 'seed') {
+    return '<span class="src-badge seed">★ Default</span>';
+  }
+  return '<span class="src-badge admin">⚙ Admin</span>';
 }
 
 async function apiJson(url, opts = {}) {
@@ -60,6 +110,8 @@ async function unlockWith(pw, silent = false) {
     $('admin-workspace').classList.remove('hidden');
     $('btn-refresh-all').classList.remove('hidden');
     $('btn-lock').classList.remove('hidden');
+    $('top-api-pill').classList.remove('hidden');
+    $('sync-time').classList.remove('hidden');
     $('login-err').textContent = '';
     await loadAll();
     if (!silent) toast('Admin panel unlocked');
@@ -84,6 +136,8 @@ $('btn-lock').onclick = () => {
   $('admin-workspace').classList.add('hidden');
   $('btn-refresh-all').classList.add('hidden');
   $('btn-lock').classList.add('hidden');
+  $('top-api-pill').classList.add('hidden');
+  $('sync-time').classList.add('hidden');
   $('lock-screen').classList.remove('hidden');
   toast('Admin panel locked');
 };
@@ -103,28 +157,182 @@ document.querySelectorAll('.nav-tab').forEach(b => {
 document.querySelectorAll('.stat-card').forEach(c => {
   c.onclick = () => switchTab(c.dataset.tabJump);
 });
+document.querySelectorAll('[data-quick-tab]').forEach(b => {
+  b.onclick = () => switchTab(b.dataset.quickTab);
+});
+$('top-api-pill').onclick = () => switchTab('settings');
+
+// ==================== LIGHTBOX ====================
+
+function openLightbox(url, title, subtitle = '', note = '') {
+  if (!url) return;
+  $('lb-img').src = url;
+  $('lb-title').textContent = title || 'Preview';
+  $('lb-sub').textContent = subtitle || '';
+  $('lb-note').textContent = note || '';
+  const dl = $('lb-download');
+  dl.href = url;
+  dl.download = (title || 'asset').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg';
+  $('modal-lightbox').classList.add('open');
+}
+
+$('btn-close-lb').onclick = () => $('modal-lightbox').classList.remove('open');
+$('modal-lightbox').onclick = e => {
+  if (e.target === $('modal-lightbox')) $('modal-lightbox').classList.remove('open');
+};
+
+// ==================== EDIT MODAL ====================
+
+function openEditModal(kind, item) {
+  state.editTarget = { kind, id: item.id || item.session_id, item };
+  const titleMap = {
+    embroidery: 'Edit Embroidery Design',
+    fabric: 'Edit Fabric Swatch',
+    makhi: 'Edit Makhi Thread Color',
+    session: 'Rename Customer Look',
+  };
+  $('edit-modal-title').textContent = titleMap[kind] || 'Edit Item';
+  $('edit-name').value = kind === 'session' ? (item.label || '') : (item.name || '');
+
+  $('edit-placement-wrap').classList.toggle('hidden', kind !== 'embroidery');
+  $('edit-category-wrap').classList.toggle('hidden', kind !== 'fabric');
+  $('edit-hex-wrap').classList.toggle('hidden', kind !== 'makhi');
+  $('edit-notes-wrap').classList.toggle('hidden', kind !== 'embroidery' && kind !== 'fabric');
+  $('edit-enabled-wrap').classList.toggle('hidden', kind === 'session');
+
+  if (kind === 'embroidery') {
+    $('edit-placement').value = item.placement || 'both';
+    $('edit-notes').value = item.notes || '';
+    $('edit-enabled').checked = !!item.enabled;
+  } else if (kind === 'fabric') {
+    $('edit-category').value = item.category || 'saya_kurta';
+    $('edit-notes').value = item.notes || '';
+    $('edit-enabled').checked = !!item.enabled;
+  } else if (kind === 'makhi') {
+    const hx = (item.hex || '#7A3E26').toUpperCase();
+    $('edit-picker').value = hx;
+    $('edit-hex').value = hx;
+    $('edit-enabled').checked = !!item.enabled;
+  }
+  $('modal-edit').classList.add('open');
+  setTimeout(() => $('edit-name').focus(), 40);
+}
+
+function closeEditModal() {
+  $('modal-edit').classList.remove('open');
+  state.editTarget = null;
+}
+
+$('btn-close-edit').onclick = closeEditModal;
+$('btn-cancel-edit').onclick = closeEditModal;
+$('modal-edit').onclick = e => {
+  if (e.target === $('modal-edit')) closeEditModal();
+};
+$('edit-picker').oninput = e => { $('edit-hex').value = e.target.value.toUpperCase(); };
+$('edit-hex').oninput = e => {
+  const v = e.target.value.trim().toUpperCase();
+  if (/^#[0-9A-F]{6}$/.test(v)) $('edit-picker').value = v;
+};
+
+$('form-edit').onsubmit = async e => {
+  e.preventDefault();
+  if (!state.editTarget || state.busy.edit) return;
+  const { kind, id } = state.editTarget;
+  const name = $('edit-name').value.trim();
+  if (!name) return;
+
+  state.busy.edit = true;
+  $('btn-save-edit').disabled = true;
+  $('btn-save-edit').textContent = 'Saving…';
+  try {
+    const fd = new FormData();
+    if (kind === 'session') {
+      fd.append('label', name);
+      await apiJson(`/api/gemini/session/${id}/label`, { method: 'POST', body: fd });
+      toast('Customer look renamed');
+    } else if (kind === 'embroidery') {
+      fd.append('name', name);
+      fd.append('placement', $('edit-placement').value);
+      fd.append('notes', $('edit-notes').value.trim());
+      fd.append('enabled', String($('edit-enabled').checked));
+      await apiJson(`/api/gemini/embroideries/${id}`, { method: 'PATCH', body: fd });
+      toast('Embroidery updated');
+    } else if (kind === 'fabric') {
+      fd.append('name', name);
+      fd.append('category', $('edit-category').value);
+      fd.append('notes', $('edit-notes').value.trim());
+      fd.append('enabled', String($('edit-enabled').checked));
+      await apiJson(`/api/gemini/fabrics/${id}`, { method: 'PATCH', body: fd });
+      toast('Fabric updated');
+    } else if (kind === 'makhi') {
+      const hx = $('edit-hex').value.trim().toUpperCase();
+      if (!/^#[0-9A-F]{6}$/.test(hx)) {
+        toast('Enter a valid hex code like #7A3E26', true);
+        return;
+      }
+      fd.append('name', name);
+      fd.append('hex', hx);
+      fd.append('enabled', String($('edit-enabled').checked));
+      await apiJson(`/api/gemini/makhi-colors/${id}`, { method: 'PATCH', body: fd });
+      toast('Makhi color updated');
+    }
+    closeEditModal();
+    await loadAll();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    state.busy.edit = false;
+    $('btn-save-edit').disabled = false;
+    $('btn-save-edit').textContent = 'Save Changes';
+  }
+};
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeEditModal();
+    $('modal-lightbox').classList.remove('open');
+  }
+});
 
 // ==================== DROPZONE HELPERS ====================
 
-function wireDropzone(zoneId, inputId, previewId) {
+function wireDropzone({ zoneId, inputId, previewId, metaId, infoId, clearBtnId, nameInputId }) {
   const zone = $(zoneId);
   const input = $(inputId);
   const preview = $(previewId);
+  const meta = $(metaId);
+  const info = $(infoId);
+  const clearBtn = $(clearBtnId);
+  const nameInput = nameInputId ? $(nameInputId) : null;
   let prevUrl = null;
 
   function showFile(file) {
-    if (prevUrl) URL.revokeObjectURL(prevUrl);
+    if (prevUrl) {
+      URL.revokeObjectURL(prevUrl);
+      prevUrl = null;
+    }
     if (!file) {
       preview.removeAttribute('src');
       zone.classList.remove('has-img');
+      if (meta) meta.classList.remove('show');
+      if (info) info.textContent = '';
+      input.value = '';
       return;
     }
     prevUrl = URL.createObjectURL(file);
     preview.src = prevUrl;
     zone.classList.add('has-img');
+    if (meta && info) {
+      info.textContent = `${file.name} (${formatBytes(file.size)})`;
+      meta.classList.add('show');
+    }
+    if (nameInput && !nameInput.value.trim()) {
+      nameInput.value = prettyNameFromFile(file.name);
+    }
   }
 
   input.onchange = () => showFile(input.files[0]);
+  if (clearBtn) clearBtn.onclick = () => showFile(null);
   zone.ondragover = e => { e.preventDefault(); zone.classList.add('dragover'); };
   zone.ondragleave = () => zone.classList.remove('dragover');
   zone.ondrop = e => {
@@ -141,71 +349,211 @@ function wireDropzone(zoneId, inputId, previewId) {
   return { clear: () => showFile(null) };
 }
 
-const embDz = wireDropzone('dz-emb', 'emb-file', 'emb-preview');
-const fabDz = wireDropzone('dz-fab', 'fab-file', 'fab-preview');
+const embDz = wireDropzone({
+  zoneId: 'dz-emb',
+  inputId: 'emb-file',
+  previewId: 'emb-preview',
+  metaId: 'dz-emb-meta',
+  infoId: 'dz-emb-info',
+  clearBtnId: 'dz-emb-clear',
+  nameInputId: 'emb-name',
+});
+const fabDz = wireDropzone({
+  zoneId: 'dz-fab',
+  inputId: 'fab-file',
+  previewId: 'fab-preview',
+  metaId: 'dz-fab-meta',
+  infoId: 'dz-fab-info',
+  clearBtnId: 'dz-fab-clear',
+  nameInputId: 'fab-name',
+});
 
 // ==================== STATS & LOAD ALL ====================
 
 function updateStats() {
+  const c = state.counts || {};
+  const totalUploads = c.total_uploads ?? state.uploads.length;
+  const embTotal = state.embroideries.length;
   const embActive = state.embroideries.filter(x => x.enabled).length;
-  const makhiActive = state.makhiColors.filter(x => x.enabled).length;
+  const fabTotal = state.fabrics.length;
   const fabActive = state.fabrics.filter(x => x.enabled).length;
+  const makhiTotal = state.makhiColors.length;
+  const makhiActive = state.makhiColors.filter(x => x.enabled).length;
+  const sessTotal = state.sessions.length;
+  const sessReady = state.sessions.filter(x => x.has_dressed).length;
 
-  $('stat-emb-count').textContent = state.embroideries.length;
+  $('stat-all-count').textContent = totalUploads;
+  $('stat-all-sub').textContent = `${embTotal + fabTotal} catalogue · ${sessTotal} customer`;
+  $('tc-all').textContent = totalUploads;
+
+  $('stat-emb-count').textContent = embTotal;
   $('stat-emb-sub').textContent = `${embActive} visible in studio`;
-  $('tc-emb').textContent = state.embroideries.length;
+  $('tc-emb').textContent = embTotal;
 
-  $('stat-makhi-count').textContent = state.makhiColors.length;
-  $('stat-makhi-sub').textContent = `${makhiActive} visible in studio`;
-  $('tc-makhi').textContent = state.makhiColors.length;
-
-  $('stat-fab-count').textContent = state.fabrics.length;
+  $('stat-fab-count').textContent = fabTotal;
   $('stat-fab-sub').textContent = `${fabActive} visible in studio`;
-  $('tc-fab').textContent = state.fabrics.length;
+  $('tc-fab').textContent = fabTotal;
+
+  $('stat-makhi-count').textContent = makhiTotal;
+  $('stat-makhi-sub').textContent = `${makhiActive} visible in studio`;
+  $('tc-makhi').textContent = makhiTotal;
+
+  $('stat-sess-count').textContent = sessTotal;
+  $('stat-sess-sub').textContent = `${sessReady} dressed ready`;
+  $('tc-sess').textContent = sessTotal;
 
   if (state.config) {
-    $('stat-api-status').textContent = state.config.configured ? 'API Ready' : 'Key Needed';
-    const mf = state.config.has_master_front ? 'Front ✓' : 'Front missing';
-    const mb = state.config.has_master_back ? 'Back ✓' : 'Back optional';
-    $('stat-master-sub').textContent = `${mf} · ${mb}`;
+    const pill = $('top-api-pill');
+    pill.classList.toggle('ok', !!state.config.configured);
+    $('top-api-text').textContent = state.config.configured
+      ? `Gemini Ready · ${state.config.model === 'gemini-3-pro-image' ? 'Pro' : '2.1'}`
+      : 'API Key Needed';
   }
 }
 
-async function loadAll() {
-  const [embData, makhiData, fabData, cfg] = await Promise.all([
-    apiJson('/api/gemini/embroideries?all=true'),
-    apiJson('/api/gemini/makhi-colors?all=true'),
-    apiJson('/api/gemini/fabrics?all=true'),
-    apiJson('/api/gemini/config'),
-  ]);
-  state.embroideries = embData.items || [];
-  state.makhiColors = makhiData.items || [];
-  state.fabrics = fabData.items || [];
-  state.config = cfg;
+async function loadAll(silent = false) {
+  if (!state.password) return;
+  try {
+    const data = await apiJson('/api/gemini/admin/overview');
+    state.counts = data.counts || null;
+    state.uploads = data.uploads || [];
+    state.embroideries = data.embroideries || [];
+    state.fabrics = data.fabrics || [];
+    state.makhiColors = data.makhi_colors || [];
+    state.sessions = data.sessions || [];
+    state.config = data.config || null;
 
-  renderEmbroideries();
-  renderMakhiColors();
-  renderFabrics();
-  renderSettings();
-  updateStats();
+    renderAllUploads();
+    renderEmbroideries();
+    renderFabrics();
+    renderMakhiColors();
+    renderSessions();
+    renderSettings();
+    updateStats();
+
+    const now = new Date();
+    $('sync-time').textContent = `Synced ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  } catch (e) {
+    if (!silent) throw e;
+  }
 }
 
 $('btn-refresh-all').onclick = async () => {
   try {
     await loadAll();
-    toast('Catalogue refreshed');
+    toast('Admin catalogue synced');
   } catch (e) {
     toast(e.message, true);
   }
 };
 
+// Auto-sync whenever user returns from Customer Studio tab!
+window.addEventListener('focus', () => { if (state.password) loadAll(true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.password) loadAll(true);
+});
+
+// ==================== TAB 0: ALL UPLOADS ====================
+
+function renderAllUploads() {
+  const q = ($('search-all').value || '').trim().toLowerCase();
+  const list = state.uploads.filter(it => {
+    const matchKind = state.allKindFilter === 'all' || it.kind === state.allKindFilter;
+    const matchQ = !q
+      || (it.name || '').toLowerCase().includes(q)
+      || (it.subtitle || '').toLowerCase().includes(q)
+      || (it.notes || '').toLowerCase().includes(q)
+      || (it.kind_label || '').toLowerCase().includes(q);
+    return matchKind && matchQ;
+  });
+  const grid = $('grid-all');
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-state"><strong>No uploads match this filter</strong>Upload embroideries, fabrics, or customer photos in Studio or Admin Panel — everything appears here automatically.</div>`;
+    return;
+  }
+  grid.innerHTML = list.map(it => {
+    const mediaCls = it.kind === 'embroidery'
+      ? 'emb-media'
+      : (it.kind === 'fabric' ? 'fabric-media' : 'portrait-media');
+    const statusCls = it.kind === 'session' ? (it.enabled ? 'on' : 'warn') : (it.enabled ? 'on' : 'off');
+    const statusTxt = it.kind === 'session'
+      ? (it.enabled ? 'Dressed' : 'Original')
+      : (it.enabled ? 'Visible' : 'Hidden');
+    return `
+      <div class="item-card ${it.enabled ? '' : 'hidden-item'}">
+        <div class="item-media ${mediaCls}" data-lb-url="${esc(it.image_url)}" data-lb-title="${esc(it.name)}" data-lb-sub="${esc(it.kind_label + ' · ' + it.subtitle)}" data-lb-note="${esc(it.notes || formatDate(it.created_at))}">
+          <img src="${esc(it.image_url)}" alt="${esc(it.name)}" loading="lazy">
+          <span class="status-chip ${statusCls}">${statusTxt}</span>
+          <span class="kind-pill">${esc(it.kind_label)}</span>
+        </div>
+        <div class="item-body">
+          <div class="item-title">${esc(it.name)}</div>
+          <div class="meta-badges">
+            <span class="item-tag">${esc(it.subtitle)}</span>
+            ${sourceBadgeHtml(it.uploaded_from)}
+          </div>
+          ${it.notes ? `<div class="item-note">${esc(it.notes)}</div>` : ''}
+          ${it.created_at ? `<div class="item-time">${esc(formatDate(it.created_at))}</div>` : ''}
+          <div class="item-actions">
+            <button class="btn xs" data-jump-tab="${esc(it.tab)}">Manage →</button>
+            ${it.kind === 'session' && it.enabled ? `<a class="btn xs primary" href="/?session=${esc(it.id)}">Open Studio</a>` : ''}
+            ${it.kind !== 'master' ? `<button class="btn xs danger" data-all-del="${esc(it.kind)}" data-id="${esc(it.id)}" data-name="${esc(it.name)}">Delete</button>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  wireLightboxTriggers(grid);
+  grid.querySelectorAll('[data-jump-tab]').forEach(btn => {
+    btn.onclick = () => switchTab(btn.dataset.jumpTab);
+  });
+  grid.querySelectorAll('[data-all-del]').forEach(btn => {
+    btn.onclick = async () => {
+      const kind = btn.dataset.allDel;
+      const id = btn.dataset.id;
+      const name = btn.dataset.name;
+      if (!confirm(`Delete "${name}"?`)) return;
+      try {
+        if (kind === 'embroidery') await apiJson(`/api/gemini/embroideries/${id}`, { method: 'DELETE' });
+        else if (kind === 'fabric') await apiJson(`/api/gemini/fabrics/${id}`, { method: 'DELETE' });
+        else if (kind === 'session') await apiJson(`/api/gemini/session/${id}`, { method: 'DELETE' });
+        await loadAll();
+        toast(`Deleted "${name}"`);
+      } catch (e) { toast(e.message, true); }
+    };
+  });
+}
+
+$('search-all').oninput = renderAllUploads;
+$('all-filters').querySelectorAll('.fpill').forEach(b => {
+  b.onclick = () => {
+    state.allKindFilter = b.dataset.kind;
+    $('all-filters').querySelectorAll('.fpill').forEach(x => x.classList.toggle('active', x === b));
+    renderAllUploads();
+  };
+});
+
+function wireLightboxTriggers(root) {
+  root.querySelectorAll('[data-lb-url]').forEach(el => {
+    el.onclick = e => {
+      if (e.target.closest('button, a')) return;
+      openLightbox(el.dataset.lbUrl, el.dataset.lbTitle, el.dataset.lbSub, el.dataset.lbNote);
+    };
+  });
+}
+
 // ==================== TAB 1: EMBROIDERY ====================
 
 function renderEmbroideries() {
   const q = ($('search-emb').value || '').trim().toLowerCase();
-  const list = state.embroideries.filter(it =>
-    !q || it.name.toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q)
-  );
+  const list = state.embroideries.filter(it => {
+    const matchStatus = state.embStatusFilter === 'all'
+      || (state.embStatusFilter === 'visible' && it.enabled)
+      || (state.embStatusFilter === 'hidden' && !it.enabled);
+    const matchQ = !q || it.name.toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q);
+    return matchStatus && matchQ;
+  });
   const grid = $('grid-emb');
   if (!list.length) {
     grid.innerHTML = `<div class="empty-state"><strong>No embroidery designs found</strong>Upload a collar strip or back Paan embroidery image on the left.</div>`;
@@ -213,19 +561,24 @@ function renderEmbroideries() {
   }
   grid.innerHTML = list.map(it => `
     <div class="item-card ${it.enabled ? '' : 'hidden-item'}">
-      <div class="item-media emb-media">
+      <div class="item-media emb-media" data-lb-url="${esc(it.image_url)}" data-lb-title="${esc(it.name)}" data-lb-sub="${esc(it.placement_label || 'Collar & Back Paan')}" data-lb-note="${esc(it.notes || formatDate(it.created_at))}">
         <img src="${esc(it.image_url)}" alt="${esc(it.name)}" loading="lazy">
         <span class="status-chip ${it.enabled ? 'on' : 'off'}">${it.enabled ? 'Visible' : 'Hidden'}</span>
       </div>
       <div class="item-body">
         <div class="item-title">${esc(it.name)}</div>
-        <span class="item-tag">${esc(it.placement_label || 'Collar & Back Paan')}</span>
+        <div class="meta-badges">
+          <span class="item-tag">${esc(it.placement_label || 'Collar & Back Paan')}</span>
+          ${sourceBadgeHtml(it.uploaded_from)}
+        </div>
         ${it.notes ? `<div class="item-note">${esc(it.notes)}</div>` : ''}
+        ${it.created_at ? `<div class="item-time">${esc(formatDate(it.created_at))}</div>` : ''}
         <div class="item-actions">
-          <button class="btn sm" data-act="toggle-emb" data-id="${esc(it.id)}" data-next="${!it.enabled}">
+          <button class="btn xs" data-act="edit-emb" data-id="${esc(it.id)}">Edit</button>
+          <button class="btn xs" data-act="toggle-emb" data-id="${esc(it.id)}" data-next="${!it.enabled}">
             ${it.enabled ? 'Hide' : 'Show'}
           </button>
-          <button class="btn sm danger" data-act="del-emb" data-id="${esc(it.id)}" data-name="${esc(it.name)}">
+          <button class="btn xs danger" data-act="del-emb" data-id="${esc(it.id)}" data-name="${esc(it.name)}">
             Delete
           </button>
         </div>
@@ -233,6 +586,13 @@ function renderEmbroideries() {
     </div>
   `).join('');
 
+  wireLightboxTriggers(grid);
+  grid.querySelectorAll('[data-act="edit-emb"]').forEach(btn => {
+    btn.onclick = () => {
+      const item = state.embroideries.find(x => x.id === btn.dataset.id);
+      if (item) openEditModal('embroidery', item);
+    };
+  });
   grid.querySelectorAll('[data-act="toggle-emb"]').forEach(btn => {
     btn.onclick = async () => {
       const fd = new FormData();
@@ -257,9 +617,17 @@ function renderEmbroideries() {
 }
 
 $('search-emb').oninput = renderEmbroideries;
+$('emb-status-filters').querySelectorAll('.fpill').forEach(b => {
+  b.onclick = () => {
+    state.embStatusFilter = b.dataset.status;
+    $('emb-status-filters').querySelectorAll('.fpill').forEach(x => x.classList.toggle('active', x === b));
+    renderEmbroideries();
+  };
+});
 
 $('form-emb').onsubmit = async e => {
   e.preventDefault();
+  if (state.busy.emb) return;
   const file = $('emb-file').files[0];
   const name = $('emb-name').value.trim();
   if (!file || !name) return;
@@ -268,8 +636,10 @@ $('form-emb').onsubmit = async e => {
   fd.append('name', name);
   fd.append('placement', $('emb-placement').value);
   fd.append('notes', $('emb-notes').value.trim());
+  fd.append('source', 'admin');
   fd.append('image', file);
 
+  state.busy.emb = true;
   $('btn-emb-submit').disabled = true;
   $('btn-emb-submit').textContent = 'Uploading…';
   try {
@@ -281,12 +651,135 @@ $('form-emb').onsubmit = async e => {
   } catch (err) {
     toast(err.message, true);
   } finally {
+    state.busy.emb = false;
     $('btn-emb-submit').disabled = false;
     $('btn-emb-submit').textContent = '＋ Upload Embroidery Design';
   }
 };
 
-// ==================== TAB 2: MAKHI COLORS ====================
+// ==================== TAB 2: FABRICS ====================
+
+function renderFabrics() {
+  const q = ($('search-fab').value || '').trim().toLowerCase();
+  const list = state.fabrics.filter(it => {
+    const matchCat = state.fabricFilter === 'all' || it.category === state.fabricFilter;
+    const matchStatus = state.fabStatusFilter === 'all'
+      || (state.fabStatusFilter === 'visible' && it.enabled)
+      || (state.fabStatusFilter === 'hidden' && !it.enabled);
+    const matchQ = !q || it.name.toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q);
+    return matchCat && matchStatus && matchQ;
+  });
+  const grid = $('grid-fab');
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-state"><strong>No fabrics found</strong>Upload cotton, lawn, or linen swatch photos on the left so customers can try different fabrics.</div>`;
+    return;
+  }
+  grid.innerHTML = list.map(it => `
+    <div class="item-card ${it.enabled ? '' : 'hidden-item'}">
+      <div class="item-media fabric-media" data-lb-url="${esc(it.image_url)}" data-lb-title="${esc(it.name)}" data-lb-sub="${esc(it.category_label || 'Full Kurta & Saya')}" data-lb-note="${esc(it.notes || formatDate(it.created_at))}">
+        <img src="${esc(it.image_url)}" alt="${esc(it.name)}" loading="lazy">
+        <span class="status-chip ${it.enabled ? 'on' : 'off'}">${it.enabled ? 'Visible' : 'Hidden'}</span>
+      </div>
+      <div class="item-body">
+        <div class="item-title">${esc(it.name)}</div>
+        <div class="meta-badges">
+          <span class="item-tag">${esc(it.category_label || 'Full Kurta & Saya')}</span>
+          ${sourceBadgeHtml(it.uploaded_from)}
+        </div>
+        ${it.notes ? `<div class="item-note">${esc(it.notes)}</div>` : ''}
+        ${it.created_at ? `<div class="item-time">${esc(formatDate(it.created_at))}</div>` : ''}
+        <div class="item-actions">
+          <button class="btn xs" data-act="edit-fab" data-id="${esc(it.id)}">Edit</button>
+          <button class="btn xs" data-act="toggle-fab" data-id="${esc(it.id)}" data-next="${!it.enabled}">
+            ${it.enabled ? 'Hide' : 'Show'}
+          </button>
+          <button class="btn xs danger" data-act="del-fab" data-id="${esc(it.id)}" data-name="${esc(it.name)}">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  wireLightboxTriggers(grid);
+  grid.querySelectorAll('[data-act="edit-fab"]').forEach(btn => {
+    btn.onclick = () => {
+      const item = state.fabrics.find(x => x.id === btn.dataset.id);
+      if (item) openEditModal('fabric', item);
+    };
+  });
+  grid.querySelectorAll('[data-act="toggle-fab"]').forEach(btn => {
+    btn.onclick = async () => {
+      const fd = new FormData();
+      fd.append('enabled', btn.dataset.next);
+      try {
+        await apiJson(`/api/gemini/fabrics/${btn.dataset.id}`, { method: 'PATCH', body: fd });
+        await loadAll();
+        toast(btn.dataset.next === 'true' ? 'Fabric visible in Studio' : 'Fabric hidden from Studio');
+      } catch (e) { toast(e.message, true); }
+    };
+  });
+  grid.querySelectorAll('[data-act="del-fab"]').forEach(btn => {
+    btn.onclick = async () => {
+      if (!confirm(`Delete fabric "${btn.dataset.name}"?`)) return;
+      try {
+        await apiJson(`/api/gemini/fabrics/${btn.dataset.id}`, { method: 'DELETE' });
+        await loadAll();
+        toast('Fabric deleted');
+      } catch (e) { toast(e.message, true); }
+    };
+  });
+}
+
+$('search-fab').oninput = renderFabrics;
+$('fab-filters').querySelectorAll('.fpill').forEach(b => {
+  b.onclick = () => {
+    state.fabricFilter = b.dataset.cat;
+    $('fab-filters').querySelectorAll('.fpill').forEach(x => x.classList.toggle('active', x === b));
+    renderFabrics();
+  };
+});
+$('fab-status-filters').querySelectorAll('.fpill').forEach(b => {
+  b.onclick = () => {
+    state.fabStatusFilter = b.dataset.status;
+    $('fab-status-filters').querySelectorAll('.fpill').forEach(x => x.classList.toggle('active', x === b));
+    renderFabrics();
+  };
+});
+
+$('form-fab').onsubmit = async e => {
+  e.preventDefault();
+  if (state.busy.fab) return;
+  const file = $('fab-file').files[0];
+  const name = $('fab-name').value.trim();
+  if (!file || !name) return;
+
+  const fd = new FormData();
+  fd.append('name', name);
+  fd.append('category', $('fab-cat').value);
+  fd.append('notes', $('fab-notes').value.trim());
+  fd.append('source', 'admin');
+  fd.append('image', file);
+
+  state.busy.fab = true;
+  $('btn-fab-submit').disabled = true;
+  $('btn-fab-submit').textContent = 'Uploading…';
+  try {
+    const res = await apiJson('/api/gemini/fabrics', { method: 'POST', body: fd });
+    $('form-fab').reset();
+    fabDz.clear();
+    await loadAll();
+    toast(`Uploaded fabric "${res.item.name}"`);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    state.busy.fab = false;
+    $('btn-fab-submit').disabled = false;
+    $('btn-fab-submit').textContent = '＋ Upload Fabric Swatch';
+  }
+};
+
+// ==================== TAB 3: MAKHI COLORS ====================
 
 function updateMakhiPreview(hex, name) {
   const cleanHex = /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex.toUpperCase() : '#7A3E26';
@@ -326,12 +819,16 @@ $('makhi-quick-dots').querySelectorAll('.qdot').forEach(b => {
 
 function renderMakhiColors() {
   const q = ($('search-makhi').value || '').trim().toLowerCase();
-  const list = state.makhiColors.filter(it =>
-    !q || it.name.toLowerCase().includes(q) || it.hex.toLowerCase().includes(q)
-  );
+  const list = state.makhiColors.filter(it => {
+    const matchStatus = state.makhiStatusFilter === 'all'
+      || (state.makhiStatusFilter === 'visible' && it.enabled)
+      || (state.makhiStatusFilter === 'hidden' && !it.enabled);
+    const matchQ = !q || it.name.toLowerCase().includes(q) || it.hex.toLowerCase().includes(q);
+    return matchStatus && matchQ;
+  });
   const grid = $('grid-makhi');
   if (!list.length) {
-    grid.innerHTML = `<div class="empty-state"><strong>No Makhi colors yet</strong>Add a Makhi thread color on the left or click Restore Defaults.</div>`;
+    grid.innerHTML = `<div class="empty-state"><strong>No Makhi colors found</strong>Add a Makhi thread color on the left or click Restore Defaults.</div>`;
     return;
   }
   grid.innerHTML = list.map(it => `
@@ -347,16 +844,23 @@ function renderMakhiColors() {
         <div class="makhi-mini-line" style="background:repeating-linear-gradient(90deg,${esc(it.hex)} 0px,${esc(it.hex)} 7px,rgba(255,255,255,0.28) 7px,rgba(255,255,255,0.28) 9px)"></div>
       </div>
       <div class="item-actions" style="padding-top:2px">
-        <button class="btn sm" data-act="toggle-makhi" data-id="${esc(it.id)}" data-next="${!it.enabled}">
+        <button class="btn xs" data-act="edit-makhi" data-id="${esc(it.id)}">Edit</button>
+        <button class="btn xs" data-act="toggle-makhi" data-id="${esc(it.id)}" data-next="${!it.enabled}">
           ${it.enabled ? 'Hide' : 'Show'}
         </button>
-        <button class="btn sm danger" data-act="del-makhi" data-id="${esc(it.id)}" data-name="${esc(it.name)}">
+        <button class="btn xs danger" data-act="del-makhi" data-id="${esc(it.id)}" data-name="${esc(it.name)}">
           Delete
         </button>
       </div>
     </div>
   `).join('');
 
+  grid.querySelectorAll('[data-act="edit-makhi"]').forEach(btn => {
+    btn.onclick = () => {
+      const item = state.makhiColors.find(x => x.id === btn.dataset.id);
+      if (item) openEditModal('makhi', item);
+    };
+  });
   grid.querySelectorAll('[data-act="toggle-makhi"]').forEach(btn => {
     btn.onclick = async () => {
       const fd = new FormData();
@@ -381,9 +885,17 @@ function renderMakhiColors() {
 }
 
 $('search-makhi').oninput = renderMakhiColors;
+$('makhi-status-filters').querySelectorAll('.fpill').forEach(b => {
+  b.onclick = () => {
+    state.makhiStatusFilter = b.dataset.status;
+    $('makhi-status-filters').querySelectorAll('.fpill').forEach(x => x.classList.toggle('active', x === b));
+    renderMakhiColors();
+  };
+});
 
 $('form-makhi').onsubmit = async e => {
   e.preventDefault();
+  if (state.busy.makhi) return;
   const name = $('makhi-name').value.trim();
   const hex = $('makhi-hex').value.trim().toUpperCase();
   if (!name || !/^#[0-9A-F]{6}$/.test(hex)) {
@@ -393,15 +905,18 @@ $('form-makhi').onsubmit = async e => {
   const fd = new FormData();
   fd.append('name', name);
   fd.append('hex', hex);
+  fd.append('source', 'admin');
+  state.busy.makhi = true;
   $('btn-makhi-submit').disabled = true;
   try {
     const res = await apiJson('/api/gemini/makhi-colors', { method: 'POST', body: fd });
     $('makhi-name').value = '';
     await loadAll();
-    toast(`Added Makhi color "${res.item.name}"`);
+    toast(res.duplicate ? `Makhi color "${res.item.name}" is already in palette` : `Added Makhi color "${res.item.name}"`);
   } catch (err) {
     toast(err.message, true);
   } finally {
+    state.busy.makhi = false;
     $('btn-makhi-submit').disabled = false;
   }
 };
@@ -415,103 +930,150 @@ $('btn-reset-makhi').onclick = async () => {
   } catch (e) { toast(e.message, true); }
 };
 
-// ==================== TAB 3: FABRICS ====================
+// ==================== TAB 4: CUSTOMER UPLOADS & LOOKS ====================
 
-function renderFabrics() {
-  const q = ($('search-fab').value || '').trim().toLowerCase();
-  const list = state.fabrics.filter(it => {
-    const matchCat = state.fabricFilter === 'all' || it.category === state.fabricFilter;
-    const matchQ = !q || it.name.toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q);
-    return matchCat && matchQ;
+function getSessionPreviewUrl(s) {
+  const vs = state.sessViewState[s.session_id] || {
+    mode: s.has_dressed ? 'dressed' : 'original',
+    side: 'front',
+  };
+  const side = (vs.side === 'back' && s.has_back) ? 'back' : 'front';
+  const mode = (vs.mode === 'dressed' && s.has_dressed) ? 'dressed' : 'original';
+  if (mode === 'dressed') {
+    return (s.latest_urls && s.latest_urls[side]) || (s.base_urls && s.base_urls[side]) || s.thumb_url;
+  }
+  return (s.original_urls && s.original_urls[side]) || s.thumb_url;
+}
+
+function renderSessions() {
+  const q = ($('search-sess').value || '').trim().toLowerCase();
+  const list = state.sessions.filter(s => {
+    const matchF = state.sessFilter === 'all'
+      || (state.sessFilter === 'ready' && s.has_dressed)
+      || (state.sessFilter === 'incomplete' && !s.has_dressed);
+    const st = s.saved_state || {};
+    const matchQ = !q
+      || (s.label || '').toLowerCase().includes(q)
+      || (st.fabric_name || '').toLowerCase().includes(q)
+      || (st.embroidery_name || '').toLowerCase().includes(q)
+      || (st.makhi_color_name || '').toLowerCase().includes(q);
+    return matchF && matchQ;
   });
-  const grid = $('grid-fab');
+  const grid = $('grid-sess');
   if (!list.length) {
-    grid.innerHTML = `<div class="empty-state"><strong>No fabrics uploaded yet</strong>Upload cotton, lawn, or linen swatch photos on the left so customers can try different fabrics.</div>`;
+    grid.innerHTML = `<div class="empty-state"><strong>No customer photos uploaded yet</strong>Whenever a customer uploads or captures Front/Back photos in the Customer Studio, they appear right here.</div>`;
     return;
   }
-  grid.innerHTML = list.map(it => `
-    <div class="item-card ${it.enabled ? '' : 'hidden-item'}">
-      <div class="item-media fabric-media">
-        <img src="${esc(it.image_url)}" alt="${esc(it.name)}" loading="lazy">
-        <span class="status-chip ${it.enabled ? 'on' : 'off'}">${it.enabled ? 'Visible' : 'Hidden'}</span>
-      </div>
-      <div class="item-body">
-        <div class="item-title">${esc(it.name)}</div>
-        <span class="item-tag">${esc(it.category_label || 'Full Kurta & Saya')}</span>
-        ${it.notes ? `<div class="item-note">${esc(it.notes)}</div>` : ''}
-        <div class="item-actions">
-          <button class="btn sm" data-act="toggle-fab" data-id="${esc(it.id)}" data-next="${!it.enabled}">
-            ${it.enabled ? 'Hide' : 'Show'}
-          </button>
-          <button class="btn sm danger" data-act="del-fab" data-id="${esc(it.id)}" data-name="${esc(it.name)}">
-            Delete
-          </button>
+  grid.innerHTML = list.map(s => {
+    const vs = state.sessViewState[s.session_id] || {
+      mode: s.has_dressed ? 'dressed' : 'original',
+      side: 'front',
+    };
+    const activeUrl = getSessionPreviewUrl(s);
+    const st = s.saved_state || {};
+    const viewsTxt = s.has_back ? 'Front + Back' : 'Front Only';
+    return `
+      <div class="item-card">
+        <div class="item-media portrait-media" data-lb-url="${esc(activeUrl)}" data-lb-title="${esc(s.label)}" data-lb-sub="${esc(viewsTxt + ' · ' + (s.has_dressed ? 'Dressed Look' : 'Original Photo'))}" data-lb-note="${esc(formatDate(s.created_at))}">
+          <img src="${esc(activeUrl)}" alt="${esc(s.label)}" loading="lazy">
+          <span class="status-chip ${s.has_dressed ? 'on' : 'warn'}">${s.has_dressed ? 'Dressed Ready' : 'Original Only'}</span>
+          <span class="kind-pill">${esc(viewsTxt)}</span>
+          <div class="session-view-bar">
+            ${s.has_dressed ? `<button type="button" class="sview-pill ${vs.mode === 'dressed' ? 'active' : ''}" data-sview="${esc(s.session_id)}" data-mode="dressed">Dressed</button>` : ''}
+            ${s.original_urls && s.original_urls.front ? `<button type="button" class="sview-pill ${vs.mode === 'original' ? 'active' : ''}" data-sview="${esc(s.session_id)}" data-mode="original">Original</button>` : ''}
+            ${s.has_back ? `<button type="button" class="sview-pill ${vs.side === 'front' ? 'active' : ''}" data-sside="${esc(s.session_id)}" data-side="front">Front</button><button type="button" class="sview-pill ${vs.side === 'back' ? 'active' : ''}" data-sside="${esc(s.session_id)}" data-side="back">Back</button>` : ''}
+          </div>
+        </div>
+        <div class="item-body">
+          <div class="item-title">${esc(s.label)}</div>
+          <div class="meta-badges">
+            ${sourceBadgeHtml('studio')}
+            ${s.render_count ? `<span class="item-tag">${s.render_count} render${s.render_count === 1 ? '' : 's'}</span>` : ''}
+          </div>
+          <div class="session-specs">
+            <span>Fabric: <strong>${esc(st.fabric_name || 'Default White')}</strong></span>
+            <span>Emb: <strong>${esc(st.embroidery_name || 'None')}</strong></span>
+            <span>Makhi: <strong>${esc(st.makhi_color_name || 'Plain White')}</strong></span>
+            <span>Bottom: <strong>${esc(st.izar_label || 'Keep My Pants')}</strong></span>
+          </div>
+          ${s.error ? `<div class="item-note" style="color:#ffb8b5">Note: ${esc(s.error)}</div>` : ''}
+          ${s.created_at ? `<div class="item-time">${esc(formatDate(s.created_at))}</div>` : ''}
+          <div class="item-actions">
+            ${s.has_dressed ? `<a class="btn xs primary" href="/?session=${esc(s.session_id)}">Open in Studio</a>` : ''}
+            <button class="btn xs" data-act="rename-sess" data-id="${esc(s.session_id)}">Rename</button>
+            <a class="btn xs" href="${esc(activeUrl)}" download="${esc(s.label.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}.png">⬇ Save</a>
+            <button class="btn xs danger" data-act="del-sess" data-id="${esc(s.session_id)}" data-name="${esc(s.label)}">Delete</button>
+          </div>
         </div>
       </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
-  grid.querySelectorAll('[data-act="toggle-fab"]').forEach(btn => {
-    btn.onclick = async () => {
-      const fd = new FormData();
-      fd.append('enabled', btn.dataset.next);
-      try {
-        await apiJson(`/api/gemini/fabrics/${btn.dataset.id}`, { method: 'PATCH', body: fd });
-        await loadAll();
-        toast(btn.dataset.next === 'true' ? 'Fabric visible in Studio' : 'Fabric hidden from Studio');
-      } catch (e) { toast(e.message, true); }
+  wireLightboxTriggers(grid);
+  grid.querySelectorAll('[data-sview]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const sid = btn.dataset.sview;
+      const cur = state.sessViewState[sid] || { mode: 'dressed', side: 'front' };
+      state.sessViewState[sid] = { ...cur, mode: btn.dataset.mode };
+      renderSessions();
     };
   });
-  grid.querySelectorAll('[data-act="del-fab"]').forEach(btn => {
+  grid.querySelectorAll('[data-sside]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const sid = btn.dataset.sside;
+      const s = state.sessions.find(x => x.session_id === sid);
+      const cur = state.sessViewState[sid] || { mode: s?.has_dressed ? 'dressed' : 'original', side: 'front' };
+      state.sessViewState[sid] = { ...cur, side: btn.dataset.side };
+      renderSessions();
+    };
+  });
+  grid.querySelectorAll('[data-act="rename-sess"]').forEach(btn => {
+    btn.onclick = () => {
+      const s = state.sessions.find(x => x.session_id === btn.dataset.id);
+      if (s) openEditModal('session', s);
+    };
+  });
+  grid.querySelectorAll('[data-act="del-sess"]').forEach(btn => {
     btn.onclick = async () => {
-      if (!confirm(`Delete fabric "${btn.dataset.name}"?`)) return;
+      if (!confirm(`Delete customer upload "${btn.dataset.name}" and all its renders?`)) return;
       try {
-        await apiJson(`/api/gemini/fabrics/${btn.dataset.id}`, { method: 'DELETE' });
+        await apiJson(`/api/gemini/session/${btn.dataset.id}`, { method: 'DELETE' });
         await loadAll();
-        toast('Fabric deleted');
+        toast('Customer upload deleted');
       } catch (e) { toast(e.message, true); }
     };
   });
 }
 
-$('search-fab').oninput = renderFabrics;
-$('fab-filters').querySelectorAll('.fpill').forEach(b => {
+$('search-sess').oninput = renderSessions;
+$('sess-filters').querySelectorAll('.fpill').forEach(b => {
   b.onclick = () => {
-    state.fabricFilter = b.dataset.cat;
-    $('fab-filters').querySelectorAll('.fpill').forEach(x => x.classList.toggle('active', x === b));
-    renderFabrics();
+    state.sessFilter = b.dataset.filter;
+    $('sess-filters').querySelectorAll('.fpill').forEach(x => x.classList.toggle('active', x === b));
+    renderSessions();
   };
 });
 
-$('form-fab').onsubmit = async e => {
-  e.preventDefault();
-  const file = $('fab-file').files[0];
-  const name = $('fab-name').value.trim();
-  if (!file || !name) return;
+// ==================== TAB 5: MASTER OUTFIT, MAKHI REFS & API ====================
 
-  const fd = new FormData();
-  fd.append('name', name);
-  fd.append('category', $('fab-cat').value);
-  fd.append('notes', $('fab-notes').value.trim());
-  fd.append('image', file);
-
-  $('btn-fab-submit').disabled = true;
-  $('btn-fab-submit').textContent = 'Uploading…';
-  try {
-    const res = await apiJson('/api/gemini/fabrics', { method: 'POST', body: fd });
-    $('form-fab').reset();
-    fabDz.clear();
-    await loadAll();
-    toast(`Uploaded fabric "${res.item.name}"`);
-  } catch (err) {
-    toast(err.message, true);
-  } finally {
-    $('btn-fab-submit').disabled = false;
-    $('btn-fab-submit').textContent = '＋ Upload Fabric Swatch';
+function setMasterSlotImg(imgId, emptyId, delBtnId, url) {
+  const img = $(imgId);
+  const empty = $(emptyId);
+  const delBtn = delBtnId ? $(delBtnId) : null;
+  if (url) {
+    img.src = url;
+    img.classList.add('has');
+    if (empty) empty.classList.add('hidden');
+    if (delBtn) delBtn.classList.remove('hidden');
+  } else {
+    img.removeAttribute('src');
+    img.classList.remove('has');
+    if (empty) empty.classList.remove('hidden');
+    if (delBtn) delBtn.classList.add('hidden');
   }
-};
-
-// ==================== TAB 4: MASTER OUTFIT & API ====================
+}
 
 function renderSettings() {
   const cfg = state.config;
@@ -531,12 +1093,26 @@ function renderSettings() {
   sel.value = cfg.model;
   $('adm-size').value = cfg.image_size || '1K';
 
-  if (cfg.master_front_url) $('adm-master-front').src = cfg.master_front_url;
-  else $('adm-master-front').removeAttribute('src');
-
-  if (cfg.master_back_url) $('adm-master-back').src = cfg.master_back_url;
-  else $('adm-master-back').removeAttribute('src');
+  setMasterSlotImg('adm-master-front', 'empty-master-front', null, cfg.master_front_url);
+  setMasterSlotImg('adm-master-back', 'empty-master-back', 'btn-del-master-back', cfg.master_back_url);
+  setMasterSlotImg('adm-makhi-front', 'empty-makhi-front', 'btn-del-makhi-front', cfg.makhi_ref_front_url);
+  setMasterSlotImg('adm-makhi-back', 'empty-makhi-back', 'btn-del-makhi-back', cfg.makhi_ref_back_url);
 }
+
+document.querySelectorAll('[data-lb-slot]').forEach(wrap => {
+  wrap.onclick = () => {
+    const cfg = state.config;
+    if (!cfg) return;
+    const map = {
+      front: ['Master Front Outfit', cfg.master_front_url],
+      back: ['Master Back Outfit', cfg.master_back_url],
+      makhi_front: ['Makhi Front Stitch Reference', cfg.makhi_ref_front_url],
+      makhi_back: ['Makhi Back Stitch Reference', cfg.makhi_ref_back_url],
+    };
+    const [title, url] = map[wrap.dataset.lbSlot] || [];
+    if (url) openLightbox(url, title, 'Studio Master Reference');
+  };
+});
 
 $('btn-adm-toggle-key').onclick = () => {
   const inp = $('adm-api-key');
@@ -595,7 +1171,18 @@ async function uploadMaster(side, file) {
   try {
     await apiJson('/api/gemini/master-outfit', { method: 'POST', body: fd });
     await loadAll();
-    toast(`Master ${side} outfit updated`);
+    toast('Reference image updated');
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function deleteMaster(side, label) {
+  if (!confirm(`Remove ${label}?`)) return;
+  try {
+    await apiJson(`/api/gemini/master-outfit/${side}`, { method: 'DELETE' });
+    await loadAll();
+    toast(`${label} removed`);
   } catch (e) {
     toast(e.message, true);
   }
@@ -603,8 +1190,17 @@ async function uploadMaster(side, file) {
 
 $('btn-adm-master-front').onclick = () => $('file-adm-master-front').click();
 $('btn-adm-master-back').onclick = () => $('file-adm-master-back').click();
+$('btn-adm-makhi-front').onclick = () => $('file-adm-makhi-front').click();
+$('btn-adm-makhi-back').onclick = () => $('file-adm-makhi-back').click();
+
 $('file-adm-master-front').onchange = e => { uploadMaster('front', e.target.files[0]); e.target.value = ''; };
 $('file-adm-master-back').onchange = e => { uploadMaster('back', e.target.files[0]); e.target.value = ''; };
+$('file-adm-makhi-front').onchange = e => { uploadMaster('makhi_front', e.target.files[0]); e.target.value = ''; };
+$('file-adm-makhi-back').onchange = e => { uploadMaster('makhi_back', e.target.files[0]); e.target.value = ''; };
+
+$('btn-del-master-back').onclick = () => deleteMaster('back', 'Master Back Outfit');
+$('btn-del-makhi-front').onclick = () => deleteMaster('makhi_front', 'Makhi Front Reference');
+$('btn-del-makhi-back').onclick = () => deleteMaster('makhi_back', 'Makhi Back Reference');
 
 // ==================== AUTO-UNLOCK IF SESSION ACTIVE ====================
 
