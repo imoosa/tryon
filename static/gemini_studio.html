@@ -170,12 +170,84 @@
     display: grid;
     grid-template-columns: 1.15fr 1fr;
     gap: 20px;
-    padding: 18px 24px;
+    padding: 16px 20px;
     width: 100%;
     height: 100%;
     min-height: 0;
-    max-width: 1480px;
-    margin: 0 auto;
+  }
+  .outfit-mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .outfit-mode-btn {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1.5px solid var(--border);
+    color: var(--ink);
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    transition: 0.15s ease;
+  }
+  .outfit-mode-btn:hover { border-color: var(--accent); }
+  .outfit-mode-btn.selected {
+    border-color: var(--accent);
+    background: #eff7f4;
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .outfit-mode-btn .om-ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--surface-2);
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .outfit-mode-btn.selected .om-ico { background: var(--accent-soft); }
+  .outfit-mode-btn strong { display: block; font-size: 13px; color: var(--ink); line-height: 1.2; }
+  .outfit-mode-btn small { display: block; font-size: 11px; color: var(--muted); line-height: 1.25; }
+
+  .studio-outfit-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--surface-3);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .studio-om-btn {
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1.5px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: 0.15s ease;
+  }
+  .studio-om-btn:hover { border-color: var(--accent); color: var(--ink); }
+  .studio-om-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+  .izar-fab-divider {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
   }
   .panel {
     background: var(--surface);
@@ -1779,11 +1851,37 @@
           </div>
         </div>
 
+        <!-- Select Outfit Mode: Full Kurta & Saya vs Kurta Only -->
+        <div class="capture-fabric-box" id="capture-outfit-box">
+          <div class="capture-fabric-head">
+            <div class="title-grp">
+              <strong>👔 Outfit Type</strong>
+              <span class="badge ready" id="capture-outfit-badge">Kurta &amp; Saya</span>
+            </div>
+          </div>
+          <div class="outfit-mode-switch" id="capture-outfit-switch">
+            <button type="button" class="outfit-mode-btn selected" data-mode="kurta_saya">
+              <span class="om-ico">🧥</span>
+              <div>
+                <strong>Kurta &amp; Saya</strong>
+                <small>Full Set (Inner Kurta + Saya)</small>
+              </div>
+            </button>
+            <button type="button" class="outfit-mode-btn" data-mode="kurta_only">
+              <span class="om-ico">👕</span>
+              <div>
+                <strong>Kurta Only</strong>
+                <small>Kurta + Fabric, Emb &amp; Makhi</small>
+              </div>
+            </button>
+          </div>
+        </div>
+
         <!-- Select Fabric at Capture / Upload Time -->
         <div class="capture-fabric-box" id="capture-fabric-box">
           <div class="capture-fabric-head">
             <div class="title-grp">
-              <strong>🧵 Select Fabric</strong>
+              <strong id="capture-fabric-title">🧵 Select Kurta / Saya Fabric</strong>
               <span class="badge ready" id="capture-fabric-badge">Default White</span>
             </div>
             <div class="actions">
@@ -1799,6 +1897,7 @@
                 <option value="saya_kurta">Full Kurta &amp; Saya</option>
                 <option value="saya">Saya Only</option>
                 <option value="kurta">Kurta Only</option>
+                <option value="izar">Izar / Lower Bottom</option>
               </select>
               <input class="field" type="text" id="cap-fab-notes" placeholder="Weave / pattern note (optional)" maxlength="120">
             </div>
@@ -1813,14 +1912,15 @@
               <button type="button" class="cat-pill" data-cat="saya_kurta">Full Set</button>
               <button type="button" class="cat-pill" data-cat="saya">Saya</button>
               <button type="button" class="cat-pill" data-cat="kurta">Kurta</button>
+              <button type="button" class="cat-pill" data-cat="izar">Izar</button>
             </div>
           </div>
 
           <div class="fabric-strip" id="capture-fabric-strip"></div>
-          <small style="color:var(--muted);font-size:11.5px">Tailored onto your Kurta Saya during dress-up — you can also change fabric anytime afterwards in the Studio.</small>
+          <small style="color:var(--muted);font-size:11.5px">Tailored onto your outfit during dress-up — you can also switch Kurta Only / Full Set &amp; fabric anytime in the Studio.</small>
         </div>
 
-        <!-- Select Lower Bottom / Izar Style at Capture / Upload Time -->
+        <!-- Select Lower Bottom / Izar Style & Izar Fabric at Capture / Upload Time -->
         <div class="capture-fabric-box" id="capture-izar-box">
           <div class="capture-fabric-head">
             <div class="title-grp">
@@ -1830,6 +1930,25 @@
           </div>
           <div class="izar-pills" id="capture-izar-pills"></div>
           <small id="capture-izar-desc" style="color:var(--muted);font-size:11.5px">Keep your own jeans or trousers visible below the Kurta Saya (same on Front &amp; Back). Can also be changed afterwards.</small>
+
+          <div class="izar-fab-divider">
+            <div class="capture-fabric-head">
+              <div class="title-grp">
+                <strong>🧵 Izar / Bottom Fabric</strong>
+                <span class="badge" id="capture-izar-fab-badge">Matching Cotton</span>
+              </div>
+              <div class="actions">
+                <button class="btn sm" type="button" id="btn-cap-izar-fab-toggle">＋ Upload Izar Fabric</button>
+              </div>
+            </div>
+            <form class="upload-form" id="form-cap-izar-fab-upload">
+              <input class="field" type="text" id="cap-izar-fab-name" placeholder="Izar fabric name (e.g. Crisp Cream Cotton)" maxlength="80" required>
+              <input class="field" type="text" id="cap-izar-fab-notes" placeholder="Weave / material note (optional)" maxlength="120">
+              <input class="field" type="file" id="cap-izar-fab-file" accept="image/*" required>
+              <button class="btn primary sm" type="submit" id="btn-cap-izar-fab-save">Upload &amp; Select Izar Fabric</button>
+            </form>
+            <div class="fabric-strip" id="capture-izar-fabric-strip"></div>
+          </div>
         </div>
 
         <!-- Saved Dressed Looks Strip (Zero-API Reload!) -->
@@ -1919,8 +2038,12 @@
         </div>
       </div>
 
-      <!-- Right Side Panel: Embroidery Design + Makhi Color + Fabric + Bottom/Izar Tabs -->
+      <!-- Right Side Panel: Outfit Switcher + Embroidery + Makhi + Fabric + Bottom/Izar Tabs -->
       <aside class="side-panel">
+        <div class="studio-outfit-bar" id="studio-outfit-bar">
+          <button type="button" class="studio-om-btn active" data-studio-mode="kurta_saya">🧥 Kurta &amp; Saya</button>
+          <button type="button" class="studio-om-btn" data-studio-mode="kurta_only">👕 Kurta Only</button>
+        </div>
         <div class="tabs">
           <button class="tab-btn active" id="tab-btn-embroidery">🪡 Embroidery</button>
           <button class="tab-btn" id="tab-btn-makhi">🎨 Makhi</button>
@@ -1990,6 +2113,7 @@
                 <option value="saya_kurta">Full Kurta &amp; Saya (Both)</option>
                 <option value="saya">Saya Only (Outer Robe)</option>
                 <option value="kurta">Kurta Only (Inner)</option>
+                <option value="izar">Izar / Lower Bottom</option>
               </select>
               <input class="field" type="text" id="studio-fab-notes" placeholder="Weave / pattern notes (optional)" maxlength="120">
               <input class="field" type="file" id="studio-fab-file" accept="image/*" required>
@@ -2004,23 +2128,45 @@
               <button type="button" class="cat-pill" data-cat="saya_kurta">Full Set</button>
               <button type="button" class="cat-pill" data-cat="saya">Saya</button>
               <button type="button" class="cat-pill" data-cat="kurta">Kurta</button>
+              <button type="button" class="cat-pill" data-cat="izar">Izar</button>
             </div>
           </div>
 
           <div class="emb-grid" id="fabric-grid"></div>
         </div>
 
-        <!-- TAB 4: LOWER BOTTOM / IZAR STYLE -->
+        <!-- TAB 4: LOWER BOTTOM / IZAR STYLE & FABRIC -->
         <div class="tab-body" id="tab-izar">
           <div class="hint-banner">
-            <strong>Lower Bottom / Izar Fit:</strong> Keep your own jeans/trousers below the Kurta Saya (same on Front &amp; Back), or try traditional Bohra Izar styles like <strong>Parallel Fit</strong> or <strong>Churidar</strong>.
+            <strong>Lower Bottom / Izar Fit &amp; Fabric:</strong> Keep your own jeans/trousers, or choose a traditional Bohra Izar fit with custom Izar fabric below.
           </div>
           <div class="izar-list" id="izar-list"></div>
+
+          <div class="izar-fab-divider">
+            <strong style="font-size:13px;color:var(--accent)">🧵 Izar / Lower Bottom Fabric</strong>
+            <div class="upload-card">
+              <button class="upload-toggle" type="button" id="btn-toggle-izar-fab-upload">
+                <span>＋ Upload New Izar / Bottom Fabric</span>
+                <span id="izar-fab-upload-chevron">▾</span>
+              </button>
+              <form class="upload-form" id="form-studio-izar-fab-upload">
+                <input class="field" type="text" id="studio-izar-fab-name" placeholder="Izar fabric name (e.g. Pure White Poplin)" maxlength="80" required>
+                <input class="field" type="text" id="studio-izar-fab-notes" placeholder="Weave / material notes (optional)" maxlength="120">
+                <input class="field" type="file" id="studio-izar-fab-file" accept="image/*" required>
+                <button class="btn primary sm" type="submit" id="btn-studio-izar-fab-save">Upload Izar Fabric</button>
+              </form>
+            </div>
+            <div class="emb-grid" id="izar-fabric-grid"></div>
+          </div>
         </div>
 
         <!-- Side Panel Footer -->
         <div class="side-footer">
           <div class="summary-stack">
+            <div class="summary-row">
+              <span>Outfit:</span>
+              <span class="summary-pill" id="sum-outfit">Kurta &amp; Saya</span>
+            </div>
             <div class="summary-row">
               <span>Fabric:</span>
               <span class="summary-pill" id="sum-fabric">Original White</span>
@@ -2152,6 +2298,7 @@
         <button type="button" class="cat-pill" data-cat="saya_kurta">Full Set</button>
         <button type="button" class="cat-pill" data-cat="saya">Saya Only</button>
         <button type="button" class="cat-pill" data-cat="kurta">Kurta Only</button>
+        <button type="button" class="cat-pill" data-cat="izar">Izar / Bottom</button>
       </div>
     </div>
     <div class="fab-modal-grid" id="modal-fabrics-grid"></div>
@@ -2211,8 +2358,10 @@ const state = {
   backBlob: null,
   frontPreviewUrl: null,
   backPreviewUrl: null,
+  captureOutfitMode: 'kurta_saya',
   captureFabricId: '',
   captureIzarStyle: 'original',
+  captureIzarFabricId: '',
   capFabCategory: 'all',
   studioFabCategory: 'all',
   modalFabCategory: 'all',
@@ -2220,8 +2369,10 @@ const state = {
   // Active try-on session
   sessionId: null,
   sessionLabel: '',
+  initialOutfitMode: 'kurta_saya',
   initialFabricId: '',
   initialIzarStyle: 'original',
+  initialIzarFabricId: '',
   storedSessions: [],
   views: [],
   makhiLayersReady: {},
@@ -2230,8 +2381,10 @@ const state = {
   originalUrls: {},
   currentUrls: {},
   currentView: 'front',
+  selectedOutfitMode: 'kurta_saya',
   selectedFabricId: '',
   selectedIzarStyle: 'original',
+  selectedIzarFabricId: '',
   selectedEmbroideryId: '',
   selectedMakhiHex: '',
   selectedMakhiName: 'Plain White',
@@ -2406,14 +2559,57 @@ function updateCaptureChips() {
 
 function refreshDressReady() {
   const capFab = state.fabrics.find(x => x.id === state.captureFabricId);
+  const isKurtaOnly = state.captureOutfitMode === 'kurta_only';
+  const outfitName = isKurtaOnly ? 'Kurta Only' : 'Kurta Saya';
   $('btn-dress').disabled = !state.frontBlob;
   $('btn-dress').textContent = capFab
-    ? `✦ Dress in ${capFab.name} Kurta Saya (1× Gemini)`
-    : '✦ Dress in Kurta Saya (1× Gemini · Stored Permanently)';
+    ? `✦ Dress in ${capFab.name} ${outfitName} (1× Gemini)`
+    : `✦ Dress in ${outfitName} (1× Gemini · Stored Permanently)`;
   if ($('capture-fabric-badge')) {
     $('capture-fabric-badge').textContent = capFab ? capFab.name : 'Default White';
   }
+  if ($('capture-fabric-title')) {
+    $('capture-fabric-title').textContent = isKurtaOnly ? '🧵 Select Kurta Fabric' : '🧵 Select Kurta / Saya Fabric';
+  }
+  if ($('capture-outfit-badge')) {
+    $('capture-outfit-badge').textContent = isKurtaOnly ? 'Kurta Only' : 'Kurta & Saya';
+  }
   if ($('btn-dress-direct')) $('btn-dress-direct').disabled = !state.frontBlob;
+}
+
+function selectCaptureOutfitMode(mode) {
+  state.captureOutfitMode = mode === 'kurta_only' ? 'kurta_only' : 'kurta_saya';
+  if ($('capture-outfit-switch')) {
+    $('capture-outfit-switch').querySelectorAll('.outfit-mode-btn').forEach(b => {
+      b.classList.toggle('selected', b.dataset.mode === state.captureOutfitMode);
+    });
+  }
+  refreshDressReady();
+}
+if ($('capture-outfit-switch')) {
+  $('capture-outfit-switch').querySelectorAll('.outfit-mode-btn').forEach(b => {
+    b.onclick = () => selectCaptureOutfitMode(b.dataset.mode);
+  });
+}
+
+function updateStudioOutfitButtons() {
+  if (!$('studio-outfit-bar')) return;
+  $('studio-outfit-bar').querySelectorAll('.studio-om-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.studioMode === state.selectedOutfitMode);
+  });
+}
+if ($('studio-outfit-bar')) {
+  $('studio-outfit-bar').querySelectorAll('.studio-om-btn').forEach(b => {
+    b.onclick = async () => {
+      const next = b.dataset.studioMode === 'kurta_only' ? 'kurta_only' : 'kurta_saya';
+      if (next === state.selectedOutfitMode) return;
+      state.selectedOutfitMode = next;
+      updateStudioOutfitButtons();
+      updateSummary();
+      setZoomMode('full', false);
+      await applyCustomization(null);
+    };
+  });
 }
 
 function setSlotPhoto(side, blob) {
@@ -2724,8 +2920,10 @@ async function deleteStoredSession(sessionId) {
 function hydrateSessionData(data) {
   state.sessionId = data.session_id;
   state.sessionLabel = data.label || '';
+  state.initialOutfitMode = data.initial_outfit_mode || 'kurta_saya';
   state.initialFabricId = data.initial_fabric_id || '';
   state.initialIzarStyle = data.initial_izar_style || 'original';
+  state.initialIzarFabricId = data.initial_izar_fabric_id || '';
   state.views = data.views || ['front'];
   state.makhiLayersReady = data.makhi_layers_ready || {};
   state.anchors = data.anchors || {};
@@ -2734,8 +2932,10 @@ function hydrateSessionData(data) {
   state.currentUrls = { ...(data.base_urls || {}), ...(data.latest_urls || {}) };
   state.currentView = 'front';
   const saved = data.saved_state || {};
+  state.selectedOutfitMode = saved.outfit_mode || state.initialOutfitMode || 'kurta_saya';
   state.selectedFabricId = saved.fabric_id || '';
   state.selectedIzarStyle = saved.izar_style || state.initialIzarStyle || 'original';
+  state.selectedIzarFabricId = saved.izar_fabric_id || state.initialIzarFabricId || '';
   state.selectedEmbroideryId = saved.embroidery_id || '';
   state.selectedMakhiHex = saved.makhi_color || '';
   state.selectedMakhiName = saved.makhi_color_name || (saved.makhi_color ? saved.makhi_color : 'Plain White');
@@ -2777,21 +2977,25 @@ async function runDressSession(skipAi = false) {
     return;
   }
 
+  const chosenOutfit = state.captureOutfitMode || 'kurta_saya';
+  const isKurtaOnly = chosenOutfit === 'kurta_only';
+  const outfitLabel = isKurtaOnly ? 'Kurta Only' : 'Kurta Saya';
   const chosenFabId = state.captureFabricId || '';
   const chosenFab = state.fabrics.find(x => x.id === chosenFabId);
   const chosenIzar = state.captureIzarStyle || 'original';
+  const chosenIzarFabId = chosenIzar === 'original' ? '' : (state.captureIzarFabricId || '');
 
   stopCamera();
   $('busy-title').textContent = skipAi
     ? 'Preparing Your Stored Look (Free · 0 API)…'
     : (chosenFab
-        ? (state.backBlob ? `Dressing Front & Back in ${chosenFab.name}…` : `Dressing you in ${chosenFab.name}…`)
-        : (state.backBlob ? 'Dressing Front & Back in Kurta Saya…' : 'Dressing you in your Kurta Saya…'));
+        ? (state.backBlob ? `Dressing Front & Back in ${chosenFab.name} ${outfitLabel}…` : `Dressing you in ${chosenFab.name} ${outfitLabel}…`)
+        : (state.backBlob ? `Dressing Front & Back in ${outfitLabel}…` : `Dressing you in your ${outfitLabel}…`));
   $('busy-sub').textContent = skipAi
-    ? 'Saving your photo so you can customize fabric, bottom/izar, embroidery & Makhi.'
+    ? 'Saving your photo so you can customize outfit, fabric, bottom/izar, embroidery & Makhi.'
     : (chosenFab
-        ? `Gemini is tailoring the master Kurta Saya in "${chosenFab.name}" and storing it permanently. You can change fabric, bottom/izar, embroidery & Makhi anytime afterwards!`
-        : 'Gemini is fitting the master Kurta Saya ONCE and storing it permanently. You can change fabric, bottom/izar, embroidery & Makhi anytime afterwards!');
+        ? `Gemini is tailoring your ${outfitLabel} in "${chosenFab.name}" and storing it permanently. You can change outfit, fabric, bottom/izar, embroidery & Makhi anytime afterwards!`
+        : `Gemini is fitting your ${outfitLabel} ONCE and storing it permanently. You can change outfit, fabric, bottom/izar, embroidery & Makhi anytime afterwards!`);
   $('busy-overlay').classList.add('open');
   $('capture-status').className = 'status-box';
   $('capture-status').textContent = skipAi ? 'Saving photo locally…' : 'Sending to Gemini (1-time dress)…';
@@ -2802,8 +3006,10 @@ async function runDressSession(skipAi = false) {
     if (state.backBlob) fd.append('back_photo', state.backBlob, 'back.jpg');
     const lbl = ($('customer-label')?.value || '').trim();
     if (lbl) fd.append('label', lbl);
+    fd.append('outfit_mode', chosenOutfit);
     if (chosenFabId) fd.append('fabric_id', chosenFabId);
     fd.append('izar_style', chosenIzar);
+    if (chosenIzarFabId) fd.append('izar_fabric_id', chosenIzarFabId);
     fd.append('skip_ai_dress', skipAi ? 'true' : 'false');
     fd.append('reuse_existing', 'true');
 
@@ -2811,12 +3017,14 @@ async function runDressSession(skipAi = false) {
     hydrateSessionData(data);
     await loadStoredSessions();
     enterStudioScreen();
-    if (skipAi && (chosenFabId || chosenIzar !== 'original')) {
+    if (skipAi && (chosenFabId || chosenIzar !== 'original' || chosenIzarFabId)) {
       if (state.config?.configured) {
         state.selectedFabricId = chosenFabId;
         state.selectedIzarStyle = chosenIzar;
+        state.selectedIzarFabricId = chosenIzarFabId;
         renderFabricGrid();
         renderIzarList();
+        renderIzarFabricGrid();
         updateSummary();
         await applyCustomization(null);
       } else {
@@ -2854,11 +3062,13 @@ function enterStudioScreen() {
   syncHeaderHeight();
 
   updateViewButtons();
+  updateStudioOutfitButtons();
   updateSummary();
   renderEmbroideryGrid();
   renderMakhiSwatches();
   renderFabricGrid();
   renderIzarList();
+  renderIzarFabricGrid();
   showStageImage(state.currentUrls[state.currentView] || state.baseUrls[state.currentView]);
   setZoomMode('full', false);
 }
@@ -3130,8 +3340,10 @@ async function switchView(view) {
   setZoomMode(state.zoomMode === 'custom' ? 'full' : state.zoomMode, false);
 
   const differsFromBase =
-    state.selectedFabricId !== state.initialFabricId
+    state.selectedOutfitMode !== state.initialOutfitMode
+    || state.selectedFabricId !== state.initialFabricId
     || state.selectedIzarStyle !== state.initialIzarStyle
+    || state.selectedIzarFabricId !== state.initialIzarFabricId
     || !!state.selectedEmbroideryId
     || !!state.selectedMakhiHex
     || (state.currentUrls[view] && state.currentUrls[view] !== state.baseUrls[view]);
@@ -3277,6 +3489,7 @@ function filterFabricsList(query, category) {
 function shortFabricCat(cat) {
   if (cat === 'saya') return 'Saya Only';
   if (cat === 'kurta') return 'Kurta Only';
+  if (cat === 'izar') return 'Izar / Bottom';
   return 'Full Set';
 }
 
@@ -3286,8 +3499,16 @@ async function loadFabrics() {
   if (state.captureFabricId && !state.fabrics.some(f => f.id === state.captureFabricId)) {
     state.captureFabricId = '';
   }
+  if (state.captureIzarFabricId && !state.fabrics.some(f => f.id === state.captureIzarFabricId)) {
+    state.captureIzarFabricId = '';
+  }
+  if (state.selectedIzarFabricId && !state.fabrics.some(f => f.id === state.selectedIzarFabricId)) {
+    state.selectedIzarFabricId = '';
+  }
   renderCaptureFabrics();
+  renderCaptureIzarFabrics();
   renderFabricGrid();
+  renderIzarFabricGrid();
   renderFabricsModal();
   updateCaptureChips();
   updateSummary();
@@ -3693,7 +3914,193 @@ function getIzarInfo(id) {
 
 function selectCaptureIzar(izarId) {
   state.captureIzarStyle = izarId || 'original';
+  if (state.captureIzarStyle === 'original') state.captureIzarFabricId = '';
   renderCaptureIzarPills();
+  renderCaptureIzarFabrics();
+}
+
+function selectCaptureIzarFabric(fabricId) {
+  state.captureIzarFabricId = fabricId || '';
+  if (state.captureIzarFabricId && state.captureIzarStyle === 'original') {
+    state.captureIzarStyle = 'parallel_izar';
+    toast('Switched Bottom Fit to Parallel Fit Izar so your Izar fabric is shown');
+  }
+  renderCaptureIzarPills();
+  renderCaptureIzarFabrics();
+}
+
+function getIzarOrderedFabrics() {
+  // Put dedicated 'izar' fabrics first, followed by any other uploaded fabrics
+  const izarOnly = state.fabrics.filter(f => f.category === 'izar');
+  const others = state.fabrics.filter(f => f.category !== 'izar');
+  return [...izarOnly, ...others];
+}
+
+function renderCaptureIzarFabrics() {
+  const strip = $('capture-izar-fabric-strip');
+  const badge = $('capture-izar-fab-badge');
+  if (!strip) return;
+  const activeFab = state.fabrics.find(f => f.id === state.captureIzarFabricId);
+  if (badge) {
+    badge.textContent = activeFab ? activeFab.name : 'Matching Cotton';
+    badge.className = 'badge' + (activeFab ? ' ready' : '');
+  }
+  strip.innerHTML = '';
+
+  const defCard = document.createElement('button');
+  defCard.type = 'button';
+  defCard.className = 'fab-chip-card' + (!state.captureIzarFabricId ? ' selected' : '');
+  defCard.innerHTML = `
+    <div class="fab-chip-thumb" style="border:1px dashed var(--border);background:linear-gradient(135deg,#f8f7f3,#dde2de);color:#23312b;font-weight:700">Matching<br>Cotton</div>
+    <div class="fname">Matching Plain</div>
+    <div class="fcat">Default Izar</div>
+    ${!state.captureIzarFabricId ? '<span class="fab-check">✓</span>' : ''}
+  `;
+  defCard.onclick = () => selectCaptureIzarFabric('');
+  strip.appendChild(defCard);
+
+  const list = getIzarOrderedFabrics();
+  for (const item of list) {
+    const isSel = state.captureIzarFabricId === item.id;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'fab-chip-card' + (isSel ? ' selected' : '');
+    card.title = [item.name, item.category_label, item.notes].filter(Boolean).join(' · ');
+    card.innerHTML = `
+      <img class="fab-chip-thumb" src="${item.image_url}" alt="" style="padding:0">
+      <div class="fname"></div>
+      <div class="fcat"></div>
+      ${isSel ? '<span class="fab-check">✓</span>' : ''}
+    `;
+    card.querySelector('.fname').textContent = item.name;
+    card.querySelector('.fcat').textContent = shortFabricCat(item.category);
+    card.onclick = () => selectCaptureIzarFabric(item.id);
+    strip.appendChild(card);
+  }
+}
+
+function renderIzarFabricGrid() {
+  const grid = $('izar-fabric-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  const defBtn = document.createElement('button');
+  defBtn.type = 'button';
+  defBtn.className = 'emb-card' + (!state.selectedIzarFabricId ? ' selected' : '');
+  defBtn.innerHTML = `
+    <div class="emb-thumb" style="border:1px dashed var(--border);background:linear-gradient(135deg,#f8f7f3,#dde2de);color:#23312b;font-weight:700">Matching<br>Plain Cotton</div>
+    <div class="name">Default Matching</div>
+    <div class="meta-tag">Izar / Bottom</div>
+  `;
+  defBtn.onclick = () => pickIzarFabric('');
+  grid.appendChild(defBtn);
+
+  const list = getIzarOrderedFabrics();
+  for (const item of list) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'emb-card' + (state.selectedIzarFabricId === item.id ? ' selected' : '');
+    card.title = [item.name, item.category_label, item.notes].filter(Boolean).join(' · ');
+    card.innerHTML = `
+      <img class="emb-thumb" src="${item.image_url}" alt="" style="object-fit:cover;padding:0">
+      <div class="name"></div>
+      <div class="meta-tag"></div>
+      ${item.notes ? '<div class="meta-note"></div>' : ''}
+    `;
+    card.querySelector('.name').textContent = item.name;
+    card.querySelector('.meta-tag').textContent = shortFabricCat(item.category);
+    if (item.notes) card.querySelector('.meta-note').textContent = item.notes;
+    card.onclick = () => pickIzarFabric(item.id);
+    grid.appendChild(card);
+  }
+}
+
+async function pickIzarFabric(fabricId) {
+  state.selectedIzarFabricId = fabricId || '';
+  if (state.selectedIzarFabricId && state.selectedIzarStyle === 'original') {
+    state.selectedIzarStyle = 'parallel_izar';
+    renderIzarList();
+    toast('Switched Bottom Fit to Parallel Fit Izar to preview this fabric');
+  }
+  renderIzarFabricGrid();
+  updateSummary();
+  setZoomMode('full', false);
+  await applyCustomization(null);
+}
+
+// Izar fabric upload forms (Capture Screen & Studio Bottom Tab)
+if ($('btn-cap-izar-fab-toggle')) {
+  $('btn-cap-izar-fab-toggle').onclick = () => $('form-cap-izar-fab-upload').classList.toggle('open');
+}
+if ($('form-cap-izar-fab-upload')) {
+  $('form-cap-izar-fab-upload').onsubmit = async e => {
+    e.preventDefault();
+    if ($('btn-cap-izar-fab-save').disabled) return;
+    const file = $('cap-izar-fab-file').files[0];
+    const name = $('cap-izar-fab-name').value.trim();
+    if (!file || !name) return;
+    const fd = new FormData();
+    fd.append('name', name);
+    fd.append('category', 'izar');
+    fd.append('notes', $('cap-izar-fab-notes').value.trim());
+    fd.append('source', 'studio');
+    fd.append('image', file);
+    $('btn-cap-izar-fab-save').disabled = true;
+    $('btn-cap-izar-fab-save').textContent = 'Uploading…';
+    try {
+      const res = await apiJson('/api/gemini/fabrics', { method: 'POST', body: fd });
+      $('form-cap-izar-fab-upload').reset();
+      $('form-cap-izar-fab-upload').classList.remove('open');
+      state.captureIzarFabricId = res.item.id;
+      if (state.captureIzarStyle === 'original') state.captureIzarStyle = 'parallel_izar';
+      await loadFabrics();
+      renderCaptureIzarPills();
+      toast(`Uploaded Izar fabric "${res.item.name}" — synced to Admin Panel!`);
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      $('btn-cap-izar-fab-save').disabled = false;
+      $('btn-cap-izar-fab-save').textContent = 'Upload & Select Izar Fabric';
+    }
+  };
+}
+if ($('btn-toggle-izar-fab-upload')) {
+  $('btn-toggle-izar-fab-upload').onclick = () => {
+    const f = $('form-studio-izar-fab-upload');
+    const open = f.classList.toggle('open');
+    $('izar-fab-upload-chevron').textContent = open ? '▴' : '▾';
+  };
+}
+if ($('form-studio-izar-fab-upload')) {
+  $('form-studio-izar-fab-upload').onsubmit = async e => {
+    e.preventDefault();
+    if ($('btn-studio-izar-fab-save').disabled) return;
+    const file = $('studio-izar-fab-file').files[0];
+    const name = $('studio-izar-fab-name').value.trim();
+    if (!file || !name) return;
+    const fd = new FormData();
+    fd.append('name', name);
+    fd.append('category', 'izar');
+    fd.append('notes', $('studio-izar-fab-notes').value.trim());
+    fd.append('source', 'studio');
+    fd.append('image', file);
+    $('btn-studio-izar-fab-save').disabled = true;
+    $('btn-studio-izar-fab-save').textContent = 'Uploading…';
+    try {
+      const res = await apiJson('/api/gemini/fabrics', { method: 'POST', body: fd });
+      $('form-studio-izar-fab-upload').reset();
+      $('form-studio-izar-fab-upload').classList.remove('open');
+      $('izar-fab-upload-chevron').textContent = '▾';
+      await loadFabrics();
+      toast(`Uploaded Izar fabric "${res.item.name}" — synced to Admin Panel!`);
+      await pickIzarFabric(res.item.id);
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      $('btn-studio-izar-fab-save').disabled = false;
+      $('btn-studio-izar-fab-save').textContent = 'Upload Izar Fabric';
+    }
+  };
 }
 
 function renderCaptureIzarPills() {
@@ -3741,6 +4148,10 @@ function renderIzarList() {
 
 async function pickIzarStyle(izarId) {
   state.selectedIzarStyle = izarId || 'original';
+  if (state.selectedIzarStyle === 'original') {
+    state.selectedIzarFabricId = '';
+    renderIzarFabricGrid();
+  }
   renderIzarList();
   updateSummary();
   setZoomMode('full', false);
@@ -3779,13 +4190,17 @@ async function applyCustomization(focusAfter = null, force = false) {
   state.customizing = true;
 
   const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
+  const izarFab = state.fabrics.find(x => x.id === state.selectedIzarFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
   const izarInfo = getIzarInfo(state.selectedIzarStyle);
 
   $('loading-title').textContent = force ? 'Regenerating via Gemini…' : 'Updating Look…';
   $('loading-sub').textContent = [
+    state.selectedOutfitMode === 'kurta_only' ? 'Kurta Only' : null,
     fab ? `Fabric: ${fab.name}` : null,
-    state.selectedIzarStyle !== state.initialIzarStyle ? `Bottom: ${izarInfo.label}` : null,
+    (state.selectedIzarStyle !== state.initialIzarStyle || izarFab)
+      ? `Bottom: ${izarInfo.label}${izarFab ? ' (' + izarFab.name + ')' : ''}`
+      : null,
     emb ? `Embroidery: ${emb.name}` : null,
     state.selectedMakhiHex ? `Makhi: ${state.selectedMakhiName}` : null,
   ].filter(Boolean).join(' · ') || 'Restoring base look';
@@ -3794,8 +4209,10 @@ async function applyCustomization(focusAfter = null, force = false) {
   try {
     const fd = new FormData();
     fd.append('view', state.currentView);
+    fd.append('outfit_mode', state.selectedOutfitMode || 'kurta_saya');
     fd.append('fabric_id', state.selectedFabricId);
     fd.append('izar_style', state.selectedIzarStyle || 'original');
+    fd.append('izar_fabric_id', state.selectedIzarStyle === 'original' ? '' : (state.selectedIzarFabricId || ''));
     fd.append('embroidery_id', state.selectedEmbroideryId);
     fd.append('makhi_color', state.selectedMakhiHex);
     fd.append('makhi_color_name', state.selectedMakhiName);
@@ -3835,10 +4252,15 @@ async function applyCustomization(focusAfter = null, force = false) {
 
 function updateSummary() {
   const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
+  const izarFab = state.fabrics.find(x => x.id === state.selectedIzarFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
   const izarInfo = getIzarInfo(state.selectedIzarStyle);
+  if ($('sum-outfit')) $('sum-outfit').textContent = state.selectedOutfitMode === 'kurta_only' ? 'Kurta Only' : 'Kurta & Saya';
   if ($('sum-fabric')) $('sum-fabric').textContent = fab ? fab.name : 'Original White';
-  if ($('sum-izar')) $('sum-izar').textContent = izarInfo ? izarInfo.label : 'Keep My Pants';
+  if ($('sum-izar')) {
+    const baseTxt = izarInfo ? izarInfo.label : 'Keep My Pants';
+    $('sum-izar').textContent = (izarFab && state.selectedIzarStyle !== 'original') ? `${baseTxt} · ${izarFab.name}` : baseTxt;
+  }
   $('sum-emb').textContent = emb ? emb.name : 'Plain (None)';
   if (state.selectedMakhiHex) {
     $('sum-makhi').innerHTML = `<span style="width:11px;height:11px;border-radius:50%;background:${state.selectedMakhiHex};border:1px solid rgba(0,0,0,0.22);display:inline-block"></span> ${state.selectedMakhiName}`;

@@ -77,7 +77,27 @@ FABRIC_CATEGORIES = {
     "saya_kurta": "Full Kurta & Saya",
     "saya": "Saya Only",
     "kurta": "Kurta Only",
+    "izar": "Izar / Lower Bottom",
 }
+
+OUTFIT_MODES: dict[str, dict[str, str]] = {
+    "kurta_saya": {
+        "label": "Kurta & Saya (Full Set)",
+        "short": "Kurta & Saya",
+        "desc": "Traditional Dawoodi Bohra inner Kurta with outer open-front Saya robe.",
+    },
+    "kurta_only": {
+        "label": "Kurta Only (No Saya)",
+        "short": "Kurta Only",
+        "desc": "Traditional Dawoodi Bohra Kurta only — supports Fabric, Embroidery & Makhi without outer Saya.",
+    },
+}
+DEFAULT_OUTFIT_MODE = "kurta_saya"
+
+
+def _normalize_outfit_mode(mode: Optional[str]) -> str:
+    m = (mode or "").strip().lower()
+    return m if m in OUTFIT_MODES else DEFAULT_OUTFIT_MODE
 
 EMB_PLACEMENTS = {
     "both": "Collar & Back Paan",
@@ -672,6 +692,8 @@ def _check_admin_password(pw: Optional[str]) -> None:
 MASTER_ASSET_MAP = {
     "front": "master_front.jpg",
     "back": "master_back.jpg",
+    "kurta_front": "master_kurta_front.jpg",
+    "kurta_back": "master_kurta_back.jpg",
     "makhi_front": "makhi_ref.jpg",
     "makhi_back": "makhi_back_ref.jpg",
 }
@@ -695,24 +717,102 @@ def _build_dress_prompt(
     fabric_category: Optional[str] = None,
     fabric_notes: Optional[str] = None,
     izar_style: str = DEFAULT_IZAR_STYLE,
+    outfit_mode: str = DEFAULT_OUTFIT_MODE,
+    izar_fabric_name: Optional[str] = None,
+    izar_fabric_notes: Optional[str] = None,
 ) -> str:
+    mode = _normalize_outfit_mode(outfit_mode)
+    is_kurta_only = mode == "kurta_only"
     has_fabric = bool(fabric_name)
-    cat = fabric_category or "saya_kurta"
+    cat = fabric_category or ("kurta" if is_kurta_only else "saya_kurta")
     note_str = f" ({fabric_notes})" if fabric_notes else ""
     izar = _normalize_izar_style(izar_style)
+    has_izar_fabric = bool(izar_fabric_name) and izar != "original"
+    izar_note_str = f" ({izar_fabric_notes})" if izar_fabric_notes else ""
+
+    next_img = 3
+    fabric_img_num = None
+    if has_fabric:
+        fabric_img_num = next_img
+        next_img += 1
+    izar_fab_img_num = None
+    if has_izar_fabric:
+        izar_fab_img_num = next_img
+        next_img += 1
+
+    garment_label = "Bohra Kurta" if is_kurta_only else "Bohra Kurta Saya"
 
     if izar == "original":
         lower_bottom_clause = (
             "LOWER BOTTOM / PANTS (CRITICAL — KEEP CUSTOMER'S OWN PANTS): Preserve the customer's EXACT original "
-            "jeans, trousers, or lower pants visible below the kurta saya hem 100% UNCHANGED from Image 1 — keep the "
+            f"jeans, trousers, or lower pants visible below the {garment_label} hem 100% UNCHANGED from Image 1 — keep the "
             "exact same fabric (e.g. denim/jeans/trousers), color, fit, cuffs, and shoes/socks from Image 1. "
             "DO NOT replace the customer's jeans or trousers with white izar trousers (completely ignore any trousers/izar shown in Image 2). "
         )
     else:
         style_info = IZAR_STYLES[izar]
-        lower_bottom_clause = (
-            f"LOWER BOTTOM / IZAR ({style_info['label']}): Dress ONLY the customer's lower legs visible below the "
-            f"kurta saya hem in {style_info['prompt']}. Keep the customer's exact shoes/socks/feet and floor 100% unchanged from Image 1. "
+        if izar_fab_img_num:
+            lower_bottom_clause = (
+                f"LOWER BOTTOM / IZAR ({style_info['label']} in FABRIC from Image {izar_fab_img_num} — '{izar_fabric_name}'{izar_note_str}): "
+                f"Dress ONLY the customer's lower legs visible below the {garment_label} hem in {style_info['prompt']}, "
+                f"tailored specifically from the EXACT fabric color, weave, texture, and pattern shown in Image {izar_fab_img_num} "
+                "(instead of plain white). Keep the customer's exact shoes/socks/feet and floor 100% unchanged from Image 1. "
+            )
+        else:
+            lower_bottom_clause = (
+                f"LOWER BOTTOM / IZAR ({style_info['label']}): Dress ONLY the customer's lower legs visible below the "
+                f"{garment_label} hem in {style_info['prompt']}. Keep the customer's exact shoes/socks/feet and floor 100% unchanged from Image 1. "
+            )
+
+    if is_kurta_only:
+        if view == "front":
+            if has_fabric:
+                fabric_clause = (
+                    f"Image {fabric_img_num} is the selected KURTA FABRIC SWATCH ('{fabric_name}'{note_str}). "
+                    f"Look closely at the exact fabric color, weave, texture, self-design, stripe, or motif pattern in Image {fabric_img_num}. "
+                    f"Tailor the ENTIRE Bohra Kurta from that EXACT fabric material shown in Image {fabric_img_num}, preserving realistic pattern scale, "
+                    "weave texture, natural draping folds, and studio lighting from Image 1. "
+                )
+            else:
+                fabric_clause = (
+                    "Tailor the Bohra Kurta in crisp plain white traditional cotton matching the clean tailoring and drape of the inner kurta in Image 2. "
+                )
+            return (
+                "Image 1 is a full-length FRONT photograph of a customer standing in front of a standee camera. "
+                "Image 2 is a reference photograph of traditional Dawoodi Bohra attire for authentic collar, placket, sleeve, and tailoring proportion. "
+                "OUTFIT STYLE (CRITICAL — KURTA ONLY, NO OUTER SAYA COAT): Edit Image 1 to dress the customer in ONLY a traditional Dawoodi Bohra KURTA "
+                "(a tailored knee-length/mid-thigh straight-cut Bohra kurta with a crisp standing band collar, neat front vertical button placket, side slits, and long sleeves). "
+                "DO NOT add an outer open-front saya coat/robe over the kurta — show ONLY the single Bohra Kurta clearly! "
+                f"{fabric_clause}"
+                f"{lower_bottom_clause}"
+                "Preserve the customer's exact face, expression, glasses, topi (cap), beard, skin tone, hands, body proportions, "
+                "posture, feet/socks/shoes, and the ENTIRE background, floor, wall, and lighting 100% unchanged from Image 1. "
+                "Keep the kurta standing collar, front button placket, sleeves, and sleeve cuffs clean tailored fabric with NO embroidery and NO colored makhi trim yet "
+                "(so embroidery and makhi color can be customized cleanly afterwards). "
+                "Do not transfer the identity or background of Image 2. "
+                "Output one photorealistic full-length front photograph with no text or logos."
+            )
+
+        if has_fabric:
+            fabric_clause = (
+                f"Image {fabric_img_num} is the selected KURTA FABRIC SWATCH ('{fabric_name}'{note_str}). "
+                f"Tailor the ENTIRE Bohra Kurta from the back in that EXACT fabric color, weave, texture, and design pattern shown in Image {fabric_img_num}. "
+            )
+        else:
+            fabric_clause = (
+                "Tailor the Bohra Kurta from the back in crisp plain white traditional cotton with smooth tailored drape. "
+            )
+        return (
+            "Image 1 is a full-length BACK photograph of a customer standing facing away from the standee camera. "
+            "Image 2 is a reference photograph of traditional Dawoodi Bohra attire for collar and tailoring consistency. "
+            "OUTFIT STYLE (CRITICAL — KURTA ONLY, NO OUTER SAYA COAT): Edit Image 1 to dress the customer from the back in ONLY a traditional Dawoodi Bohra KURTA "
+            "(knee-length/mid-thigh straight-cut kurta with standing band collar and long sleeves — NO outer long saya robe). "
+            f"{fabric_clause}"
+            f"{lower_bottom_clause}"
+            "Preserve the customer's exact back of head/topi, shoulders, body proportions, posture, arms, hands, feet/shoes, and the ENTIRE "
+            "background, wall, floor, and lighting 100% unchanged from Image 1. "
+            "Keep the upper back panel, back of the standing collar, sleeves, and sleeve cuffs clean tailored fabric with NO embroidery and NO colored trim yet. "
+            "Do not add text or logos. Output one photorealistic full-length back photograph."
         )
 
     if view == "front":
@@ -723,9 +823,9 @@ def _build_dress_prompt(
                 "kurta": "ONLY the inner kurta underneath (keeping the outer open-front saya robe plain crisp white cotton)",
             }.get(cat, "both the outer saya robe and inner kurta")
             fabric_clause = (
-                f"Image 3 is the selected FABRIC SWATCH ('{fabric_name}'{note_str}). "
-                f"Look closely at the exact fabric color, weave, texture, self-design, stripe, or motif pattern in Image 3. "
-                f"Tailor {target_area} from that EXACT fabric material shown in Image 3, preserving realistic pattern scale, "
+                f"Image {fabric_img_num} is the selected FABRIC SWATCH ('{fabric_name}'{note_str}). "
+                f"Look closely at the exact fabric color, weave, texture, self-design, stripe, or motif pattern in Image {fabric_img_num}. "
+                f"Tailor {target_area} from that EXACT fabric material shown in Image {fabric_img_num}, preserving realistic pattern scale, "
                 "weave texture, natural draping folds, and studio lighting from Image 1. "
                 "Use Image 2 ONLY for the authentic Dawoodi Bohra Kurta Saya cut, length, silhouette, standing collar, front opening, and long sleeves. "
             )
@@ -770,8 +870,8 @@ def _build_dress_prompt(
             else "any visible inner kurta collar/hem while keeping the outer back saya crisp plain white cotton"
         )
         fabric_clause = (
-            f"Image 3 is the selected FABRIC SWATCH ('{fabric_name}'{note_str}). "
-            f"Tailor {target_area} in that EXACT fabric color, weave, texture, and design pattern shown in Image 3, "
+            f"Image {fabric_img_num} is the selected FABRIC SWATCH ('{fabric_name}'{note_str}). "
+            f"Tailor {target_area} in that EXACT fabric color, weave, texture, and design pattern shown in Image {fabric_img_num}, "
             "matching the full calf/ankle length, long sleeves, standing band collar, and tailored drape of Image 2. "
         )
         plain_zone_clause = (
@@ -811,11 +911,18 @@ def _build_customize_prompt(
     reset_to_white_fabric: bool = False,
     izar_style_change: Optional[str] = None,
     has_orig_pants_ref: bool = False,
+    outfit_mode: str = DEFAULT_OUTFIT_MODE,
+    outfit_mode_changed: bool = False,
+    izar_fabric_name: Optional[str] = None,
+    izar_fabric_notes: Optional[str] = None,
 ) -> str:
+    mode = _normalize_outfit_mode(outfit_mode)
+    is_kurta_only = mode == "kurta_only"
     has_fabric = bool(fabric_name)
+    has_izar_fabric = bool(izar_fabric_name) and izar_style_change != "original"
     has_emb = bool(embroidery_name)
     has_makhi = bool(makhi_color)
-    has_izar_change = bool(izar_style_change)
+    has_izar_change = bool(izar_style_change) or has_izar_fabric
     color_label = (
         f"{makhi_color_name} ({makhi_color})" if makhi_color_name else (makhi_color or "")
     )
@@ -824,6 +931,10 @@ def _build_customize_prompt(
     fabric_img_num = None
     if has_fabric:
         fabric_img_num = next_img
+        next_img += 1
+    izar_fab_img_num = None
+    if has_izar_fabric:
+        izar_fab_img_num = next_img
         next_img += 1
     emb_img_num = None
     if has_emb:
@@ -834,7 +945,7 @@ def _build_customize_prompt(
         makhi_ref_img_num = next_img
         next_img += 1
     orig_pants_img_num = None
-    if has_izar_change and izar_style_change == "original" and has_orig_pants_ref:
+    if izar_style_change == "original" and has_orig_pants_ref:
         orig_pants_img_num = next_img
         next_img += 1
 
@@ -852,20 +963,49 @@ def _build_customize_prompt(
     else:
         makhi_ref_clause = ""
 
+    def _outfit_switch_instruction(v: str) -> Optional[str]:
+        if not outfit_mode_changed:
+            return None
+        if is_kurta_only:
+            if v == "front":
+                return (
+                    "OUTFIT SILHOUETTE CHANGE (SWITCH TO KURTA ONLY — REMOVE OUTER SAYA): Remove the outer open-front saya robe completely so the customer is "
+                    "wearing ONLY a tailored knee-length/mid-thigh Dawoodi Bohra Kurta with its crisp standing band collar, neat vertical front button placket, "
+                    "side slits, and long sleeves. Keep the customer's face, hands, posture, lower pants/izar, shoes, and background 100% unchanged."
+                )
+            return (
+                "OUTFIT SILHOUETTE CHANGE (SWITCH TO KURTA ONLY — REMOVE OUTER SAYA): Replace the long outer saya robe with ONLY a tailored knee-length/mid-thigh "
+                "Dawoodi Bohra Kurta from the back (standing band collar, clean straight hem, long sleeves). Keep the customer's head/topi, posture, lower pants/izar, shoes, and background 100% unchanged."
+            )
+        if v == "front":
+            return (
+                "OUTFIT SILHOUETTE CHANGE (SWITCH TO FULL KURTA & SAYA): Add the traditional long tailored open-front Dawoodi Bohra Saya robe "
+                "(calf/ankle length, standing band collar, open front showing the inner kurta placket, long sleeves) neatly over the inner kurta."
+            )
+        return (
+            "OUTFIT SILHOUETTE CHANGE (SWITCH TO FULL KURTA & SAYA): Dress the back in the traditional long calf/ankle-length Dawoodi Bohra Saya robe "
+            "(standing band collar, full tailored drape, long sleeves)."
+        )
+
     def _fabric_instruction(v: str) -> str:
         if reset_to_white_fabric:
-            area = (
-                "BOTH the outer open-front saya robe AND the inner kurta"
-                if v == "front"
-                else "the visible outer saya robe from the back"
-            )
+            if is_kurta_only:
+                area = "the entire Bohra Kurta"
+            else:
+                area = (
+                    "BOTH the outer open-front saya robe AND the inner kurta"
+                    if v == "front"
+                    else "the visible outer saya robe from the back"
+                )
             return (
                 f"FABRIC RESET TO PLAIN WHITE: Replace the current garment fabric/pattern on {area} completely with "
-                "clean, plain crisp white cotton fabric (matching traditional plain white Bohra Kurta Saya cloth), "
+                "clean, plain crisp white cotton fabric (matching traditional plain white Bohra attire cloth), "
                 "preserving all natural tailoring seams, draping folds, shadows, and lighting from Image 1."
             )
-        cat = fabric_category or "saya_kurta"
-        if v == "front":
+        cat = fabric_category or ("kurta" if is_kurta_only else "saya_kurta")
+        if is_kurta_only:
+            target_area = "the ENTIRE Bohra Kurta"
+        elif v == "front":
             target_area = {
                 "saya_kurta": "BOTH the outer open-front saya robe AND the inner kurta",
                 "saya": "ONLY the outer open-front saya robe (keeping the inner kurta plain crisp white)",
@@ -888,33 +1028,48 @@ def _build_customize_prompt(
     def _izar_instruction() -> Optional[str]:
         if not has_izar_change:
             return None
+        garment_name = "Kurta" if is_kurta_only else "Kurta Saya"
         if izar_style_change == "original":
             if orig_pants_img_num:
                 return (
                     f"LOWER BOTTOM / PANTS (from Image {orig_pants_img_num} — RESTORE CUSTOMER'S OWN PANTS): "
-                    f"Replace ONLY the lower trousers visible below the kurta saya hem with the customer's EXACT original "
+                    f"Replace ONLY the lower trousers visible below the {garment_name} hem with the customer's EXACT original "
                     f"jeans/pants from Image {orig_pants_img_num} (matching the exact denim/fabric, color, fit, cuffs, and shoes "
-                    f"visible in Image {orig_pants_img_num}). Keep the entire Kurta Saya upper garment, hem length, face, and background from Image 1."
+                    f"visible in Image {orig_pants_img_num}). Keep the upper {garment_name}, hem length, face, and background from Image 1."
                 )
             return (
-                "LOWER BOTTOM / PANTS: Keep the customer's own original jeans/pants visible below the kurta saya hem unchanged."
+                f"LOWER BOTTOM / PANTS: Keep the customer's own original jeans/pants visible below the {garment_name} hem unchanged."
             )
-        style_info = IZAR_STYLES[_normalize_izar_style(izar_style_change)]
+        style_key = _normalize_izar_style(izar_style_change or "parallel_izar")
+        style_info = IZAR_STYLES[style_key]
+        if izar_fab_img_num:
+            iz_note = f" ({izar_fabric_notes})" if izar_fabric_notes else ""
+            return (
+                f"LOWER BOTTOM / IZAR ({style_info['label']} tailored in FABRIC from Image {izar_fab_img_num} — '{izar_fabric_name}'{iz_note}): "
+                f"Replace ONLY the lower pants/trousers visible below the {garment_name} hem with {style_info['prompt']}, "
+                f"tailored specifically from the EXACT fabric color, weave, texture, and pattern shown in Image {izar_fab_img_num} "
+                "(maintaining realistic pattern scale, draping folds, shadows, and studio lighting). "
+                f"Keep the upper {garment_name}, shoes/socks, posture, and floor 100% identical to Image 1."
+            )
         return (
-            f"LOWER BOTTOM / IZAR ({style_info['label']}): Replace ONLY the lower pants/trousers visible below the kurta saya hem "
-            f"with {style_info['prompt']}. Keep the Kurta Saya length/hem, shoes/socks, posture, and floor 100% identical to Image 1."
+            f"LOWER BOTTOM / IZAR ({style_info['label']}): Replace ONLY the lower pants/trousers visible below the {garment_name} hem "
+            f"with {style_info['prompt']}. Keep the {garment_name} length/hem, shoes/socks, posture, and floor 100% identical to Image 1."
         )
 
     keep_trousers_word = "" if has_izar_change else "trousers, "
     izar_part = _izar_instruction()
+    outfit_part = _outfit_switch_instruction(view)
+    garment_desc = "traditional Dawoodi Bohra Kurta" if is_kurta_only else "traditional Dawoodi Bohra Kurta Saya"
 
     if view == "front":
         parts = [
-            "Image 1 is a full-length FRONT photograph of a customer wearing a traditional Dawoodi Bohra Kurta Saya.",
-            "Edit Image 1 ONLY on the designated garment fabric, lower-bottom, embroidery, and makhi trim zones. "
+            f"Image 1 is a full-length FRONT photograph of a customer wearing a {garment_desc}.",
+            "Edit Image 1 ONLY on the designated garment silhouette, fabric, lower-bottom, embroidery, and makhi trim zones. "
             f"Keep the customer's face, glasses, topi, beard, hands, body shape, posture, {keep_trousers_word}shoes/feet, "
             "the entire room/wall/floor background, lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
         ]
+        if outfit_part:
+            parts.append(outfit_part)
         if has_fabric or reset_to_white_fabric:
             parts.append(_fabric_instruction("front"))
         else:
@@ -924,41 +1079,65 @@ def _build_customize_prompt(
         if izar_part:
             parts.append(izar_part)
         if has_emb:
-            parts.append(
-                f"EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery pattern, motifs, stitch density, "
-                f"and thread colors in Image {emb_img_num}. Apply that EXACT border/strip embroidery design STRICTLY ONLY onto ONE zone on the front:\n"
-                "  (A) OUTER SAYA STANDING COLLAR BAND ONLY: Wrapping neatly around the left and right standing collar panels and STOPPING COMPLETELY at the bottom front corners of the collar.\n"
-                "CRITICAL EXCLUSIONS —\n"
-                "  1. NO EMBROIDERY ON SLEEVES OR SLEEVE CUFFS! Keep both sleeves and both sleeve cuffs 100% FREE of any embroidery band, motif, or border strip (sleeve cuffs MUST remain clean garment fabric — receiving ONLY thin ~3–4 mm makhi edging around the outer wrist rim if makhi is requested, NEVER any embroidery!).\n"
-                "  2. DO NOT put any wide embroidery strip/band down the vertical front opening edges of the outer saya coat, down the chest, or along the inner kurta placket! "
-                "Both vertical front opening edges of the outer saya coat below the collar MUST remain clean matching garment fabric (receiving ONLY thin ~3–4 mm makhi edging if makhi is requested, NEVER wide embroidered strips).\n"
-                f"  3. If Image {emb_img_num} has both a border strip and a large heart/paan motif, use ONLY the strip/border on the standing collar (NEVER paste the back paan motif onto the front chest, and NEVER place any embroidery on the sleeves/cuffs)."
-            )
+            if is_kurta_only:
+                parts.append(
+                    f"EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery pattern, motifs, stitch density, "
+                    f"and thread colors in Image {emb_img_num}. Apply that EXACT border/strip embroidery design STRICTLY ONLY onto the KURTA STANDING COLLAR BAND:\n"
+                    "  (A) KURTA STANDING COLLAR BAND ONLY: Wrapping neatly around the standing band collar of the kurta and STOPPING COMPLETELY at the front corners of the collar.\n"
+                    "CRITICAL EXCLUSIONS —\n"
+                    "  1. NO EMBROIDERY ON SLEEVES OR SLEEVE CUFFS! Keep both sleeves and both sleeve cuffs 100% FREE of any embroidery band, motif, or border strip (receiving ONLY thin ~3–4 mm makhi edging around the outer wrist rim if makhi is requested).\n"
+                    "  2. DO NOT put wide embroidery strips down the chest or over the button placket! Keep the kurta placket clean garment fabric (receiving ONLY a single thin ~3–4 mm makhi edge line if makhi is requested).\n"
+                    f"  3. If Image {emb_img_num} has both a border strip and a large heart/paan motif, use ONLY the strip/border on the standing collar (NEVER paste the back paan motif onto the front chest)."
+                )
+            else:
+                parts.append(
+                    f"EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery pattern, motifs, stitch density, "
+                    f"and thread colors in Image {emb_img_num}. Apply that EXACT border/strip embroidery design STRICTLY ONLY onto ONE zone on the front:\n"
+                    "  (A) OUTER SAYA STANDING COLLAR BAND ONLY: Wrapping neatly around the left and right standing collar panels and STOPPING COMPLETELY at the bottom front corners of the collar.\n"
+                    "CRITICAL EXCLUSIONS —\n"
+                    "  1. NO EMBROIDERY ON SLEEVES OR SLEEVE CUFFS! Keep both sleeves and both sleeve cuffs 100% FREE of any embroidery band, motif, or border strip (sleeve cuffs MUST remain clean garment fabric — receiving ONLY thin ~3–4 mm makhi edging around the outer wrist rim if makhi is requested, NEVER any embroidery!).\n"
+                    "  2. DO NOT put any wide embroidery strip/band down the vertical front opening edges of the outer saya coat, down the chest, or along the inner kurta placket! "
+                    "Both vertical front opening edges of the outer saya coat below the collar MUST remain clean matching garment fabric (receiving ONLY thin ~3–4 mm makhi edging if makhi is requested, NEVER wide embroidered strips).\n"
+                    f"  3. If Image {emb_img_num} has both a border strip and a large heart/paan motif, use ONLY the strip/border on the standing collar (NEVER paste the back paan motif onto the front chest, and NEVER place any embroidery on the sleeves/cuffs)."
+                )
         else:
             parts.append(
-                "EMBROIDERY: Keep the standing saya collar, sleeves, and sleeve cuffs completely free of any embroidery pattern."
+                "EMBROIDERY: Keep the standing collar, sleeves, and sleeve cuffs completely free of any embroidery pattern."
             )
 
         if has_makhi:
-            parts.append(
-                f"MAKHI COLOR ({color_label}): Apply authentic Dawoodi Bohra hand-stitched 'single makhi' trim — "
-                f"a crisp, delicate ~3–4 mm wide narrow braided border lined with tiny, uniform triangular/scalloped "
-                f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
-                f"matte-silk zari thread sheen and subtle fabric shadow.{makhi_ref_clause} Place this exact thin scalloped makhi trim STRICTLY ONLY in these exact four places:\n"
-                "1. OUTER SAYA UPPER FRONT EDGES (CHEST ONLY — THIN MAKHI ONLY, NO WIDE EMBROIDERY): Running along BOTH vertical front opening edges of the outer saya coat ONLY on the upper chest — "
-                "starting right below the collar corners and STOPPING CLEANLY AT MID-CHEST LEVEL (aligned with the bottom end of the inner kurta placket). "
-                "These two vertical chest edges must have ONLY this thin ~3–4 mm scalloped makhi edging on clean garment fabric (NEVER wide embroidery strips running down the front opening edges!). "
-                "Leave the entire lower half of both outer saya front edges (below mid-chest, past the waist and down to the bottom hem) 100% clean matching fabric with NO makhi and NO embroidery.\n"
-                "2. OUTER SAYA COLLAR (TOP RIM ONLY): Tracing neatly along ONLY the TOP upper rim of the saya's standing band collar (nearest the beard/neck; "
-                "if collar embroidery is also selected, along the top edge of the embroidered band). Leave the BOTTOM base seam of the collar (where the collar meets the shoulders) 100% clean with NO makhi.\n"
-                "3. INNER KURTA PLACKET (SINGLE VERTICAL EDGE ONLY): Running as a SINGLE straight vertical line down ONLY the viewer's LEFT overlapping edge of the inner kurta button placket "
-                "(from the neck opening straight down to the end of the placket, matching the single straight vertical line in the reference photo). "
-                "Do NOT put makhi on the viewer's RIGHT side of the button placket and do NOT wrap makhi around the bottom edge/U-tip of the placket.\n"
-                "4. SLEEVE CUFFS (THIN MAKHI ONLY — NO EMBROIDERY): Edging the outer wrist rims of both saya sleeve cuffs ONLY with this fine ~3–4 mm scalloped picot makhi stitch — keep both sleeves and cuffs completely free of any embroidery band."
-            )
+            if is_kurta_only:
+                parts.append(
+                    f"MAKHI COLOR ({color_label}): Apply authentic Dawoodi Bohra hand-stitched 'single makhi' trim — "
+                    f"a crisp, delicate ~3–4 mm wide narrow braided border lined with tiny, uniform triangular/scalloped "
+                    f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
+                    f"matte-silk zari thread sheen and subtle fabric shadow.{makhi_ref_clause} Place this exact thin scalloped makhi trim STRICTLY ONLY in these exact three places on the Kurta:\n"
+                    "1. KURTA STANDING COLLAR (TOP RIM ONLY): Tracing neatly along ONLY the TOP upper rim of the kurta's standing band collar (nearest the neck; "
+                    "if collar embroidery is also selected, along the top edge of the embroidered band). Leave the bottom base seam of the collar 100% clean with NO makhi.\n"
+                    "2. KURTA FRONT BUTTON PLACKET (SINGLE VERTICAL EDGE ONLY): Running as a SINGLE straight vertical line down ONLY the viewer's LEFT overlapping edge of the kurta button placket "
+                    "(from the neck opening straight down to the end of the placket). Do NOT put makhi on the viewer's RIGHT side of the placket and do NOT wrap makhi around the bottom U-tip.\n"
+                    "3. SLEEVE CUFFS (THIN MAKHI ONLY — NO EMBROIDERY): Edging the outer wrist rims of both kurta sleeve cuffs ONLY with this fine ~3–4 mm scalloped picot makhi stitch — keep both sleeves and cuffs completely free of any embroidery band."
+                )
+            else:
+                parts.append(
+                    f"MAKHI COLOR ({color_label}): Apply authentic Dawoodi Bohra hand-stitched 'single makhi' trim — "
+                    f"a crisp, delicate ~3–4 mm wide narrow braided border lined with tiny, uniform triangular/scalloped "
+                    f"picot teeth (sawtooth/zig-zag hand-embroidery edging) — in exact color {color_label} with realistic "
+                    f"matte-silk zari thread sheen and subtle fabric shadow.{makhi_ref_clause} Place this exact thin scalloped makhi trim STRICTLY ONLY in these exact four places:\n"
+                    "1. OUTER SAYA UPPER FRONT EDGES (CHEST ONLY — THIN MAKHI ONLY, NO WIDE EMBROIDERY): Running along BOTH vertical front opening edges of the outer saya coat ONLY on the upper chest — "
+                    "starting right below the collar corners and STOPPING CLEANLY AT MID-CHEST LEVEL (aligned with the bottom end of the inner kurta placket). "
+                    "These two vertical chest edges must have ONLY this thin ~3–4 mm scalloped makhi edging on clean garment fabric (NEVER wide embroidery strips running down the front opening edges!). "
+                    "Leave the entire lower half of both outer saya front edges (below mid-chest, past the waist and down to the bottom hem) 100% clean matching fabric with NO makhi and NO embroidery.\n"
+                    "2. OUTER SAYA COLLAR (TOP RIM ONLY): Tracing neatly along ONLY the TOP upper rim of the saya's standing band collar (nearest the beard/neck; "
+                    "if collar embroidery is also selected, along the top edge of the embroidered band). Leave the BOTTOM base seam of the collar (where the collar meets the shoulders) 100% clean with NO makhi.\n"
+                    "3. INNER KURTA PLACKET (SINGLE VERTICAL EDGE ONLY): Running as a SINGLE straight vertical line down ONLY the viewer's LEFT overlapping edge of the inner kurta button placket "
+                    "(from the neck opening straight down to the end of the placket, matching the single straight vertical line in the reference photo). "
+                    "Do NOT put makhi on the viewer's RIGHT side of the button placket and do NOT wrap makhi around the bottom edge/U-tip of the placket.\n"
+                    "4. SLEEVE CUFFS (THIN MAKHI ONLY — NO EMBROIDERY): Edging the outer wrist rims of both saya sleeve cuffs ONLY with this fine ~3–4 mm scalloped picot makhi stitch — keep both sleeves and cuffs completely free of any embroidery band."
+                )
         else:
             parts.append(
-                "MAKHI: Keep the front saya opening edges, inner kurta placket, collar rims, and sleeve cuffs clean with no colored makhi trim."
+                "MAKHI: Keep the front edges, kurta placket, collar rims, and sleeve cuffs clean with no colored makhi trim."
             )
 
         parts.append(
@@ -967,12 +1146,15 @@ def _build_customize_prompt(
         return "\n\n".join(parts)
 
     # Back view customization
+    back_garment = "traditional Dawoodi Bohra Kurta" if is_kurta_only else "traditional Dawoodi Bohra Saya"
     parts = [
-        "Image 1 is a full-length BACK photograph of a customer wearing a traditional Dawoodi Bohra Saya.",
-        "Edit Image 1 ONLY on the designated garment fabric, lower-bottom, embroidery, and makhi trim zones. "
+        f"Image 1 is a full-length BACK photograph of a customer wearing a {back_garment}.",
+        "Edit Image 1 ONLY on the designated garment silhouette, fabric, lower-bottom, embroidery, and makhi trim zones. "
         f"Keep the customer's head/topi, posture, arms, hands, {keep_trousers_word}shoes/feet, the entire room/wall/floor background, "
         "lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
     ]
+    if outfit_part:
+        parts.append(outfit_part)
     if has_fabric or reset_to_white_fabric:
         parts.append(_fabric_instruction("back"))
     else:
@@ -982,10 +1164,11 @@ def _build_customize_prompt(
     if izar_part:
         parts.append(izar_part)
     if has_emb:
+        back_target = "upper back of the kurta" if is_kurta_only else "upper back of the saya"
         parts.append(
             f"BACK EMBROIDERY (from Image {emb_img_num} — '{embroidery_name}'): Look closely at the embroidery design in Image {emb_img_num}. "
             f"If Image {emb_img_num} shows a heart-shaped / leaf-shaped (paan) or central ornamental motif, embroider that EXACT motif "
-            "centered neatly on the upper back of the saya (just below the back collar, between the shoulder blades, "
+            f"centered neatly on the {back_target} (just below the back collar, between the shoulder blades, "
             "appropriately sized ~12–16 cm and conforming naturally to the cloth folds). "
             "Orient the heart/paan motif UPRIGHT like a classic heart (two rounded lobes at the top near the collar, single pointed tip pointing straight downward — never upside-down). "
             f"Also wrap the matching strip/border embroidery from Image {emb_img_num} cleanly across the back of the standing collar band ONLY. "
@@ -1057,6 +1240,8 @@ def get_config():
     key = _get_api_key()
     mf = _master_path("front")
     mb = _master_path("back")
+    mkuf = _master_path("kurta_front")
+    mkub = _master_path("kurta_back")
     mkf = _master_path("makhi_front")
     mkb = _master_path("makhi_back")
     return {
@@ -1065,20 +1250,33 @@ def get_config():
         "model": _get_model(),
         "image_size": _get_image_size(),
         "models": [{"id": k, "label": v} for k, v in ALLOWED_MODELS.items()],
+        "outfit_modes": [
+            {"id": k, "label": v["label"], "short": v["short"], "desc": v["desc"]}
+            for k, v in OUTFIT_MODES.items()
+        ],
+        "fabric_categories": [
+            {"id": k, "label": v} for k, v in FABRIC_CATEGORIES.items()
+        ],
         "izar_styles": [
             {"id": k, "label": v["label"], "short": v["short"], "desc": v["desc"]}
             for k, v in IZAR_STYLES.items()
         ],
         "has_master_front": mf.is_file(),
         "has_master_back": mb.is_file(),
+        "has_master_kurta_front": mkuf.is_file(),
+        "has_master_kurta_back": mkub.is_file(),
         "has_makhi_ref_front": mkf.is_file(),
         "has_makhi_ref_back": mkb.is_file(),
         "master_front_url": f"/api/gemini/master-outfit/front?v={int(mf.stat().st_mtime)}" if mf.is_file() else None,
         "master_back_url": f"/api/gemini/master-outfit/back?v={int(mb.stat().st_mtime)}" if mb.is_file() else None,
+        "master_kurta_front_url": f"/api/gemini/master-outfit/kurta_front?v={int(mkuf.stat().st_mtime)}" if mkuf.is_file() else None,
+        "master_kurta_back_url": f"/api/gemini/master-outfit/kurta_back?v={int(mkub.stat().st_mtime)}" if mkub.is_file() else None,
         "makhi_ref_front_url": f"/api/gemini/master-outfit/makhi_front?v={int(mkf.stat().st_mtime)}" if mkf.is_file() else None,
         "makhi_ref_back_url": f"/api/gemini/master-outfit/makhi_back?v={int(mkb.stat().st_mtime)}" if mkb.is_file() else None,
         "master_front_updated_at": int(mf.stat().st_mtime) if mf.is_file() else None,
         "master_back_updated_at": int(mb.stat().st_mtime) if mb.is_file() else None,
+        "master_kurta_front_updated_at": int(mkuf.stat().st_mtime) if mkuf.is_file() else None,
+        "master_kurta_back_updated_at": int(mkub.stat().st_mtime) if mkub.is_file() else None,
         "makhi_ref_front_updated_at": int(mkf.stat().st_mtime) if mkf.is_file() else None,
         "makhi_ref_back_updated_at": int(mkb.stat().st_mtime) if mkb.is_file() else None,
         "has_sample_front": (SAMPLES_DIR / "sample_front.jpg").is_file(),
@@ -1673,7 +1871,9 @@ def _collect_admin_sessions() -> list[dict[str, Any]]:
             views.append("back")
 
         saved_state = meta.get("saved_state") or {}
+        outfit_mode = _normalize_outfit_mode(saved_state.get("outfit_mode") or meta.get("initial_outfit_mode"))
         fab_id = (saved_state.get("fabric_id") or "").strip()
+        izar_fab_id = (saved_state.get("izar_fabric_id") or "").strip()
         emb_id = (saved_state.get("embroidery_id") or "").strip()
         izar_id = _normalize_izar_style(saved_state.get("izar_style"))
 
@@ -1702,8 +1902,12 @@ def _collect_admin_sessions() -> list[dict[str, Any]]:
                 "render_count": render_count,
                 "has_makhi_layer": _has_makhi_layer(sdir, "front"),
                 "saved_state": {
+                    "outfit_mode": outfit_mode,
+                    "outfit_mode_label": OUTFIT_MODES[outfit_mode]["short"],
                     "fabric_id": fab_id,
                     "fabric_name": fab_map.get(fab_id, "Default White") if fab_id else "Default White",
+                    "izar_fabric_id": izar_fab_id,
+                    "izar_fabric_name": fab_map.get(izar_fab_id, "Matching Cotton") if izar_fab_id else "Matching Cotton",
                     "embroidery_id": emb_id,
                     "embroidery_name": emb_map.get(emb_id, "None") if emb_id else "None",
                     "izar_style": izar_id,
@@ -1785,8 +1989,10 @@ def admin_overview(x_admin_password: Optional[str] = Header(None)):
             }
         )
     master_defs = [
-        ("front", "Master Front Outfit", cfg.get("master_front_url"), cfg.get("master_front_updated_at")),
-        ("back", "Master Back Outfit", cfg.get("master_back_url"), cfg.get("master_back_updated_at")),
+        ("front", "Master Front Outfit (Kurta & Saya)", cfg.get("master_front_url"), cfg.get("master_front_updated_at")),
+        ("back", "Master Back Outfit (Kurta & Saya)", cfg.get("master_back_url"), cfg.get("master_back_updated_at")),
+        ("kurta_front", "Master Kurta Only (Front)", cfg.get("master_kurta_front_url"), cfg.get("master_kurta_front_updated_at")),
+        ("kurta_back", "Master Kurta Only (Back)", cfg.get("master_kurta_back_url"), cfg.get("master_kurta_back_updated_at")),
         ("makhi_front", "Makhi Stitch Reference (Front)", cfg.get("makhi_ref_front_url"), cfg.get("makhi_ref_front_updated_at")),
         ("makhi_back", "Makhi Stitch Reference (Back)", cfg.get("makhi_ref_back_url"), cfg.get("makhi_ref_back_updated_at")),
     ]
@@ -1862,14 +2068,17 @@ async def create_dressed_session(
     front_photo: UploadFile = File(...),
     back_photo: Optional[UploadFile] = File(None),
     label: str = Form(""),
+    outfit_mode: str = Form(DEFAULT_OUTFIT_MODE),
     fabric_id: str = Form(""),
     izar_style: str = Form(DEFAULT_IZAR_STYLE),
+    izar_fabric_id: str = Form(""),
     skip_ai_dress: bool = Form(False),
     reuse_existing: bool = Form(True),
 ):
     front_im = await _read_uploaded_image(front_photo, max_side=1536)
     back_im = await _read_uploaded_image(back_photo, max_side=1536) if back_photo else None
 
+    mode = _normalize_outfit_mode(outfit_mode)
     fab_id = fabric_id.strip()
     fab_item = None
     if fab_id:
@@ -1878,18 +2087,33 @@ async def create_dressed_session(
             raise HTTPException(404, "Selected fabric no longer exists.")
 
     izar = _normalize_izar_style(izar_style)
+    iz_fab_id = izar_fabric_id.strip()
+    iz_fab_item = None
+    if iz_fab_id:
+        iz_fab_item = _find_fabric(iz_fab_id)
+        if not iz_fab_item:
+            raise HTTPException(404, "Selected izar fabric no longer exists.")
+        # If user chose an Izar fabric while 'original' pants was selected, default to Parallel Fit Izar
+        if izar == "original":
+            izar = "parallel_izar"
+    if izar == "original":
+        iz_fab_id = ""
+        iz_fab_item = None
 
-    # Compute photo + initial-fabric + lower-bottom fingerprint so re-uploading the same combo reuses the stored dressed image (0 API calls!)
+    # Compute photo + outfit-mode + fabric + lower-bottom fingerprint so re-uploading the same combo reuses the stored dressed image (0 API calls!)
     hasher = hashlib.sha256()
     hasher.update(front_im.resize((128, 128)).tobytes())
     if back_im is not None:
         hasher.update(b"|BACK|")
         hasher.update(back_im.resize((128, 128)).tobytes())
     hasher.update(b"|DIRECT" if skip_ai_dress else b"|AI")
+    hasher.update(f"|MODE:{mode}".encode("utf-8"))
     if not skip_ai_dress:
         if fab_id:
             hasher.update(f"|FAB:{fab_id}".encode("utf-8"))
         hasher.update(f"|IZAR2:{izar}".encode("utf-8"))
+        if iz_fab_id:
+            hasher.update(f"|IZARFAB:{iz_fab_id}".encode("utf-8"))
     photo_hash = hasher.hexdigest()[:16]
 
     if reuse_existing:
@@ -1898,19 +2122,22 @@ async def create_dressed_session(
             return {**existing, "reused": True}
 
     fabric_im: Optional[Image.Image] = None
+    izar_fabric_im: Optional[Image.Image] = None
     if not skip_ai_dress:
         if not _get_api_key():
             raise HTTPException(
                 503,
                 "Gemini API key not set. Open 'Setup & API Key' in the top bar and paste your Gemini API key.",
             )
-        master_front_path = _master_path("front")
+        kurta_front_path = _master_path("kurta_front")
+        kurta_back_path = _master_path("kurta_back")
+        master_front_path = kurta_front_path if (mode == "kurta_only" and kurta_front_path.is_file()) else _master_path("front")
         if not master_front_path.is_file():
             raise HTTPException(
                 400,
                 "Master Kurta Saya outfit image is missing. Upload the master outfit in 'Setup & API Key'.",
             )
-        master_back_path = _master_path("back")
+        master_back_path = kurta_back_path if (mode == "kurta_only" and kurta_back_path.is_file()) else _master_path("back")
         master_front_im = Image.open(master_front_path).convert("RGB")
         master_back_im = (
             Image.open(master_back_path).convert("RGB")
@@ -1919,6 +2146,8 @@ async def create_dressed_session(
         )
         if fab_item:
             fabric_im = Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB")
+        if iz_fab_item:
+            izar_fabric_im = Image.open(FABRICS_DIR / iz_fab_item["filename"]).convert("RGB")
     else:
         master_back_path = _master_path("back")
         master_front_im = None
@@ -1933,8 +2162,10 @@ async def create_dressed_session(
     if back_im is not None:
         back_im.save(sdir / "original_back.jpg", format="JPEG", quality=93)
 
+    initial_outfit_mode = mode
     initial_fabric_id = "" if skip_ai_dress else fab_id
     initial_izar_style = DEFAULT_IZAR_STYLE if skip_ai_dress else izar
+    initial_izar_fabric_id = "" if skip_ai_dress else iz_fab_id
     clean_label = label.strip()[:60] or time.strftime("Customer %d %b · %I:%M %p")
     created_ts = int(time.time())
     init_original_urls = {"front": f"/api/gemini/session/{session_id}/image/original_front"}
@@ -1952,11 +2183,15 @@ async def create_dressed_session(
         "original_urls": init_original_urls,
         "base_urls": {},
         "latest_urls": {},
+        "initial_outfit_mode": initial_outfit_mode,
         "initial_fabric_id": initial_fabric_id,
         "initial_izar_style": initial_izar_style,
+        "initial_izar_fabric_id": initial_izar_fabric_id,
         "saved_state": {
+            "outfit_mode": initial_outfit_mode,
             "fabric_id": initial_fabric_id,
             "izar_style": initial_izar_style,
+            "izar_fabric_id": initial_izar_fabric_id,
             "embroidery_id": "",
             "makhi_color": "",
             "makhi_color_name": "Plain White",
@@ -1976,11 +2211,16 @@ async def create_dressed_session(
                 fabric_category=fab_item["category"] if fab_item else None,
                 fabric_notes=fab_item.get("notes") if fab_item else None,
                 izar_style=izar,
+                outfit_mode=mode,
+                izar_fabric_name=iz_fab_item["name"] if iz_fab_item else None,
+                izar_fabric_notes=iz_fab_item.get("notes") if iz_fab_item else None,
             )
             assert ref_im is not None
             imgs = [cust_im, ref_im]
             if fabric_im is not None:
                 imgs.append(fabric_im)
+            if izar_fabric_im is not None:
+                imgs.append(izar_fabric_im)
             dressed = _call_gemini_image(prompt, imgs, aspect_ratio=ar)
         # Save immediately so a dressed base image is NEVER lost
         dressed.save(sdir / f"base_{view}.png", format="PNG")
@@ -2020,11 +2260,15 @@ async def create_dressed_session(
             "base_urls": base_urls,
             "original_urls": original_urls,
             "latest_urls": latest_urls,
+            "initial_outfit_mode": initial_outfit_mode,
             "initial_fabric_id": initial_fabric_id,
             "initial_izar_style": initial_izar_style,
+            "initial_izar_fabric_id": initial_izar_fabric_id,
             "saved_state": {
+                "outfit_mode": initial_outfit_mode,
                 "fabric_id": initial_fabric_id,
                 "izar_style": initial_izar_style,
+                "izar_fabric_id": initial_izar_fabric_id,
                 "embroidery_id": "",
                 "makhi_color": "",
                 "makhi_color_name": "Plain White",
@@ -2049,14 +2293,16 @@ async def create_dressed_session(
 async def customize_session(
     session_id: str,
     view: str = Form("front"),
+    outfit_mode: str = Form(""),
     fabric_id: str = Form(""),
     izar_style: str = Form(DEFAULT_IZAR_STYLE),
+    izar_fabric_id: str = Form(""),
     embroidery_id: str = Form(""),
     makhi_color: str = Form(""),
     makhi_color_name: str = Form(""),
     force: bool = Form(False),
 ):
-    """Apply fabric, lower-bottom/izar style, embroidery (collar / back paan only), and Makhi color."""
+    """Apply outfit mode (Kurta & Saya / Kurta Only), fabric, lower-bottom/izar style & fabric, embroidery, and Makhi color."""
     if view not in ("front", "back"):
         raise HTTPException(400, "View must be 'front' or 'back'.")
     meta = _read_session_meta(session_id)
@@ -2068,12 +2314,20 @@ async def customize_session(
     if not base_path.is_file():
         raise HTTPException(404, "Base dressed image not found.")
 
+    initial_outfit_mode = _normalize_outfit_mode(meta.get("initial_outfit_mode", DEFAULT_OUTFIT_MODE))
     initial_fabric_id = (meta.get("initial_fabric_id") or "").strip()
     has_tracked_izar = "initial_izar_style" in meta
     initial_izar_style = _normalize_izar_style(meta.get("initial_izar_style", DEFAULT_IZAR_STYLE))
+    initial_izar_fabric_id = (meta.get("initial_izar_fabric_id") or "").strip()
 
+    mode = _normalize_outfit_mode(outfit_mode or initial_outfit_mode)
     fab_id = fabric_id.strip()
     izar = _normalize_izar_style(izar_style)
+    iz_fab_id = izar_fabric_id.strip()
+    if iz_fab_id and izar == "original":
+        izar = "parallel_izar"
+    if izar == "original":
+        iz_fab_id = ""
     emb_id = embroidery_id.strip()
     color = makhi_color.strip()
     color_name = makhi_color_name.strip()[:40]
@@ -2082,19 +2336,29 @@ async def customize_session(
         raise HTTPException(422, "Makhi color must be a valid hex code like #7A3E26.")
 
     meta["saved_state"] = {
+        "outfit_mode": mode,
         "fabric_id": fab_id,
         "izar_style": izar,
+        "izar_fabric_id": iz_fab_id,
         "embroidery_id": emb_id,
         "makhi_color": color.upper(),
         "makhi_color_name": color_name or ("Plain White" if not color else color.upper()),
     }
 
+    outfit_mode_changed = mode != initial_outfit_mode
     # Older sessions (before initial_izar_style existed) had white izar on front; allow restoring original pants on front!
     legacy_front_izar = (not has_tracked_izar) and (view == "front") and (izar == "original")
-    need_izar_change = (izar != initial_izar_style) or (legacy_front_izar and force)
+    need_izar_change = (izar != initial_izar_style) or (iz_fab_id != initial_izar_fabric_id) or (legacy_front_izar and force)
 
     # Matches the session's initial dressed base -> instant stored base image!
-    if fab_id == initial_fabric_id and not need_izar_change and not emb_id and not color and not force:
+    if (
+        not outfit_mode_changed
+        and fab_id == initial_fabric_id
+        and not need_izar_change
+        and not emb_id
+        and not color
+        and not force
+    ):
         url = f"/api/gemini/session/{session_id}/image/base_{view}"
         meta.setdefault("latest_urls", {})[view] = url
         _write_session_meta(session_id, meta)
@@ -2113,30 +2377,38 @@ async def customize_session(
         if not fab_item:
             raise HTTPException(404, "Selected fabric no longer exists.")
 
+    iz_fab_item = None
+    if iz_fab_id:
+        iz_fab_item = _find_fabric(iz_fab_id)
+        if not iz_fab_item:
+            raise HTTPException(404, "Selected izar fabric no longer exists.")
+
     emb_item = None
     if emb_id:
         emb_item = _find_embroidery(emb_id)
         if not emb_item:
             raise HTTPException(404, "Selected embroidery design no longer exists.")
 
-    need_fabric_swap = bool(fab_item and fab_id != initial_fabric_id)
+    need_fabric_swap = bool(fab_item and (fab_id != initial_fabric_id or outfit_mode_changed))
     reset_to_white = bool(not fab_id and initial_fabric_id)
     active_fab_path = (FABRICS_DIR / fab_item["filename"]) if fab_item else None
     orig_photo_path = sdir / f"original_{view}.jpg"
     use_orig_pants_ref = bool(need_izar_change and izar == "original" and orig_photo_path.is_file())
     izar_change_arg = izar if need_izar_change else None
+    use_izar_fab = bool(need_izar_change and iz_fab_item and izar != "original")
 
     model = _get_model()
     size = _get_image_size()
 
     # ------------------------------------------------------------------
-    # CASE 1: No Makhi color selected (Embroidery / Fabric / Izar only)
-    # 1 Gemini call per (fabric, izar, embroidery), cached permanently on disk!
+    # CASE 1: No Makhi color selected (Outfit Mode / Embroidery / Fabric / Izar only)
+    # 1 Gemini call per combo, cached permanently on disk!
     # ------------------------------------------------------------------
     if not color:
-        plain_ver = "PLAIN_EMB_V3" if emb_id else "PLAIN_FAB_V2"
-        izar_tag = f"|IZAR:{izar}" if need_izar_change else ""
-        cache_src = f"{plain_ver}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{model}|{size}{izar_tag}"
+        plain_ver = "PLAIN_EMB_V4" if emb_id else "PLAIN_FAB_V3"
+        mode_tag = f"|MODE:{mode}" if outfit_mode_changed or mode != DEFAULT_OUTFIT_MODE else ""
+        izar_tag = f"|IZAR:{izar}|IFAB:{iz_fab_id}" if need_izar_change else ""
+        cache_src = f"{plain_ver}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{model}|{size}{mode_tag}{izar_tag}"
         render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
         render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -2161,6 +2433,8 @@ async def customize_session(
             imgs = [base_im]
             if need_fabric_swap and fab_item:
                 imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
+            if use_izar_fab and iz_fab_item:
+                imgs.append(Image.open(FABRICS_DIR / iz_fab_item["filename"]).convert("RGB"))
             if emb_item:
                 imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
             if use_orig_pants_ref:
@@ -2177,6 +2451,10 @@ async def customize_session(
                 reset_to_white_fabric=reset_to_white,
                 izar_style_change=izar_change_arg,
                 has_orig_pants_ref=use_orig_pants_ref,
+                outfit_mode=mode,
+                outfit_mode_changed=outfit_mode_changed,
+                izar_fabric_name=iz_fab_item["name"] if use_izar_fab and iz_fab_item else None,
+                izar_fabric_notes=iz_fab_item.get("notes") if use_izar_fab and iz_fab_item else None,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
@@ -2203,11 +2481,9 @@ async def customize_session(
             )
 
     # ------------------------------------------------------------------
-    # CASE 2: Makhi color selected (with or without Embroidery / Fabric / Izar)
-    # 1 Gemini call per (fabric, izar, embroidery) renders real Embroidery + real
-    # Single Makhi in a chroma key color (#1557D6 Cobalt Blue / #16804A Green / #C818A0 Magenta).
-    # ALL 15+ Makhi color swaps & custom colors recolor IN-PLACE on that EXACT
-    # same image with 0 API calls and 0.0 px placement drift!
+    # CASE 2: Makhi color selected (with or without Outfit Mode / Embroidery / Fabric / Izar)
+    # 1 Gemini call per combo renders real Embroidery + real Single Makhi in chroma key color.
+    # ALL 15+ Makhi color swaps & custom colors recolor IN-PLACE with 0 API calls!
     # ------------------------------------------------------------------
     makhi_ref_path = MASTER_DIR / ("makhi_back_ref.jpg" if view == "back" else "makhi_ref.jpg")
     if not makhi_ref_path.is_file():
@@ -2217,9 +2493,10 @@ async def customize_session(
     emb_file_path = (EMB_DIR / emb_item["filename"]) if emb_item else None
     key_info = lc.pick_key_makhi_for_embroidery(emb_file_path, fabric_path=active_fab_path)
 
-    km_ver_tag = "KEYMASTER_V3" if emb_id else "KEYMASTER_V2"
-    izar_tag = f"|IZAR:{izar}" if need_izar_change else ""
-    km_src = f"{km_ver_tag}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}{izar_tag}"
+    km_ver_tag = "KEYMASTER_V4" if emb_id else "KEYMASTER_V3"
+    mode_tag = f"|MODE:{mode}" if outfit_mode_changed or mode != DEFAULT_OUTFIT_MODE else ""
+    izar_tag = f"|IZAR:{izar}|IFAB:{iz_fab_id}" if need_izar_change else ""
+    km_src = f"{km_ver_tag}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}{mode_tag}{izar_tag}"
     km_key = hashlib.sha256(km_src.encode("utf-8")).hexdigest()[:20]
     km_path = sdir / "renders" / f"km_{km_key}.png"
 
@@ -2233,6 +2510,8 @@ async def customize_session(
             imgs = [base_im]
             if need_fabric_swap and fab_item:
                 imgs.append(Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB"))
+            if use_izar_fab and iz_fab_item:
+                imgs.append(Image.open(FABRICS_DIR / iz_fab_item["filename"]).convert("RGB"))
             if emb_item:
                 imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
             if use_makhi_ref:
@@ -2251,6 +2530,10 @@ async def customize_session(
                 reset_to_white_fabric=reset_to_white,
                 izar_style_change=izar_change_arg,
                 has_orig_pants_ref=use_orig_pants_ref,
+                outfit_mode=mode,
+                outfit_mode_changed=outfit_mode_changed,
+                izar_fabric_name=iz_fab_item["name"] if use_izar_fab and iz_fab_item else None,
+                izar_fabric_notes=iz_fab_item.get("notes") if use_izar_fab and iz_fab_item else None,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)

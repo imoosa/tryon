@@ -169,9 +169,10 @@
 
   /* Layout */
   .container {
-    max-width: 1380px;
-    margin: 0 auto;
-    padding: 22px 24px 44px;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 20px 24px 44px;
   }
 
   /* Lock screen */
@@ -1274,7 +1275,8 @@
               <select class="input" id="fab-cat">
                 <option value="saya_kurta">Full Kurta &amp; Saya (Both)</option>
                 <option value="saya">Saya Only (Outer Robe)</option>
-                <option value="kurta">Kurta Only (Inner)</option>
+                <option value="kurta">Kurta Only (Inner / Standalone)</option>
+                <option value="izar">Izar / Lower Bottom</option>
               </select>
             </div>
             <div class="field-group">
@@ -1299,6 +1301,7 @@
               <button class="fpill" data-cat="saya_kurta">Full Set</button>
               <button class="fpill" data-cat="saya">Saya</button>
               <button class="fpill" data-cat="kurta">Kurta</button>
+              <button class="fpill" data-cat="izar">Izar / Bottom</button>
             </div>
             <div class="filter-pills" id="fab-status-filters">
               <button class="fpill active" data-status="all">All</button>
@@ -1435,6 +1438,41 @@
           <div class="card">
             <div class="card-head">
               <div>
+                <h2>Master Kurta Only Outfit (Optional)</h2>
+                <p class="card-sub">Optional dedicated reference for <strong>Kurta Only</strong> try-on (falls back to main Master Outfit if not uploaded).</p>
+              </div>
+            </div>
+            <div class="master-pair">
+              <div class="master-slot">
+                <strong>Kurta Only Front</strong>
+                <div class="slot-img-wrap" data-lb-slot="kurta_front">
+                  <img id="adm-kurta-front" alt="Master Kurta Front">
+                  <span class="empty-lbl" id="empty-kurta-front">Optional · uses Master Front</span>
+                </div>
+                <div class="slot-btns">
+                  <button class="btn sm" id="btn-adm-kurta-front">Upload Front</button>
+                  <button class="btn sm danger hidden" id="btn-del-kurta-front">Remove</button>
+                </div>
+                <input type="file" id="file-adm-kurta-front" accept="image/*" hidden>
+              </div>
+              <div class="master-slot">
+                <strong>Kurta Only Back</strong>
+                <div class="slot-img-wrap" data-lb-slot="kurta_back">
+                  <img id="adm-kurta-back" alt="Master Kurta Back">
+                  <span class="empty-lbl" id="empty-kurta-back">Optional · uses Master Back</span>
+                </div>
+                <div class="slot-btns">
+                  <button class="btn sm" id="btn-adm-kurta-back">Upload Back</button>
+                  <button class="btn sm danger hidden" id="btn-del-kurta-back">Remove</button>
+                </div>
+                <input type="file" id="file-adm-kurta-back" accept="image/*" hidden>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
                 <h2>Makhi Stitch Reference Photos</h2>
                 <p class="card-sub">Close-up references guiding Gemini's hand-stitched single Makhi edging on Front &amp; Back collars.</p>
               </div>
@@ -1533,7 +1571,8 @@
         <select class="input" id="edit-category">
           <option value="saya_kurta">Full Kurta &amp; Saya (Both)</option>
           <option value="saya">Saya Only (Outer Robe)</option>
-          <option value="kurta">Kurta Only (Inner)</option>
+          <option value="kurta">Kurta Only (Inner / Standalone)</option>
+          <option value="izar">Izar / Lower Bottom</option>
         </select>
       </div>
       <div class="field-group hidden" id="edit-hex-wrap">

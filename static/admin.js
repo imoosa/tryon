@@ -987,6 +987,7 @@ function renderSessions() {
         <div class="item-body">
           <div class="item-title">${esc(s.label)}</div>
           <div class="meta-badges">
+            <span class="item-tag">${esc(st.outfit_mode_label || 'Kurta & Saya')}</span>
             ${sourceBadgeHtml('studio')}
             ${s.render_count ? `<span class="item-tag">${s.render_count} render${s.render_count === 1 ? '' : 's'}</span>` : ''}
           </div>
@@ -994,7 +995,7 @@ function renderSessions() {
             <span>Fabric: <strong>${esc(st.fabric_name || 'Default White')}</strong></span>
             <span>Emb: <strong>${esc(st.embroidery_name || 'None')}</strong></span>
             <span>Makhi: <strong>${esc(st.makhi_color_name || 'Plain White')}</strong></span>
-            <span>Bottom: <strong>${esc(st.izar_label || 'Keep My Pants')}</strong></span>
+            <span>Bottom: <strong>${esc((st.izar_label || 'Keep My Pants') + (st.izar_fabric_id ? ' · ' + st.izar_fabric_name : ''))}</strong></span>
           </div>
           ${s.error ? `<div class="item-note" style="color:var(--err)">Note: ${esc(s.error)}</div>` : ''}
           ${s.created_at ? `<div class="item-time">${esc(formatDate(s.created_at))}</div>` : ''}
@@ -1095,6 +1096,8 @@ function renderSettings() {
 
   setMasterSlotImg('adm-master-front', 'empty-master-front', null, cfg.master_front_url);
   setMasterSlotImg('adm-master-back', 'empty-master-back', 'btn-del-master-back', cfg.master_back_url);
+  setMasterSlotImg('adm-kurta-front', 'empty-kurta-front', 'btn-del-kurta-front', cfg.master_kurta_front_url);
+  setMasterSlotImg('adm-kurta-back', 'empty-kurta-back', 'btn-del-kurta-back', cfg.master_kurta_back_url);
   setMasterSlotImg('adm-makhi-front', 'empty-makhi-front', 'btn-del-makhi-front', cfg.makhi_ref_front_url);
   setMasterSlotImg('adm-makhi-back', 'empty-makhi-back', 'btn-del-makhi-back', cfg.makhi_ref_back_url);
 }
@@ -1104,8 +1107,10 @@ document.querySelectorAll('[data-lb-slot]').forEach(wrap => {
     const cfg = state.config;
     if (!cfg) return;
     const map = {
-      front: ['Master Front Outfit', cfg.master_front_url],
-      back: ['Master Back Outfit', cfg.master_back_url],
+      front: ['Master Front Outfit (Kurta & Saya)', cfg.master_front_url],
+      back: ['Master Back Outfit (Kurta & Saya)', cfg.master_back_url],
+      kurta_front: ['Master Kurta Only (Front)', cfg.master_kurta_front_url],
+      kurta_back: ['Master Kurta Only (Back)', cfg.master_kurta_back_url],
       makhi_front: ['Makhi Front Stitch Reference', cfg.makhi_ref_front_url],
       makhi_back: ['Makhi Back Stitch Reference', cfg.makhi_ref_back_url],
     };
@@ -1190,15 +1195,21 @@ async function deleteMaster(side, label) {
 
 $('btn-adm-master-front').onclick = () => $('file-adm-master-front').click();
 $('btn-adm-master-back').onclick = () => $('file-adm-master-back').click();
+$('btn-adm-kurta-front').onclick = () => $('file-adm-kurta-front').click();
+$('btn-adm-kurta-back').onclick = () => $('file-adm-kurta-back').click();
 $('btn-adm-makhi-front').onclick = () => $('file-adm-makhi-front').click();
 $('btn-adm-makhi-back').onclick = () => $('file-adm-makhi-back').click();
 
 $('file-adm-master-front').onchange = e => { uploadMaster('front', e.target.files[0]); e.target.value = ''; };
 $('file-adm-master-back').onchange = e => { uploadMaster('back', e.target.files[0]); e.target.value = ''; };
+$('file-adm-kurta-front').onchange = e => { uploadMaster('kurta_front', e.target.files[0]); e.target.value = ''; };
+$('file-adm-kurta-back').onchange = e => { uploadMaster('kurta_back', e.target.files[0]); e.target.value = ''; };
 $('file-adm-makhi-front').onchange = e => { uploadMaster('makhi_front', e.target.files[0]); e.target.value = ''; };
 $('file-adm-makhi-back').onchange = e => { uploadMaster('makhi_back', e.target.files[0]); e.target.value = ''; };
 
 $('btn-del-master-back').onclick = () => deleteMaster('back', 'Master Back Outfit');
+$('btn-del-kurta-front').onclick = () => deleteMaster('kurta_front', 'Master Kurta Front');
+$('btn-del-kurta-back').onclick = () => deleteMaster('kurta_back', 'Master Kurta Back');
 $('btn-del-makhi-front').onclick = () => deleteMaster('makhi_front', 'Makhi Front Reference');
 $('btn-del-makhi-back').onclick = () => deleteMaster('makhi_back', 'Makhi Back Reference');
 
