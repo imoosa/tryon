@@ -2361,21 +2361,22 @@ def share_session_page(session_id: str):
     return f"""<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ec">
 <title>Your Bohra Kurta Saya Look</title>
 <style>
-  body{{margin:0;background:#16241f;color:#f7f4ec;font:16px system-ui,sans-serif;padding:24px 16px;text-align:center}}
-  h1{{font-family:Georgia,serif;font-weight:500;margin:0 0 8px;color:#e6c98a}}
-  .grid{{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;max-width:960px;margin:20px auto}}
-  .card{{background:#20332c;border:1px solid #355046;border-radius:16px;padding:16px;max-width:420px;width:100%}}
-  .card h2{{margin:0 0 12px;font-size:18px;color:#f7f4ec}}
-  img{{width:100%;border-radius:12px;display:block}}
-  .btn{{display:block;margin-top:14px;padding:13px;border-radius:10px;background:#c49a52;color:#16241f;font-weight:700;text-decoration:none}}
+  body{{margin:0;background:radial-gradient(circle at 85% 0%,#fff 0%,#f6f3ec 60%,#eee9de 100%);color:#1a2621;font:15px/1.45 system-ui,-apple-system,sans-serif;padding:24px 16px 40px;text-align:center;min-height:100vh}}
+  h1{{font-family:Georgia,serif;font-weight:700;margin:0 0 6px;color:#145c49;font-size:26px}}
+  .grid{{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;max-width:960px;margin:20px auto}}
+  .card{{background:#ffffff;border:1px solid #e4ddd0;border-radius:18px;padding:16px;max-width:420px;width:100%;box-shadow:0 8px 26px rgba(24,38,33,0.08)}}
+  .card h2{{margin:0 0 12px;font-size:17px;color:#1a2621}}
+  img{{width:100%;border-radius:12px;display:block;background:#f4f1ea}}
+  .btn{{display:block;margin-top:14px;padding:13px;border-radius:12px;background:linear-gradient(135deg,#196b55,#114b3b);color:#ffffff;font-weight:700;text-decoration:none;box-shadow:0 6px 16px rgba(20,92,73,0.22)}}
 </style>
 </head>
 <body>
   <h1>Your Custom Kurta Saya</h1>
-  <p style="color:#b7c7be;margin:0">Tap below to save your virtual try-on photos.</p>
+  <p style="color:#5f6f67;margin:0">Tap below to save your virtual try-on photos.</p>
   <div class="grid">{cards_html}</div>
 </body>
 </html>"""

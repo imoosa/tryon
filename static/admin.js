@@ -996,7 +996,7 @@ function renderSessions() {
             <span>Makhi: <strong>${esc(st.makhi_color_name || 'Plain White')}</strong></span>
             <span>Bottom: <strong>${esc(st.izar_label || 'Keep My Pants')}</strong></span>
           </div>
-          ${s.error ? `<div class="item-note" style="color:#ffb8b5">Note: ${esc(s.error)}</div>` : ''}
+          ${s.error ? `<div class="item-note" style="color:var(--err)">Note: ${esc(s.error)}</div>` : ''}
           ${s.created_at ? `<div class="item-time">${esc(formatDate(s.created_at))}</div>` : ''}
           <div class="item-actions">
             ${s.has_dressed ? `<a class="btn xs primary" href="/?session=${esc(s.session_id)}">Open in Studio</a>` : ''}
@@ -1133,11 +1133,11 @@ $('btn-adm-save-cfg').onclick = async () => {
     $('adm-api-key').value = '';
     renderSettings();
     updateStats();
-    $('adm-cfg-msg').style.color = '#8ee5b6';
+    $('adm-cfg-msg').style.color = 'var(--ok)';
     $('adm-cfg-msg').textContent = 'Settings saved to .env';
     toast('Gemini settings saved');
   } catch (e) {
-    $('adm-cfg-msg').style.color = '#ffb8b5';
+    $('adm-cfg-msg').style.color = 'var(--err)';
     $('adm-cfg-msg').textContent = e.message;
   } finally {
     $('btn-adm-save-cfg').disabled = false;
@@ -1153,10 +1153,10 @@ $('btn-adm-test-cfg').onclick = async () => {
   $('btn-adm-test-cfg').disabled = true;
   try {
     const res = await apiJson('/api/gemini/test', { method: 'POST', body: fd });
-    $('adm-cfg-msg').style.color = '#8ee5b6';
+    $('adm-cfg-msg').style.color = 'var(--ok)';
     $('adm-cfg-msg').textContent = `✓ ${res.reply}`;
   } catch (e) {
-    $('adm-cfg-msg').style.color = '#ffb8b5';
+    $('adm-cfg-msg').style.color = 'var(--err)';
     $('adm-cfg-msg').textContent = e.message;
   } finally {
     $('btn-adm-test-cfg').disabled = false;
