@@ -3776,8 +3776,8 @@ function renderCaptureFabrics() {
 
   if (!total) {
     const emptyHint = document.createElement('div');
-    emptyHint.style.cssText = 'display:flex;align-items:center;padding:8px 10px;color:var(--muted);font-size:12px;line-height:1.35';
-    emptyHint.innerHTML = 'No custom fabrics uploaded yet. Click <strong>＋ Upload</strong> above or add fabric varieties in <a href="/admin" style="color:var(--gold);margin-left:4px">Admin Panel</a>.';
+    emptyHint.style.cssText = 'display:flex;align-items:center;flex:1;min-width:170px;padding:8px 12px;color:var(--muted);font-size:12.5px;line-height:1.45';
+    emptyHint.innerHTML = '<span>No custom fabrics uploaded yet. Click <strong style="color:var(--ink)">＋ Upload</strong> above or add fabric varieties in <a href="/admin" style="color:var(--accent);font-weight:700;text-decoration:underline">Admin Panel</a>.</span>';
     strip.appendChild(emptyHint);
   }
 }
@@ -4182,6 +4182,12 @@ function renderCaptureIzarFabrics() {
     card.querySelector('.fcat').textContent = shortFabricCat(item.category);
     card.onclick = () => selectCaptureIzarFabric(item.id);
     strip.appendChild(card);
+  }
+  if (!list.length) {
+    const emptyHint = document.createElement('div');
+    emptyHint.style.cssText = 'display:flex;align-items:center;flex:1;min-width:170px;padding:8px 12px;color:var(--muted);font-size:12.5px;line-height:1.45';
+    emptyHint.innerHTML = '<span>No Izar fabrics uploaded yet. Click <strong style="color:var(--ink)">＋ Upload Izar Fabric</strong> above or add them in <a href="/admin" style="color:var(--accent);font-weight:700;text-decoration:underline">Admin Panel</a>.</span>';
+    strip.appendChild(emptyHint);
   }
 }
 
