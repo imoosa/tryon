@@ -20,6 +20,7 @@ const state = {
   embroideries: [],
   makhiColors: [],
   fabrics: [],
+  headwear: [],
   sessions: [],
   config: null,
   counts: null,
@@ -28,6 +29,8 @@ const state = {
   embStatusFilter: 'all',
   fabricFilter: 'all',
   fabStatusFilter: 'all',
+  hwKindFilter: 'all',
+  hwStatusFilter: 'all',
   makhiStatusFilter: 'all',
   sessFilter: 'all',
   // Per-session preview state { [session_id]: { mode: 'dressed'|'original', side: 'front'|'back' } }
@@ -35,7 +38,7 @@ const state = {
   // Active edit modal target
   editTarget: null,
   // In-flight submission locks
-  busy: { emb: false, fab: false, makhi: false, edit: false },
+  busy: { emb: false, fab: false, hw: false, makhi: false, edit: false },
 };
 
 function toast(msg, isErr = false) {
@@ -188,6 +191,7 @@ function openEditModal(kind, item) {
   const titleMap = {
     embroidery: 'Edit Embroidery Design',
     fabric: 'Edit Fabric Swatch',
+    headwear: 'Edit Topi / Pagri Design',
     makhi: 'Edit Makhi Thread Color',
     session: 'Rename Customer Look',
   };
@@ -196,8 +200,9 @@ function openEditModal(kind, item) {
 
   $('edit-placement-wrap').classList.toggle('hidden', kind !== 'embroidery');
   $('edit-category-wrap').classList.toggle('hidden', kind !== 'fabric');
+  $('edit-hw-kind-wrap').classList.toggle('hidden', kind !== 'headwear');
   $('edit-hex-wrap').classList.toggle('hidden', kind !== 'makhi');
-  $('edit-notes-wrap').classList.toggle('hidden', kind !== 'embroidery' && kind !== 'fabric');
+  $('edit-notes-wrap').classList.toggle('hidden', kind !== 'embroidery' && kind !== 'fabric' && kind !== 'headwear');
   $('edit-enabled-wrap').classList.toggle('hidden', kind === 'session');
 
   if (kind === 'embroidery') {
@@ -206,6 +211,10 @@ function openEditModal(kind, item) {
     $('edit-enabled').checked = !!item.enabled;
   } else if (kind === 'fabric') {
     $('edit-category').value = item.category || 'saya_kurta';
+    $('edit-notes').value = item.notes || '';
+    $('edit-enabled').checked = !!item.enabled;
+  } else if (kind === 'headwear') {
+    $('edit-hw-kind').value = item.kind || 'topi';
     $('edit-notes').value = item.notes || '';
     $('edit-enabled').checked = !!item.enabled;
   } else if (kind === 'makhi') {
@@ -264,6 +273,13 @@ $('form-edit').onsubmit = async e => {
       fd.append('enabled', String($('edit-enabled').checked));
       await apiJson(`/api/gemini/fabrics/${id}`, { method: 'PATCH', body: fd });
       toast('Fabric updated');
+    } else if (kind === 'headwear') {
+      fd.append('name', name);
+      fd.append('kind', $('edit-hw-kind').value);
+      fd.append('notes', $('edit-notes').value.trim());
+      fd.append('enabled', String($('edit-enabled').checked));
+      await apiJson(`/api/gemini/headwear/${id}`, { method: 'PATCH', body: fd });
+      toast('Topi / Pagri design updated');
     } else if (kind === 'makhi') {
       const hx = $('edit-hex').value.trim().toUpperCase();
       if (!/^#[0-9A-F]{6}$/.test(hx)) {
@@ -367,6 +383,15 @@ const fabDz = wireDropzone({
   clearBtnId: 'dz-fab-clear',
   nameInputId: 'fab-name',
 });
+const hwDz = wireDropzone({
+  zoneId: 'dz-hw',
+  inputId: 'hw-file',
+  previewId: 'hw-preview',
+  metaId: 'dz-hw-meta',
+  infoId: 'dz-hw-info',
+  clearBtnId: 'dz-hw-clear',
+  nameInputId: 'hw-name',
+});
 
 // ==================== STATS & LOAD ALL ====================
 
@@ -377,13 +402,14 @@ function updateStats() {
   const embActive = state.embroideries.filter(x => x.enabled).length;
   const fabTotal = state.fabrics.length;
   const fabActive = state.fabrics.filter(x => x.enabled).length;
+  const hwTotal = state.headwear.length;
   const makhiTotal = state.makhiColors.length;
   const makhiActive = state.makhiColors.filter(x => x.enabled).length;
   const sessTotal = state.sessions.length;
   const sessReady = state.sessions.filter(x => x.has_dressed).length;
 
   $('stat-all-count').textContent = totalUploads;
-  $('stat-all-sub').textContent = `${embTotal + fabTotal} catalogue · ${sessTotal} customer`;
+  $('stat-all-sub').textContent = `${embTotal + fabTotal + hwTotal} catalogue · ${sessTotal} customer`;
   $('tc-all').textContent = totalUploads;
 
   $('stat-emb-count').textContent = embTotal;
@@ -393,6 +419,7 @@ function updateStats() {
   $('stat-fab-count').textContent = fabTotal;
   $('stat-fab-sub').textContent = `${fabActive} visible in studio`;
   $('tc-fab').textContent = fabTotal;
+  if ($('tc-hw')) $('tc-hw').textContent = hwTotal;
 
   $('stat-makhi-count').textContent = makhiTotal;
   $('stat-makhi-sub').textContent = `${makhiActive} visible in studio`;
@@ -419,6 +446,7 @@ async function loadAll(silent = false) {
     state.uploads = data.uploads || [];
     state.embroideries = data.embroideries || [];
     state.fabrics = data.fabrics || [];
+    state.headwear = data.headwear || [];
     state.makhiColors = data.makhi_colors || [];
     state.sessions = data.sessions || [];
     state.config = data.config || null;
@@ -426,6 +454,7 @@ async function loadAll(silent = false) {
     renderAllUploads();
     renderEmbroideries();
     renderFabrics();
+    renderHeadwear();
     renderMakhiColors();
     renderSessions();
     renderSettings();
@@ -517,6 +546,7 @@ function renderAllUploads() {
       try {
         if (kind === 'embroidery') await apiJson(`/api/gemini/embroideries/${id}`, { method: 'DELETE' });
         else if (kind === 'fabric') await apiJson(`/api/gemini/fabrics/${id}`, { method: 'DELETE' });
+        else if (kind === 'headwear') await apiJson(`/api/gemini/headwear/${id}`, { method: 'DELETE' });
         else if (kind === 'session') await apiJson(`/api/gemini/session/${id}`, { method: 'DELETE' });
         await loadAll();
         toast(`Deleted "${name}"`);
@@ -779,6 +809,129 @@ $('form-fab').onsubmit = async e => {
   }
 };
 
+// ==================== TAB 2B: TOPI & PAGRI DESIGNS ====================
+
+function renderHeadwear() {
+  const grid = $('grid-hw');
+  if (!grid) return;
+  const q = ($('search-hw').value || '').trim().toLowerCase();
+  const list = state.headwear.filter(it => {
+    const matchKind = state.hwKindFilter === 'all' || it.kind === state.hwKindFilter;
+    const matchStatus = state.hwStatusFilter === 'all'
+      || (state.hwStatusFilter === 'visible' && it.enabled)
+      || (state.hwStatusFilter === 'hidden' && !it.enabled);
+    const matchQ = !q || it.name.toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q);
+    return matchKind && matchStatus && matchQ;
+  });
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-state"><strong>No Topi or Pagri designs yet</strong>Upload Topi designs or Pagri color photos on the left so customers can choose them before creating.</div>`;
+    return;
+  }
+  grid.innerHTML = list.map(it => `
+    <div class="item-card ${it.enabled ? '' : 'hidden-item'}">
+      <div class="item-media emb-media" data-lb-url="${esc(it.image_url)}" data-lb-title="${esc(it.name)}" data-lb-sub="${esc(it.kind_label || 'Topi Design')}" data-lb-note="${esc(it.notes || formatDate(it.created_at))}">
+        <img src="${esc(it.image_url)}" alt="${esc(it.name)}" loading="lazy">
+        <span class="status-chip ${it.enabled ? 'on' : 'off'}">${it.enabled ? 'Visible' : 'Hidden'}</span>
+      </div>
+      <div class="item-body">
+        <div class="item-title">${esc(it.name)}</div>
+        <div class="meta-badges">
+          <span class="item-tag">${esc(it.kind_label || 'Topi Design')}</span>
+          ${sourceBadgeHtml(it.uploaded_from)}
+        </div>
+        ${it.notes ? `<div class="item-note">${esc(it.notes)}</div>` : ''}
+        ${it.created_at ? `<div class="item-time">${esc(formatDate(it.created_at))}</div>` : ''}
+        <div class="item-actions">
+          <button class="btn xs" data-act="edit-hw" data-id="${esc(it.id)}">Edit</button>
+          <button class="btn xs" data-act="toggle-hw" data-id="${esc(it.id)}" data-next="${!it.enabled}">
+            ${it.enabled ? 'Hide' : 'Show'}
+          </button>
+          <button class="btn xs danger" data-act="del-hw" data-id="${esc(it.id)}" data-name="${esc(it.name)}">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  wireLightboxTriggers(grid);
+  grid.querySelectorAll('[data-act="edit-hw"]').forEach(btn => {
+    btn.onclick = () => {
+      const item = state.headwear.find(x => x.id === btn.dataset.id);
+      if (item) openEditModal('headwear', item);
+    };
+  });
+  grid.querySelectorAll('[data-act="toggle-hw"]').forEach(btn => {
+    btn.onclick = async () => {
+      const fd = new FormData();
+      fd.append('enabled', btn.dataset.next);
+      try {
+        await apiJson(`/api/gemini/headwear/${btn.dataset.id}`, { method: 'PATCH', body: fd });
+        await loadAll();
+        toast(btn.dataset.next === 'true' ? 'Visible in Studio' : 'Hidden from Studio');
+      } catch (e) { toast(e.message, true); }
+    };
+  });
+  grid.querySelectorAll('[data-act="del-hw"]').forEach(btn => {
+    btn.onclick = async () => {
+      if (!confirm(`Delete "${btn.dataset.name}"?`)) return;
+      try {
+        await apiJson(`/api/gemini/headwear/${btn.dataset.id}`, { method: 'DELETE' });
+        await loadAll();
+        toast('Headwear design deleted');
+      } catch (e) { toast(e.message, true); }
+    };
+  });
+}
+
+$('search-hw').oninput = renderHeadwear;
+$('hw-kind-filters').querySelectorAll('.fpill').forEach(b => {
+  b.onclick = () => {
+    state.hwKindFilter = b.dataset.kind;
+    $('hw-kind-filters').querySelectorAll('.fpill').forEach(x => x.classList.toggle('active', x === b));
+    renderHeadwear();
+  };
+});
+$('hw-status-filters').querySelectorAll('.fpill').forEach(b => {
+  b.onclick = () => {
+    state.hwStatusFilter = b.dataset.status;
+    $('hw-status-filters').querySelectorAll('.fpill').forEach(x => x.classList.toggle('active', x === b));
+    renderHeadwear();
+  };
+});
+
+$('form-hw').onsubmit = async e => {
+  e.preventDefault();
+  if (state.busy.hw) return;
+  const file = $('hw-file').files[0];
+  const name = $('hw-name').value.trim();
+  if (!file || !name) return;
+
+  const fd = new FormData();
+  fd.append('name', name);
+  fd.append('kind', $('hw-kind').value);
+  fd.append('notes', $('hw-notes').value.trim());
+  fd.append('source', 'admin');
+  fd.append('image', file);
+
+  state.busy.hw = true;
+  $('btn-hw-submit').disabled = true;
+  $('btn-hw-submit').textContent = 'Uploading…';
+  try {
+    const res = await apiJson('/api/gemini/headwear', { method: 'POST', body: fd });
+    $('form-hw').reset();
+    hwDz.clear();
+    await loadAll();
+    toast(`Uploaded "${res.item.name}"`);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    state.busy.hw = false;
+    $('btn-hw-submit').disabled = false;
+    $('btn-hw-submit').textContent = '＋ Upload Topi / Pagri';
+  }
+};
+
 // ==================== TAB 3: MAKHI COLORS ====================
 
 function updateMakhiPreview(hex, name) {
@@ -992,7 +1145,7 @@ function renderSessions() {
             ${s.render_count ? `<span class="item-tag">${s.render_count} render${s.render_count === 1 ? '' : 's'}</span>` : ''}
           </div>
           <div class="session-specs">
-            <span>Topi: <strong>${esc(st.topi_label || 'Keep Original')}</strong></span>
+            <span>Topi: <strong>${esc((st.topi_label || 'Keep Original') + (st.topi_item_name ? ' · ' + st.topi_item_name : ''))}</strong></span>
             <span>Fabric: <strong>${esc(st.fabric_name || 'Default White')}</strong></span>
             <span>Emb: <strong>${esc(st.embroidery_name || 'None')}</strong></span>
             <span>Makhi: <strong>${esc(st.makhi_color_name || 'Plain White')}</strong></span>
