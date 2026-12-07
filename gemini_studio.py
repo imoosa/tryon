@@ -159,6 +159,49 @@ def _normalize_izar_style(style: Optional[str]) -> str:
     s = (style or "").strip().lower()
     return s if s in IZAR_STYLES else DEFAULT_IZAR_STYLE
 
+
+TOPI_STYLES: dict[str, dict[str, str]] = {
+    "original": {
+        "label": "Keep Original",
+        "short": "As in Photo",
+        "desc": "Keep the customer's own topi, hair, or headwear exactly as in the photo.",
+        "master_side": "",
+    },
+    "topi": {
+        "label": "Topi",
+        "short": "Bohra Topi",
+        "desc": "Traditional Dawoodi Bohra white & antique-gold crocheted embroidered round topi cap.",
+        "master_side": "headwear_topi",
+    },
+    "pagri": {
+        "label": "Pagri",
+        "short": "Bohra Pagri",
+        "desc": "Traditional Dawoodi Bohra structured white folded pagri wrapped around the embroidered Bohra topi.",
+        "master_side": "headwear_pagri",
+    },
+    "pheta": {
+        "label": "Pheta",
+        "short": "Bohra Pheta",
+        "desc": "Traditional Dawoodi Bohra neatly wrapped crisp white cloth pheta turban worn around the head.",
+        "master_side": "headwear_pheta",
+    },
+}
+DEFAULT_TOPI_STYLE = "original"
+
+
+def _normalize_topi_style(style: Optional[str]) -> str:
+    s = (style or "").strip().lower()
+    return s if s in TOPI_STYLES else DEFAULT_TOPI_STYLE
+
+
+def _headwear_ref_path(style: str) -> Optional[Path]:
+    info = TOPI_STYLES.get(_normalize_topi_style(style))
+    side = (info or {}).get("master_side") or ""
+    if not side:
+        return None
+    p = _master_path(side)
+    return p if p.is_file() else None
+
 ALLOWED_MODELS = {
     "gemini-nano-banana-2.1": "Studio Fast HD (Recommended — fast, high fidelity)",
     "gemini-3-pro-image": "Studio Pro HD (Premium detail & precision)",
@@ -696,6 +739,9 @@ MASTER_ASSET_MAP = {
     "kurta_back": "master_kurta_back.jpg",
     "makhi_front": "makhi_ref.jpg",
     "makhi_back": "makhi_back_ref.jpg",
+    "headwear_topi": "headwear_topi_ref.jpg",
+    "headwear_pagri": "headwear_pagri_ref.jpg",
+    "headwear_pheta": "headwear_pheta_ref.jpg",
 }
 
 
@@ -710,6 +756,93 @@ def _master_path(side: str) -> Path:
 # Prompt builders
 # ---------------------------------------------------------------------------
 
+def _build_headwear_clause(
+    view: str,
+    topi_style: str,
+    topi_ref_img_num: Optional[int] = None,
+    orig_photo_img_num: Optional[int] = None,
+    is_customize: bool = False,
+) -> Optional[str]:
+    topi = _normalize_topi_style(topi_style)
+    if topi == "original":
+        if is_customize and orig_photo_img_num:
+            if view == "front":
+                return (
+                    f"HEADWEAR / TOPI (from Image {orig_photo_img_num} — RESTORE CUSTOMER'S ORIGINAL HEAD/TOPI): "
+                    f"Replace ONLY the headwear on top of the customer's head with the customer's EXACT original topi/hair/head "
+                    f"from Image {orig_photo_img_num}, keeping the face, expression, glasses, beard, outfit, and background from Image 1."
+                )
+            return (
+                f"HEADWEAR / TOPI (from Image {orig_photo_img_num} — RESTORE CUSTOMER'S ORIGINAL BACK OF HEAD/TOPI): "
+                f"Restore the customer's EXACT original back of head/hair/topi from Image {orig_photo_img_num}, "
+                "keeping the outfit, collar, posture, and background from Image 1."
+            )
+        return None
+
+    if topi == "topi":
+        ref_note = (
+            f" Match the exact traditional Dawoodi Bohra crocheted topi pattern, colors, border, and round cap proportions shown in Image {topi_ref_img_num} "
+            f"(use Image {topi_ref_img_num} ONLY for the topi style — never copy any face or background from it)."
+            if topi_ref_img_num
+            else ""
+        )
+        if view == "front":
+            return (
+                "HEADWEAR / TOPI (DAWOODI BOHRA TOPI): Dress the top of the customer's head in an authentic traditional Dawoodi Bohra "
+                "TOPI (a neatly fitted circular crocheted/embroidered white and antique-gold Bohra skullcap with intricate geometric/floral gold zari threadwork, "
+                f"sitting snugly and naturally on the crown above the forehead and ears).{ref_note} "
+                "Replace any bare hair or existing cap/turban cleanly with this Bohra Topi while keeping the customer's exact face, eyes, expression, "
+                "glasses, beard, ears, skin tone, and natural lighting 100% unchanged from Image 1."
+            )
+        return (
+            "HEADWEAR / TOPI (DAWOODI BOHRA TOPI — BACK VIEW): Dress the back of the customer's head in that exact authentic traditional "
+            f"Dawoodi Bohra white and antique-gold crocheted/embroidered round TOPI cap fitting neatly on the crown above the back of the neck and ears.{ref_note} "
+            "Keep the neck, ears, shoulders, posture, and background 100% unchanged from Image 1."
+        )
+
+    if topi == "pagri":
+        ref_note = (
+            f" Match the EXACT structured crisp white folded/rolled turban wrap and the traditional embroidered green-and-gold crocheted Bohra topi crown "
+            f"cradled inside the center top shown in Image {topi_ref_img_num} (use Image {topi_ref_img_num} ONLY as the Pagri headwear design reference)."
+            if topi_ref_img_num
+            else ""
+        )
+        if view == "front":
+            return (
+                "HEADWEAR / TOPI (DAWOODI BOHRA PAGRI): Dress the customer's head in an authentic traditional Dawoodi Bohra PAGRI — "
+                "the distinctive structured, crisp white smoothly folded/rolled turban band wrapping neatly around and cradling the patterned embroidered "
+                f"Bohra topi dome visible at the center top.{ref_note} Seat the Pagri naturally, straight, and proportionately on the customer's head "
+                "just above the forehead and ears with realistic studio shadows and lighting matching Image 1. "
+                "Keep the customer's exact face, eyes, expression, glasses, beard, ears, skin tone, and background 100% unchanged from Image 1."
+            )
+        return (
+            "HEADWEAR / TOPI (DAWOODI BOHRA PAGRI — BACK VIEW): Dress the back of the customer's head in that exact authentic Dawoodi Bohra PAGRI — "
+            "the crisp white structured folded turban wrap encircling the patterned embroidered Bohra topi dome visible from behind, seated naturally "
+            f"above the back of the neck and ears.{ref_note} Keep the neck, ears, shoulders, posture, and background 100% unchanged from Image 1."
+        )
+
+    # topi == "pheta"
+    ref_note = (
+        f" Match the authentic crisp white wrapped Dawoodi Bohra PHETA headwear style worn by the men in Image {topi_ref_img_num} "
+        f"(CRITICAL: use Image {topi_ref_img_num} STRICTLY ONLY as a reference for the white wrapped Bohra pheta turban shape and folds — "
+        f"DO NOT copy any person's face, glasses, beard, clothing, or outdoor crowd from Image {topi_ref_img_num})."
+        if topi_ref_img_num
+        else ""
+    )
+    if view == "front":
+        return (
+            "HEADWEAR / TOPI (DAWOODI BOHRA PHETA): Dress the customer's head in an authentic traditional Dawoodi Bohra PHETA — "
+            "a neatly wrapped crisp white cloth turban/headwrap wound smoothly in clean, compact layered folds around the head/topi with soft natural fabric texture "
+            f"and neat proportions.{ref_note} Seat the white Pheta naturally and proportionately on the customer's head above the forehead and ears with realistic "
+            "shadows and lighting matching Image 1. Keep the customer's exact face, eyes, expression, glasses, beard, ears, skin tone, and background 100% unchanged from Image 1."
+        )
+    return (
+        "HEADWEAR / TOPI (DAWOODI BOHRA PHETA — BACK VIEW): Dress the back of the customer's head in that exact authentic traditional Dawoodi Bohra "
+        "crisp white wrapped cloth PHETA turban (smooth, compact layered white cloth folds wrapping cleanly around the back of the head above the nape and ears)."
+        f"{ref_note} Keep the neck, ears, shoulders, posture, and background 100% unchanged from Image 1."
+    )
+
+
 def _build_dress_prompt(
     view: str,
     has_back_master: bool,
@@ -720,6 +853,8 @@ def _build_dress_prompt(
     outfit_mode: str = DEFAULT_OUTFIT_MODE,
     izar_fabric_name: Optional[str] = None,
     izar_fabric_notes: Optional[str] = None,
+    topi_style: str = DEFAULT_TOPI_STYLE,
+    has_topi_ref: bool = False,
 ) -> str:
     mode = _normalize_outfit_mode(outfit_mode)
     is_kurta_only = mode == "kurta_only"
@@ -729,6 +864,8 @@ def _build_dress_prompt(
     izar = _normalize_izar_style(izar_style)
     has_izar_fabric = bool(izar_fabric_name) and izar != "original"
     izar_note_str = f" ({izar_fabric_notes})" if izar_fabric_notes else ""
+    topi = _normalize_topi_style(topi_style)
+    use_topi_ref = bool(has_topi_ref and topi != "original")
 
     next_img = 3
     fabric_img_num = None
@@ -739,6 +876,23 @@ def _build_dress_prompt(
     if has_izar_fabric:
         izar_fab_img_num = next_img
         next_img += 1
+    topi_ref_img_num = None
+    if use_topi_ref:
+        topi_ref_img_num = next_img
+        next_img += 1
+
+    headwear_clause_raw = _build_headwear_clause(view, topi, topi_ref_img_num=topi_ref_img_num, is_customize=False)
+    headwear_clause = (headwear_clause_raw + " ") if headwear_clause_raw else ""
+    front_head_keep = (
+        "Preserve the customer's exact face, expression, glasses, topi (cap), beard, skin tone, hands, body proportions, "
+        if topi == "original"
+        else "Preserve the customer's exact face, expression, eyes, glasses, beard, ears, skin tone, hands, body proportions, "
+    )
+    back_head_keep = (
+        "Preserve the customer's exact back of head/topi, shoulders, body proportions, posture, arms, hands, feet/shoes, and the ENTIRE "
+        if topi == "original"
+        else "Preserve the customer's exact back of neck, ears, shoulders, body proportions, posture, arms, hands, feet/shoes, and the ENTIRE "
+    )
 
     garment_label = "Bohra Kurta" if is_kurta_only else "Bohra Kurta Saya"
 
@@ -785,7 +939,8 @@ def _build_dress_prompt(
                 "DO NOT add an outer open-front saya coat/robe over the kurta — show ONLY the single Bohra Kurta clearly! "
                 f"{fabric_clause}"
                 f"{lower_bottom_clause}"
-                "Preserve the customer's exact face, expression, glasses, topi (cap), beard, skin tone, hands, body proportions, "
+                f"{headwear_clause}"
+                f"{front_head_keep}"
                 "posture, feet/socks/shoes, and the ENTIRE background, floor, wall, and lighting 100% unchanged from Image 1. "
                 "Keep the kurta standing collar, front button placket, sleeves, and sleeve cuffs clean tailored fabric with NO embroidery and NO colored makhi trim yet "
                 "(so embroidery and makhi color can be customized cleanly afterwards). "
@@ -809,7 +964,8 @@ def _build_dress_prompt(
             "(knee-length/mid-thigh straight-cut kurta with standing band collar and long sleeves — NO outer long saya robe). "
             f"{fabric_clause}"
             f"{lower_bottom_clause}"
-            "Preserve the customer's exact back of head/topi, shoulders, body proportions, posture, arms, hands, feet/shoes, and the ENTIRE "
+            f"{headwear_clause}"
+            f"{back_head_keep}"
             "background, wall, floor, and lighting 100% unchanged from Image 1. "
             "Keep the upper back panel, back of the standing collar, sleeves, and sleeve cuffs clean tailored fabric with NO embroidery and NO colored trim yet. "
             "Do not add text or logos. Output one photorealistic full-length back photograph."
@@ -851,7 +1007,8 @@ def _build_dress_prompt(
             "with standing band collar and long sleeves). "
             f"{fabric_clause}"
             f"{lower_bottom_clause}"
-            "Preserve the customer's exact face, expression, glasses, topi (cap), beard, skin tone, hands, body proportions, "
+            f"{headwear_clause}"
+            f"{front_head_keep}"
             "posture, feet/socks/shoes, and the ENTIRE background, floor, wall, and lighting 100% unchanged from Image 1. "
             f"{plain_zone_clause}"
             "Do not transfer the identity or background of Image 2. "
@@ -892,7 +1049,8 @@ def _build_dress_prompt(
         f"{master_desc} "
         f"{fabric_clause}"
         f"{lower_bottom_clause}"
-        "Preserve the customer's exact back of head/topi, shoulders, body proportions, posture, arms, hands, feet/shoes, and the ENTIRE "
+        f"{headwear_clause}"
+        f"{back_head_keep}"
         "background, wall, floor, and lighting 100% unchanged from Image 1. "
         f"{plain_zone_clause}"
         "Do not add text or logos. Output one photorealistic full-length back photograph."
@@ -915,6 +1073,8 @@ def _build_customize_prompt(
     outfit_mode_changed: bool = False,
     izar_fabric_name: Optional[str] = None,
     izar_fabric_notes: Optional[str] = None,
+    topi_style_change: Optional[str] = None,
+    has_topi_ref: bool = False,
 ) -> str:
     mode = _normalize_outfit_mode(outfit_mode)
     is_kurta_only = mode == "kurta_only"
@@ -923,6 +1083,12 @@ def _build_customize_prompt(
     has_emb = bool(embroidery_name)
     has_makhi = bool(makhi_color)
     has_izar_change = bool(izar_style_change) or has_izar_fabric
+    has_topi_change = bool(topi_style_change)
+    use_topi_ref = bool(has_topi_ref and topi_style_change and topi_style_change != "original")
+    need_orig_ref = bool(
+        has_orig_pants_ref
+        and (izar_style_change == "original" or topi_style_change == "original")
+    )
     color_label = (
         f"{makhi_color_name} ({makhi_color})" if makhi_color_name else (makhi_color or "")
     )
@@ -944,10 +1110,15 @@ def _build_customize_prompt(
     if has_makhi and has_makhi_ref:
         makhi_ref_img_num = next_img
         next_img += 1
-    orig_pants_img_num = None
-    if izar_style_change == "original" and has_orig_pants_ref:
-        orig_pants_img_num = next_img
+    topi_ref_img_num = None
+    if use_topi_ref:
+        topi_ref_img_num = next_img
         next_img += 1
+    orig_photo_img_num = None
+    if need_orig_ref:
+        orig_photo_img_num = next_img
+        next_img += 1
+    orig_pants_img_num = orig_photo_img_num if izar_style_change == "original" else None
 
     if makhi_ref_img_num:
         if view == "back":
@@ -1057,19 +1228,35 @@ def _build_customize_prompt(
         )
 
     keep_trousers_word = "" if has_izar_change else "trousers, "
+    keep_topi_front_word = "" if has_topi_change else "topi, "
+    keep_head_back_word = "neck, ears, " if has_topi_change else "head/topi, "
+    edit_zones_word = "garment silhouette, headwear/topi, fabric, lower-bottom, embroidery, and makhi trim zones" if has_topi_change else "garment silhouette, fabric, lower-bottom, embroidery, and makhi trim zones"
     izar_part = _izar_instruction()
     outfit_part = _outfit_switch_instruction(view)
+    topi_part = (
+        _build_headwear_clause(
+            view,
+            topi_style_change or DEFAULT_TOPI_STYLE,
+            topi_ref_img_num=topi_ref_img_num,
+            orig_photo_img_num=orig_photo_img_num,
+            is_customize=True,
+        )
+        if has_topi_change
+        else None
+    )
     garment_desc = "traditional Dawoodi Bohra Kurta" if is_kurta_only else "traditional Dawoodi Bohra Kurta Saya"
 
     if view == "front":
         parts = [
             f"Image 1 is a full-length FRONT photograph of a customer wearing a {garment_desc}.",
-            "Edit Image 1 ONLY on the designated garment silhouette, fabric, lower-bottom, embroidery, and makhi trim zones. "
-            f"Keep the customer's face, glasses, topi, beard, hands, body shape, posture, {keep_trousers_word}shoes/feet, "
+            f"Edit Image 1 ONLY on the designated {edit_zones_word}. "
+            f"Keep the customer's face, glasses, {keep_topi_front_word}beard, hands, body shape, posture, {keep_trousers_word}shoes/feet, "
             "the entire room/wall/floor background, lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
         ]
         if outfit_part:
             parts.append(outfit_part)
+        if topi_part:
+            parts.append(topi_part)
         if has_fabric or reset_to_white_fabric:
             parts.append(_fabric_instruction("front"))
         else:
@@ -1149,12 +1336,14 @@ def _build_customize_prompt(
     back_garment = "traditional Dawoodi Bohra Kurta" if is_kurta_only else "traditional Dawoodi Bohra Saya"
     parts = [
         f"Image 1 is a full-length BACK photograph of a customer wearing a {back_garment}.",
-        "Edit Image 1 ONLY on the designated garment silhouette, fabric, lower-bottom, embroidery, and makhi trim zones. "
-        f"Keep the customer's head/topi, posture, arms, hands, {keep_trousers_word}shoes/feet, the entire room/wall/floor background, "
+        f"Edit Image 1 ONLY on the designated {edit_zones_word}. "
+        f"Keep the customer's {keep_head_back_word}posture, arms, hands, {keep_trousers_word}shoes/feet, the entire room/wall/floor background, "
         "lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
     ]
     if outfit_part:
         parts.append(outfit_part)
+    if topi_part:
+        parts.append(topi_part)
     if has_fabric or reset_to_white_fabric:
         parts.append(_fabric_instruction("back"))
     else:
@@ -1243,6 +1432,14 @@ def _build_config_payload(include_admin_fields: bool = False) -> dict[str, Any]:
     mkub = _master_path("kurta_back")
     mkf = _master_path("makhi_front")
     mkb = _master_path("makhi_back")
+    hw_topi = _master_path("headwear_topi")
+    hw_pagri = _master_path("headwear_pagri")
+    hw_pheta = _master_path("headwear_pheta")
+    hw_urls = {
+        "headwear_topi": f"/api/gemini/master-outfit/headwear_topi?v={int(hw_topi.stat().st_mtime)}" if hw_topi.is_file() else None,
+        "headwear_pagri": f"/api/gemini/master-outfit/headwear_pagri?v={int(hw_pagri.stat().st_mtime)}" if hw_pagri.is_file() else None,
+        "headwear_pheta": f"/api/gemini/master-outfit/headwear_pheta?v={int(hw_pheta.stat().st_mtime)}" if hw_pheta.is_file() else None,
+    }
     data: dict[str, Any] = {
         "configured": bool(key),
         "model": _get_model(),
@@ -1259,24 +1456,43 @@ def _build_config_payload(include_admin_fields: bool = False) -> dict[str, Any]:
             {"id": k, "label": v["label"], "short": v["short"], "desc": v["desc"]}
             for k, v in IZAR_STYLES.items()
         ],
+        "topi_styles": [
+            {
+                "id": k,
+                "label": v["label"],
+                "short": v["short"],
+                "desc": v["desc"],
+                "ref_url": hw_urls.get(v.get("master_side", "")),
+            }
+            for k, v in TOPI_STYLES.items()
+        ],
         "has_master_front": mf.is_file(),
         "has_master_back": mb.is_file(),
         "has_master_kurta_front": mkuf.is_file(),
         "has_master_kurta_back": mkub.is_file(),
         "has_makhi_ref_front": mkf.is_file(),
         "has_makhi_ref_back": mkb.is_file(),
+        "has_headwear_topi": hw_topi.is_file(),
+        "has_headwear_pagri": hw_pagri.is_file(),
+        "has_headwear_pheta": hw_pheta.is_file(),
         "master_front_url": f"/api/gemini/master-outfit/front?v={int(mf.stat().st_mtime)}" if mf.is_file() else None,
         "master_back_url": f"/api/gemini/master-outfit/back?v={int(mb.stat().st_mtime)}" if mb.is_file() else None,
         "master_kurta_front_url": f"/api/gemini/master-outfit/kurta_front?v={int(mkuf.stat().st_mtime)}" if mkuf.is_file() else None,
         "master_kurta_back_url": f"/api/gemini/master-outfit/kurta_back?v={int(mkub.stat().st_mtime)}" if mkub.is_file() else None,
         "makhi_ref_front_url": f"/api/gemini/master-outfit/makhi_front?v={int(mkf.stat().st_mtime)}" if mkf.is_file() else None,
         "makhi_ref_back_url": f"/api/gemini/master-outfit/makhi_back?v={int(mkb.stat().st_mtime)}" if mkb.is_file() else None,
+        "headwear_topi_url": hw_urls["headwear_topi"],
+        "headwear_pagri_url": hw_urls["headwear_pagri"],
+        "headwear_pheta_url": hw_urls["headwear_pheta"],
         "master_front_updated_at": int(mf.stat().st_mtime) if mf.is_file() else None,
         "master_back_updated_at": int(mb.stat().st_mtime) if mb.is_file() else None,
         "master_kurta_front_updated_at": int(mkuf.stat().st_mtime) if mkuf.is_file() else None,
         "master_kurta_back_updated_at": int(mkub.stat().st_mtime) if mkub.is_file() else None,
         "makhi_ref_front_updated_at": int(mkf.stat().st_mtime) if mkf.is_file() else None,
         "makhi_ref_back_updated_at": int(mkb.stat().st_mtime) if mkb.is_file() else None,
+        "headwear_topi_updated_at": int(hw_topi.stat().st_mtime) if hw_topi.is_file() else None,
+        "headwear_pagri_updated_at": int(hw_pagri.stat().st_mtime) if hw_pagri.is_file() else None,
+        "headwear_pheta_updated_at": int(hw_pheta.stat().st_mtime) if hw_pheta.is_file() else None,
         "has_sample_front": (SAMPLES_DIR / "sample_front.jpg").is_file(),
     }
     if include_admin_fields:
@@ -1885,6 +2101,7 @@ def _collect_admin_sessions() -> list[dict[str, Any]]:
 
         saved_state = meta.get("saved_state") or {}
         outfit_mode = _normalize_outfit_mode(saved_state.get("outfit_mode") or meta.get("initial_outfit_mode"))
+        topi_id = _normalize_topi_style(saved_state.get("topi_style") or meta.get("initial_topi_style"))
         fab_id = (saved_state.get("fabric_id") or "").strip()
         izar_fab_id = (saved_state.get("izar_fabric_id") or "").strip()
         emb_id = (saved_state.get("embroidery_id") or "").strip()
@@ -1917,6 +2134,8 @@ def _collect_admin_sessions() -> list[dict[str, Any]]:
                 "saved_state": {
                     "outfit_mode": outfit_mode,
                     "outfit_mode_label": OUTFIT_MODES[outfit_mode]["short"],
+                    "topi_style": topi_id,
+                    "topi_label": TOPI_STYLES.get(topi_id, TOPI_STYLES[DEFAULT_TOPI_STYLE])["label"],
                     "fabric_id": fab_id,
                     "fabric_name": fab_map.get(fab_id, "Default White") if fab_id else "Default White",
                     "izar_fabric_id": izar_fab_id,
@@ -2008,6 +2227,9 @@ def admin_overview(x_admin_password: Optional[str] = Header(None)):
         ("kurta_back", "Master Kurta Only (Back)", cfg.get("master_kurta_back_url"), cfg.get("master_kurta_back_updated_at")),
         ("makhi_front", "Makhi Stitch Reference (Front)", cfg.get("makhi_ref_front_url"), cfg.get("makhi_ref_front_updated_at")),
         ("makhi_back", "Makhi Stitch Reference (Back)", cfg.get("makhi_ref_back_url"), cfg.get("makhi_ref_back_updated_at")),
+        ("headwear_topi", "Topi Reference Photo", cfg.get("headwear_topi_url"), cfg.get("headwear_topi_updated_at")),
+        ("headwear_pagri", "Pagri Reference Photo", cfg.get("headwear_pagri_url"), cfg.get("headwear_pagri_updated_at")),
+        ("headwear_pheta", "Pheta Reference Photo", cfg.get("headwear_pheta_url"), cfg.get("headwear_pheta_updated_at")),
     ]
     for side, title, url, ts in master_defs:
         if url:
@@ -2082,6 +2304,7 @@ async def create_dressed_session(
     back_photo: Optional[UploadFile] = File(None),
     label: str = Form(""),
     outfit_mode: str = Form(DEFAULT_OUTFIT_MODE),
+    topi_style: str = Form(DEFAULT_TOPI_STYLE),
     fabric_id: str = Form(""),
     izar_style: str = Form(DEFAULT_IZAR_STYLE),
     izar_fabric_id: str = Form(""),
@@ -2092,6 +2315,7 @@ async def create_dressed_session(
     back_im = await _read_uploaded_image(back_photo, max_side=1536) if back_photo else None
 
     mode = _normalize_outfit_mode(outfit_mode)
+    topi = _normalize_topi_style(topi_style)
     fab_id = fabric_id.strip()
     fab_item = None
     if fab_id:
@@ -2113,7 +2337,7 @@ async def create_dressed_session(
         iz_fab_id = ""
         iz_fab_item = None
 
-    # Compute photo + outfit-mode + fabric + lower-bottom fingerprint so re-uploading the same combo reuses the stored dressed image (0 API calls!)
+    # Compute photo + outfit-mode + topi + fabric + lower-bottom fingerprint so re-uploading the same combo reuses the stored dressed image (0 API calls!)
     hasher = hashlib.sha256()
     hasher.update(front_im.resize((128, 128)).tobytes())
     if back_im is not None:
@@ -2122,6 +2346,8 @@ async def create_dressed_session(
     hasher.update(b"|DIRECT" if skip_ai_dress else b"|AI")
     hasher.update(f"|MODE:{mode}".encode("utf-8"))
     if not skip_ai_dress:
+        if topi != DEFAULT_TOPI_STYLE:
+            hasher.update(f"|TOPI:{topi}".encode("utf-8"))
         if fab_id:
             hasher.update(f"|FAB:{fab_id}".encode("utf-8"))
         hasher.update(f"|IZAR2:{izar}".encode("utf-8"))
@@ -2136,6 +2362,7 @@ async def create_dressed_session(
 
     fabric_im: Optional[Image.Image] = None
     izar_fabric_im: Optional[Image.Image] = None
+    topi_ref_im: Optional[Image.Image] = None
     if not skip_ai_dress:
         if not _get_api_key():
             raise HTTPException(
@@ -2161,6 +2388,10 @@ async def create_dressed_session(
             fabric_im = Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB")
         if iz_fab_item:
             izar_fabric_im = Image.open(FABRICS_DIR / iz_fab_item["filename"]).convert("RGB")
+        if topi != "original":
+            tref = _headwear_ref_path(topi)
+            if tref is not None:
+                topi_ref_im = Image.open(tref).convert("RGB")
     else:
         master_back_path = _master_path("back")
         master_front_im = None
@@ -2176,6 +2407,7 @@ async def create_dressed_session(
         back_im.save(sdir / "original_back.jpg", format="JPEG", quality=93)
 
     initial_outfit_mode = mode
+    initial_topi_style = DEFAULT_TOPI_STYLE if skip_ai_dress else topi
     initial_fabric_id = "" if skip_ai_dress else fab_id
     initial_izar_style = DEFAULT_IZAR_STYLE if skip_ai_dress else izar
     initial_izar_fabric_id = "" if skip_ai_dress else iz_fab_id
@@ -2197,11 +2429,13 @@ async def create_dressed_session(
         "base_urls": {},
         "latest_urls": {},
         "initial_outfit_mode": initial_outfit_mode,
+        "initial_topi_style": initial_topi_style,
         "initial_fabric_id": initial_fabric_id,
         "initial_izar_style": initial_izar_style,
         "initial_izar_fabric_id": initial_izar_fabric_id,
         "saved_state": {
             "outfit_mode": initial_outfit_mode,
+            "topi_style": initial_topi_style,
             "fabric_id": initial_fabric_id,
             "izar_style": initial_izar_style,
             "izar_fabric_id": initial_izar_fabric_id,
@@ -2227,6 +2461,8 @@ async def create_dressed_session(
                 outfit_mode=mode,
                 izar_fabric_name=iz_fab_item["name"] if iz_fab_item else None,
                 izar_fabric_notes=iz_fab_item.get("notes") if iz_fab_item else None,
+                topi_style=topi,
+                has_topi_ref=topi_ref_im is not None,
             )
             assert ref_im is not None
             imgs = [cust_im, ref_im]
@@ -2234,6 +2470,8 @@ async def create_dressed_session(
                 imgs.append(fabric_im)
             if izar_fabric_im is not None:
                 imgs.append(izar_fabric_im)
+            if topi_ref_im is not None:
+                imgs.append(topi_ref_im)
             dressed = _call_gemini_image(prompt, imgs, aspect_ratio=ar)
         # Save immediately so a dressed base image is NEVER lost
         dressed.save(sdir / f"base_{view}.png", format="PNG")
@@ -2274,11 +2512,13 @@ async def create_dressed_session(
             "original_urls": original_urls,
             "latest_urls": latest_urls,
             "initial_outfit_mode": initial_outfit_mode,
+            "initial_topi_style": initial_topi_style,
             "initial_fabric_id": initial_fabric_id,
             "initial_izar_style": initial_izar_style,
             "initial_izar_fabric_id": initial_izar_fabric_id,
             "saved_state": {
                 "outfit_mode": initial_outfit_mode,
+                "topi_style": initial_topi_style,
                 "fabric_id": initial_fabric_id,
                 "izar_style": initial_izar_style,
                 "izar_fabric_id": initial_izar_fabric_id,
@@ -2307,6 +2547,7 @@ async def customize_session(
     session_id: str,
     view: str = Form("front"),
     outfit_mode: str = Form(""),
+    topi_style: str = Form(""),
     fabric_id: str = Form(""),
     izar_style: str = Form(DEFAULT_IZAR_STYLE),
     izar_fabric_id: str = Form(""),
@@ -2315,7 +2556,7 @@ async def customize_session(
     makhi_color_name: str = Form(""),
     force: bool = Form(False),
 ):
-    """Apply outfit mode (Kurta & Saya / Kurta Only), fabric, lower-bottom/izar style & fabric, embroidery, and Makhi color."""
+    """Apply outfit mode (Kurta & Saya / Kurta Only), topi/pagri/pheta, fabric, lower-bottom/izar style & fabric, embroidery, and Makhi color."""
     if view not in ("front", "back"):
         raise HTTPException(400, "View must be 'front' or 'back'.")
     meta = _read_session_meta(session_id)
@@ -2328,12 +2569,14 @@ async def customize_session(
         raise HTTPException(404, "Base dressed image not found.")
 
     initial_outfit_mode = _normalize_outfit_mode(meta.get("initial_outfit_mode", DEFAULT_OUTFIT_MODE))
+    initial_topi_style = _normalize_topi_style(meta.get("initial_topi_style", DEFAULT_TOPI_STYLE))
     initial_fabric_id = (meta.get("initial_fabric_id") or "").strip()
     has_tracked_izar = "initial_izar_style" in meta
     initial_izar_style = _normalize_izar_style(meta.get("initial_izar_style", DEFAULT_IZAR_STYLE))
     initial_izar_fabric_id = (meta.get("initial_izar_fabric_id") or "").strip()
 
     mode = _normalize_outfit_mode(outfit_mode or initial_outfit_mode)
+    topi = _normalize_topi_style(topi_style or initial_topi_style)
     fab_id = fabric_id.strip()
     izar = _normalize_izar_style(izar_style)
     iz_fab_id = izar_fabric_id.strip()
@@ -2350,6 +2593,7 @@ async def customize_session(
 
     meta["saved_state"] = {
         "outfit_mode": mode,
+        "topi_style": topi,
         "fabric_id": fab_id,
         "izar_style": izar,
         "izar_fabric_id": iz_fab_id,
@@ -2359,6 +2603,7 @@ async def customize_session(
     }
 
     outfit_mode_changed = mode != initial_outfit_mode
+    need_topi_change = topi != initial_topi_style
     # Older sessions (before initial_izar_style existed) had white izar on front; allow restoring original pants on front!
     legacy_front_izar = (not has_tracked_izar) and (view == "front") and (izar == "original")
     need_izar_change = (izar != initial_izar_style) or (iz_fab_id != initial_izar_fabric_id) or (legacy_front_izar and force)
@@ -2366,6 +2611,7 @@ async def customize_session(
     # Matches the session's initial dressed base -> instant stored base image!
     if (
         not outfit_mode_changed
+        and not need_topi_change
         and fab_id == initial_fabric_id
         and not need_izar_change
         and not emb_id
@@ -2406,22 +2652,29 @@ async def customize_session(
     reset_to_white = bool(not fab_id and initial_fabric_id)
     active_fab_path = (FABRICS_DIR / fab_item["filename"]) if fab_item else None
     orig_photo_path = sdir / f"original_{view}.jpg"
-    use_orig_pants_ref = bool(need_izar_change and izar == "original" and orig_photo_path.is_file())
+    use_orig_photo_ref = bool(
+        orig_photo_path.is_file()
+        and ((need_izar_change and izar == "original") or (need_topi_change and topi == "original"))
+    )
     izar_change_arg = izar if need_izar_change else None
+    topi_change_arg = topi if need_topi_change else None
+    topi_ref_path = _headwear_ref_path(topi) if (need_topi_change and topi != "original") else None
+    use_topi_ref = bool(topi_ref_path and topi_ref_path.is_file())
     use_izar_fab = bool(need_izar_change and iz_fab_item and izar != "original")
 
     model = _get_model()
     size = _get_image_size()
 
     # ------------------------------------------------------------------
-    # CASE 1: No Makhi color selected (Outfit Mode / Embroidery / Fabric / Izar only)
+    # CASE 1: No Makhi color selected (Outfit Mode / Topi / Embroidery / Fabric / Izar only)
     # 1 Gemini call per combo, cached permanently on disk!
     # ------------------------------------------------------------------
     if not color:
         plain_ver = "PLAIN_EMB_V4" if emb_id else "PLAIN_FAB_V3"
         mode_tag = f"|MODE:{mode}" if outfit_mode_changed or mode != DEFAULT_OUTFIT_MODE else ""
+        topi_tag = f"|TOPI:{topi}" if need_topi_change else ""
         izar_tag = f"|IZAR:{izar}|IFAB:{iz_fab_id}" if need_izar_change else ""
-        cache_src = f"{plain_ver}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{model}|{size}{mode_tag}{izar_tag}"
+        cache_src = f"{plain_ver}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{model}|{size}{mode_tag}{topi_tag}{izar_tag}"
         render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
         render_path = sdir / "renders" / f"{render_key}.png"
 
@@ -2450,7 +2703,9 @@ async def customize_session(
                 imgs.append(Image.open(FABRICS_DIR / iz_fab_item["filename"]).convert("RGB"))
             if emb_item:
                 imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
-            if use_orig_pants_ref:
+            if use_topi_ref and topi_ref_path is not None:
+                imgs.append(Image.open(topi_ref_path).convert("RGB"))
+            if use_orig_photo_ref:
                 imgs.append(Image.open(orig_photo_path).convert("RGB"))
             prompt = _build_customize_prompt(
                 view=view,
@@ -2463,11 +2718,13 @@ async def customize_session(
                 has_makhi_ref=False,
                 reset_to_white_fabric=reset_to_white,
                 izar_style_change=izar_change_arg,
-                has_orig_pants_ref=use_orig_pants_ref,
+                has_orig_pants_ref=use_orig_photo_ref,
                 outfit_mode=mode,
                 outfit_mode_changed=outfit_mode_changed,
                 izar_fabric_name=iz_fab_item["name"] if use_izar_fab and iz_fab_item else None,
                 izar_fabric_notes=iz_fab_item.get("notes") if use_izar_fab and iz_fab_item else None,
+                topi_style_change=topi_change_arg,
+                has_topi_ref=use_topi_ref,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
@@ -2494,7 +2751,7 @@ async def customize_session(
             )
 
     # ------------------------------------------------------------------
-    # CASE 2: Makhi color selected (with or without Outfit Mode / Embroidery / Fabric / Izar)
+    # CASE 2: Makhi color selected (with or without Outfit Mode / Topi / Embroidery / Fabric / Izar)
     # 1 Gemini call per combo renders real Embroidery + real Single Makhi in chroma key color.
     # ALL 15+ Makhi color swaps & custom colors recolor IN-PLACE with 0 API calls!
     # ------------------------------------------------------------------
@@ -2508,8 +2765,9 @@ async def customize_session(
 
     km_ver_tag = "KEYMASTER_V4" if emb_id else "KEYMASTER_V3"
     mode_tag = f"|MODE:{mode}" if outfit_mode_changed or mode != DEFAULT_OUTFIT_MODE else ""
+    topi_tag = f"|TOPI:{topi}" if need_topi_change else ""
     izar_tag = f"|IZAR:{izar}|IFAB:{iz_fab_id}" if need_izar_change else ""
-    km_src = f"{km_ver_tag}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}{mode_tag}{izar_tag}"
+    km_src = f"{km_ver_tag}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}{mode_tag}{topi_tag}{izar_tag}"
     km_key = hashlib.sha256(km_src.encode("utf-8")).hexdigest()[:20]
     km_path = sdir / "renders" / f"km_{km_key}.png"
 
@@ -2529,7 +2787,9 @@ async def customize_session(
                 imgs.append(Image.open(EMB_DIR / emb_item["filename"]).convert("RGB"))
             if use_makhi_ref:
                 imgs.append(Image.open(makhi_ref_path).convert("RGB"))
-            if use_orig_pants_ref:
+            if use_topi_ref and topi_ref_path is not None:
+                imgs.append(Image.open(topi_ref_path).convert("RGB"))
+            if use_orig_photo_ref:
                 imgs.append(Image.open(orig_photo_path).convert("RGB"))
             prompt = _build_customize_prompt(
                 view=view,
@@ -2542,11 +2802,13 @@ async def customize_session(
                 has_makhi_ref=use_makhi_ref,
                 reset_to_white_fabric=reset_to_white,
                 izar_style_change=izar_change_arg,
-                has_orig_pants_ref=use_orig_pants_ref,
+                has_orig_pants_ref=use_orig_photo_ref,
                 outfit_mode=mode,
                 outfit_mode_changed=outfit_mode_changed,
                 izar_fabric_name=iz_fab_item["name"] if use_izar_fab and iz_fab_item else None,
                 izar_fabric_notes=iz_fab_item.get("notes") if use_izar_fab and iz_fab_item else None,
+                topi_style_change=topi_change_arg,
+                has_topi_ref=use_topi_ref,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)

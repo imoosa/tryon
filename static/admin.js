@@ -992,6 +992,7 @@ function renderSessions() {
             ${s.render_count ? `<span class="item-tag">${s.render_count} render${s.render_count === 1 ? '' : 's'}</span>` : ''}
           </div>
           <div class="session-specs">
+            <span>Topi: <strong>${esc(st.topi_label || 'Keep Original')}</strong></span>
             <span>Fabric: <strong>${esc(st.fabric_name || 'Default White')}</strong></span>
             <span>Emb: <strong>${esc(st.embroidery_name || 'None')}</strong></span>
             <span>Makhi: <strong>${esc(st.makhi_color_name || 'Plain White')}</strong></span>
@@ -1100,6 +1101,9 @@ function renderSettings() {
   setMasterSlotImg('adm-kurta-back', 'empty-kurta-back', 'btn-del-kurta-back', cfg.master_kurta_back_url);
   setMasterSlotImg('adm-makhi-front', 'empty-makhi-front', 'btn-del-makhi-front', cfg.makhi_ref_front_url);
   setMasterSlotImg('adm-makhi-back', 'empty-makhi-back', 'btn-del-makhi-back', cfg.makhi_ref_back_url);
+  setMasterSlotImg('adm-hw-topi', 'empty-hw-topi', 'btn-del-hw-topi', cfg.headwear_topi_url);
+  setMasterSlotImg('adm-hw-pagri', 'empty-hw-pagri', 'btn-del-hw-pagri', cfg.headwear_pagri_url);
+  setMasterSlotImg('adm-hw-pheta', 'empty-hw-pheta', 'btn-del-hw-pheta', cfg.headwear_pheta_url);
 }
 
 document.querySelectorAll('[data-lb-slot]').forEach(wrap => {
@@ -1113,6 +1117,9 @@ document.querySelectorAll('[data-lb-slot]').forEach(wrap => {
       kurta_back: ['Master Kurta Only (Back)', cfg.master_kurta_back_url],
       makhi_front: ['Makhi Front Stitch Reference', cfg.makhi_ref_front_url],
       makhi_back: ['Makhi Back Stitch Reference', cfg.makhi_ref_back_url],
+      headwear_topi: ['Topi Reference Photo', cfg.headwear_topi_url],
+      headwear_pagri: ['Pagri Reference Photo', cfg.headwear_pagri_url],
+      headwear_pheta: ['Pheta Reference Photo', cfg.headwear_pheta_url],
     };
     const [title, url] = map[wrap.dataset.lbSlot] || [];
     if (url) openLightbox(url, title, 'Studio Master Reference');
@@ -1199,6 +1206,9 @@ $('btn-adm-kurta-front').onclick = () => $('file-adm-kurta-front').click();
 $('btn-adm-kurta-back').onclick = () => $('file-adm-kurta-back').click();
 $('btn-adm-makhi-front').onclick = () => $('file-adm-makhi-front').click();
 $('btn-adm-makhi-back').onclick = () => $('file-adm-makhi-back').click();
+$('btn-adm-hw-topi').onclick = () => $('file-adm-hw-topi').click();
+$('btn-adm-hw-pagri').onclick = () => $('file-adm-hw-pagri').click();
+$('btn-adm-hw-pheta').onclick = () => $('file-adm-hw-pheta').click();
 
 $('file-adm-master-front').onchange = e => { uploadMaster('front', e.target.files[0]); e.target.value = ''; };
 $('file-adm-master-back').onchange = e => { uploadMaster('back', e.target.files[0]); e.target.value = ''; };
@@ -1206,12 +1216,18 @@ $('file-adm-kurta-front').onchange = e => { uploadMaster('kurta_front', e.target
 $('file-adm-kurta-back').onchange = e => { uploadMaster('kurta_back', e.target.files[0]); e.target.value = ''; };
 $('file-adm-makhi-front').onchange = e => { uploadMaster('makhi_front', e.target.files[0]); e.target.value = ''; };
 $('file-adm-makhi-back').onchange = e => { uploadMaster('makhi_back', e.target.files[0]); e.target.value = ''; };
+$('file-adm-hw-topi').onchange = e => { uploadMaster('headwear_topi', e.target.files[0]); e.target.value = ''; };
+$('file-adm-hw-pagri').onchange = e => { uploadMaster('headwear_pagri', e.target.files[0]); e.target.value = ''; };
+$('file-adm-hw-pheta').onchange = e => { uploadMaster('headwear_pheta', e.target.files[0]); e.target.value = ''; };
 
 $('btn-del-master-back').onclick = () => deleteMaster('back', 'Master Back Outfit');
 $('btn-del-kurta-front').onclick = () => deleteMaster('kurta_front', 'Master Kurta Front');
 $('btn-del-kurta-back').onclick = () => deleteMaster('kurta_back', 'Master Kurta Back');
 $('btn-del-makhi-front').onclick = () => deleteMaster('makhi_front', 'Makhi Front Reference');
 $('btn-del-makhi-back').onclick = () => deleteMaster('makhi_back', 'Makhi Back Reference');
+$('btn-del-hw-topi').onclick = () => deleteMaster('headwear_topi', 'Topi Reference');
+$('btn-del-hw-pagri').onclick = () => deleteMaster('headwear_pagri', 'Pagri Reference');
+$('btn-del-hw-pheta').onclick = () => deleteMaster('headwear_pheta', 'Pheta Reference');
 
 // ==================== AUTO-UNLOCK IF SESSION ACTIVE ====================
 
