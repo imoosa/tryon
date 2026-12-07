@@ -355,7 +355,8 @@ function wireDropzone({ zoneId, inputId, previewId, metaId, infoId, clearBtnId, 
     e.preventDefault();
     zone.classList.remove('dragover');
     const f = e.dataTransfer.files?.[0];
-    if (f && f.type.startsWith('image/')) {
+    const isImg = f && ((f.type && f.type.startsWith('image/')) || /\.(webp|png|jpe?g|jfif|avif|heic|heif|gif|bmp|tiff?|ico)$/i.test(f.name || ''));
+    if (isImg) {
       const dt = new DataTransfer();
       dt.items.add(f);
       input.files = dt.files;

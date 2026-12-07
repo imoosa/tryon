@@ -29,6 +29,12 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image, ImageOps
 
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except Exception:
+    pass
+
 import local_customizer as lc
 
 try:
@@ -225,6 +231,10 @@ ALLOWED_MODELS = {
 DEFAULT_MODEL = "gemini-nano-banana-2.1"
 ALLOWED_SIZES = {"1K", "2K"}
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+SUPPORTED_IMAGE_EXTS = {
+    ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".avif",
+    ".heic", ".heif", ".gif", ".bmp", ".tif", ".tiff", ".ico",
+}
 
 SUPPORTED_ASPECT_RATIOS: list[tuple[str, float]] = [
     ("9:16", 9 / 16),
@@ -318,13 +328,27 @@ async def _read_uploaded_image(up: UploadFile, max_side: int = 1600, preserve_al
         raise HTTPException(413, "Image exceeds 15 MB limit.")
     try:
         im = Image.open(io.BytesIO(raw))
+        if getattr(im, "is_animated", False):
+            im.seek(0)
         im.load()
-        mode = "RGBA" if preserve_alpha and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
-        im = ImageOps.exif_transpose(im).convert(mode)
+        im = ImageOps.exif_transpose(im)
+        has_alpha = ("A" in im.getbands()) or ("transparency" in im.info)
+        if preserve_alpha and has_alpha:
+            im = im.convert("RGBA")
+        elif has_alpha:
+            rgba = im.convert("RGBA")
+            bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+            bg.alpha_composite(rgba)
+            im = bg.convert("RGB")
+        else:
+            im = im.convert("RGB")
         im.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
         return im
     except Exception:
-        raise HTTPException(400, "Invalid or unsupported image file.")
+        raise HTTPException(
+            400,
+            "Invalid or unsupported image file. Supported formats: JPG, PNG, WebP, AVIF, HEIC, GIF, BMP, TIFF.",
+        )
 
 
 def _image_to_b64_jpeg(im: Image.Image, max_side: int = 1536, quality: int = 92) -> tuple[str, str]:
@@ -511,7 +535,7 @@ def _load_embroideries(include_disabled: bool = False) -> list[dict[str, Any]]:
 
         # Auto-register any seeded image files (e.g., classic_brown_floral.jpg), skipping extracted _strip/_paan PNGs
         for img_path in sorted(EMB_DIR.glob("*")):
-            if img_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+            if img_path.suffix.lower() not in SUPPORTED_IMAGE_EXTS:
                 continue
             if img_path.stem.endswith("_strip") or img_path.stem.endswith("_paan"):
                 continue
@@ -613,7 +637,7 @@ def _load_fabrics(include_disabled: bool = False) -> list[dict[str, Any]]:
         known_files = {it["filename"] for it in items}
 
         for img_path in sorted(FABRICS_DIR.glob("*")):
-            if img_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+            if img_path.suffix.lower() not in SUPPORTED_IMAGE_EXTS:
                 continue
             if img_path.name in known_files:
                 continue
@@ -710,7 +734,7 @@ def _load_headwear(include_disabled: bool = False, kind: Optional[str] = None) -
 
         known_files = {it["filename"] for it in items}
         for img_path in sorted(HEADWEAR_DIR.glob("*")):
-            if img_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+            if img_path.suffix.lower() not in SUPPORTED_IMAGE_EXTS:
                 continue
             if img_path.name in known_files:
                 continue

@@ -8,6 +8,11 @@ from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException,
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except Exception:
+    pass
 from engines import check_photo, get_engine
 
 ROOT = Path(__file__).resolve().parent
@@ -51,17 +56,25 @@ def check_admin(pw):
 
 
 async def read_image(up: UploadFile) -> Image.Image:
-    if not (up.content_type or '').startswith('image/'):
-        raise HTTPException(400, 'Upload an image file')
     raw = await up.read(MAX_UPLOAD + 1)
     if len(raw) > MAX_UPLOAD:
         raise HTTPException(413, 'Image exceeds 12 MB')
     try:
-        im = Image.open(io.BytesIO(raw)); im.load(); im = ImageOps.exif_transpose(im)
-        if im.width * im.height > 25_000_000: raise ValueError
+        im = Image.open(io.BytesIO(raw))
+        if getattr(im, 'is_animated', False):
+            im.seek(0)
+        im.load()
+        im = ImageOps.exif_transpose(im)
+        if im.width * im.height > 25_000_000:
+            raise ValueError
+        if 'A' in im.getbands() or 'transparency' in im.info:
+            rgba = im.convert('RGBA')
+            bg = Image.new('RGBA', rgba.size, (255, 255, 255, 255))
+            bg.alpha_composite(rgba)
+            return bg.convert('RGB')
         return im.convert('RGB')
     except Exception:
-        raise HTTPException(400, 'Invalid or unsupported image')
+        raise HTTPException(400, 'Invalid or unsupported image (supported: JPG, PNG, WebP, AVIF, HEIC, GIF, BMP, TIFF)')
 
 
 def valid_job(job_id):
