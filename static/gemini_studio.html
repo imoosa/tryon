@@ -2878,7 +2878,7 @@ function renderCaptureTopiGrid() {
     card.title = item.desc;
     let thumbHtml = '';
     if (item.ref_url) {
-      const containCls = (item.id === 'pagri' || item.id === 'pheta') ? ' contain' : '';
+      const containCls = (item.id === 'topi' || item.id === 'pagri' || item.id === 'pheta') ? ' contain' : '';
       thumbHtml = `<img class="topi-thumb${containCls}" src="${item.ref_url}" alt="${item.label}">`;
     } else if (item.icon === 'topi_svg') {
       thumbHtml = `<div class="topi-thumb" style="background:linear-gradient(135deg,#faf6ec,#f0e8d6)">${BOHRA_TOPI_SVG}</div>`;
@@ -2933,6 +2933,9 @@ function renderCaptureTopiDesigns() {
   }
 
   const items = getHeadwearByKind(style);
+  if (items.length && !items.some(h => h.id === state.captureTopiItemId)) {
+    state.captureTopiItemId = items[0].id;
+  }
   const activeItem = items.find(h => h.id === state.captureTopiItemId) || null;
   if ($('capture-topi-item-badge')) {
     $('capture-topi-item-badge').textContent = activeItem ? activeItem.name : (isPagri ? 'Default White Pagri' : 'Default Bohra Topi');
@@ -2945,7 +2948,7 @@ function renderCaptureTopiDesigns() {
 
   strip.innerHTML = '';
 
-  // Show all uploaded Topi designs or Pagri colors FIRST so uploaded designs are front and center!
+  // Show all segregated / uploaded Topi designs or Pagri colors individually
   for (const item of items) {
     const isSel = state.captureTopiItemId === item.id;
     const card = document.createElement('button');
@@ -2953,7 +2956,7 @@ function renderCaptureTopiDesigns() {
     card.className = 'fab-chip-card' + (isSel ? ' selected' : '');
     card.title = [item.name, item.notes].filter(Boolean).join(' · ');
     card.innerHTML = `
-      <img class="fab-chip-thumb" src="${item.image_url}" alt="" style="object-fit:contain;background:#fff;padding:2px">
+      <img class="fab-chip-thumb" src="${item.image_url}" alt="" style="object-fit:contain;background:#fff;padding:3px">
       <div class="fname"></div>
       <div class="fcat"></div>
       ${isSel ? '<span class="fab-check">✓</span>' : ''}
@@ -2964,28 +2967,28 @@ function renderCaptureTopiDesigns() {
     strip.appendChild(card);
   }
 
-  // Fallback classic default card
-  const defCard = document.createElement('button');
-  defCard.type = 'button';
-  defCard.className = 'fab-chip-card' + (!state.captureTopiItemId ? ' selected' : '');
-  const defThumb = activeStyle.ref_url
-    ? `<img class="fab-chip-thumb" src="${activeStyle.ref_url}" alt="" style="object-fit:${isPagri ? 'contain' : 'cover'};background:#fff;padding:${isPagri ? '3px' : '0'}">`
-    : `<div class="fab-chip-thumb" style="border:1px dashed var(--border);background:#faf6ec">${isPagri ? '👑' : BOHRA_TOPI_SVG}</div>`;
-  defCard.innerHTML = `
-    ${defThumb}
-    <div class="fname">${isPagri ? 'Default White' : 'Classic Default'}</div>
-    <div class="fcat">${isPagri ? 'Standard Pagri' : 'Bohra Topi'}</div>
-    ${!state.captureTopiItemId ? '<span class="fab-check">✓</span>' : ''}
-  `;
-  defCard.onclick = () => selectCaptureTopiItem('');
-  strip.appendChild(defCard);
-
+  // Only show a fallback Default card if the catalogue has zero items of this kind
   if (!items.length) {
+    const defCard = document.createElement('button');
+    defCard.type = 'button';
+    defCard.className = 'fab-chip-card' + (!state.captureTopiItemId ? ' selected' : '');
+    const defThumb = activeStyle.ref_url
+      ? `<img class="fab-chip-thumb" src="${activeStyle.ref_url}" alt="" style="object-fit:contain;background:#fff;padding:3px">`
+      : `<div class="fab-chip-thumb" style="border:1px dashed var(--border);background:#faf6ec">${isPagri ? '👑' : BOHRA_TOPI_SVG}</div>`;
+    defCard.innerHTML = `
+      ${defThumb}
+      <div class="fname">${isPagri ? 'Default White' : 'Classic Default'}</div>
+      <div class="fcat">${isPagri ? 'Standard Pagri' : 'Bohra Topi'}</div>
+      ${!state.captureTopiItemId ? '<span class="fab-check">✓</span>' : ''}
+    `;
+    defCard.onclick = () => selectCaptureTopiItem('');
+    strip.appendChild(defCard);
+
     const hint = document.createElement('div');
     hint.style.cssText = 'display:flex;align-items:center;flex:1;min-width:165px;padding:6px 10px;color:var(--muted);font-size:12px;line-height:1.4';
     hint.innerHTML = isPagri
       ? '<span>Click <strong style="color:var(--ink)">＋ Upload Pagri</strong> above (or Admin → Topi &amp; Pagri) to add Pagri colors.</span>'
-      : '<span>No Topi designs uploaded yet. Click <strong style="color:var(--ink)">＋ Upload Topi</strong> above (or Admin → Topi &amp; Pagri) to add your Topi designs.</span>';
+      : '<span>Click <strong style="color:var(--ink)">＋ Upload Topi</strong> above (or Admin → Topi &amp; Pagri) to add your Topi designs.</span>';
     strip.appendChild(hint);
   }
 }
@@ -3040,7 +3043,7 @@ function renderStudioTopiBar() {
     card.title = item.desc;
     let thumbHtml = '';
     if (item.ref_url) {
-      const containCls = (item.id === 'pagri' || item.id === 'pheta') ? ' contain' : '';
+      const containCls = (item.id === 'topi' || item.id === 'pagri' || item.id === 'pheta') ? ' contain' : '';
       thumbHtml = `<img class="topi-thumb${containCls}" src="${item.ref_url}" alt="${item.label}">`;
     } else if (item.icon === 'topi_svg') {
       thumbHtml = `<div class="topi-thumb" style="background:linear-gradient(135deg,#faf6ec,#f0e8d6)">${BOHRA_TOPI_SVG}</div>`;
@@ -3130,19 +3133,21 @@ function renderStudioTopiBar() {
     grid.appendChild(card);
   }
 
-  const defBtn = document.createElement('button');
-  defBtn.type = 'button';
-  defBtn.className = 'emb-card' + (!state.selectedTopiItemId ? ' selected' : '');
-  const defThumb = activeStyle.ref_url
-    ? `<img class="emb-thumb" src="${activeStyle.ref_url}" alt="" style="object-fit:${isPagri ? 'contain' : 'cover'};background:#fff;padding:${isPagri ? '4px' : '0'}">`
-    : `<div class="emb-thumb" style="border:1px dashed var(--border);background:#faf6ec">${isPagri ? '👑' : BOHRA_TOPI_SVG}</div>`;
-  defBtn.innerHTML = `
-    ${defThumb}
-    <div class="name">${isPagri ? 'Default White Pagri' : 'Default Classic Topi'}</div>
-    <div class="meta-tag">${isPagri ? 'Standard Pagri' : 'Bohra Topi'}</div>
-  `;
-  defBtn.onclick = () => pickStudioTopiItem('');
-  grid.appendChild(defBtn);
+  if (!items.length) {
+    const defBtn = document.createElement('button');
+    defBtn.type = 'button';
+    defBtn.className = 'emb-card' + (!state.selectedTopiItemId ? ' selected' : '');
+    const defThumb = activeStyle.ref_url
+      ? `<img class="emb-thumb" src="${activeStyle.ref_url}" alt="" style="object-fit:contain;background:#fff;padding:4px">`
+      : `<div class="emb-thumb" style="border:1px dashed var(--border);background:#faf6ec">${isPagri ? '👑' : BOHRA_TOPI_SVG}</div>`;
+    defBtn.innerHTML = `
+      ${defThumb}
+      <div class="name">${isPagri ? 'Default White Pagri' : 'Default Classic Topi'}</div>
+      <div class="meta-tag">${isPagri ? 'Standard Pagri' : 'Bohra Topi'}</div>
+    `;
+    defBtn.onclick = () => pickStudioTopiItem('');
+    grid.appendChild(defBtn);
+  }
 }
 
 async function pickStudioTopiItem(hwId) {

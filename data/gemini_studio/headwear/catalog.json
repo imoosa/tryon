@@ -1,5 +1,60 @@
 [
   {
+    "id": "topi_gold_lattice",
+    "kind": "topi",
+    "name": "Full Gold Lattice Topi",
+    "filename": "topi_gold_lattice.jpg",
+    "notes": "All-over antique-gold & cream crochet lattice with scalloped rim",
+    "enabled": true,
+    "uploaded_from": "seed",
+    "original_filename": "topi_gold_lattice.jpg",
+    "created_at": 1796627716
+  },
+  {
+    "id": "topi_wg_diamond",
+    "kind": "topi",
+    "name": "White & Gold Diamond Topi",
+    "filename": "topi_wg_diamond.jpg",
+    "notes": "Crisp white crown with gold diamond-eye geometric border",
+    "enabled": true,
+    "uploaded_from": "seed",
+    "original_filename": "topi_wg_diamond.jpg",
+    "created_at": 1796627717
+  },
+  {
+    "id": "topi_wg_floral",
+    "kind": "topi",
+    "name": "White & Gold Floral Petal Topi",
+    "filename": "topi_wg_floral.jpg",
+    "notes": "Crisp white crochet crown with 4-petal gold floral border",
+    "enabled": true,
+    "uploaded_from": "seed",
+    "original_filename": "topi_wg_floral.jpg",
+    "created_at": 1796627718
+  },
+  {
+    "id": "topi_wg_oval",
+    "kind": "topi",
+    "name": "White & Gold Oval Chain Topi",
+    "filename": "topi_wg_oval.jpg",
+    "notes": "Crisp white crown with interlocking gold oval-chain border",
+    "enabled": true,
+    "uploaded_from": "seed",
+    "original_filename": "topi_wg_oval.jpg",
+    "created_at": 1796627719
+  },
+  {
+    "id": "topi_wg_medallion",
+    "kind": "topi",
+    "name": "White & Gold Medallion Topi",
+    "filename": "topi_wg_medallion.jpg",
+    "notes": "Crisp white crown with circular gold medallion lace border",
+    "enabled": true,
+    "uploaded_from": "seed",
+    "original_filename": "topi_wg_medallion.jpg",
+    "created_at": 1796627720
+  },
+  {
     "id": "8236966b26a4",
     "kind": "pagri",
     "name": "Classic White Pagri",
