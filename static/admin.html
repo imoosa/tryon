@@ -1320,47 +1320,67 @@
     <!-- ==================== TAB 2B: TOPI & PAGRI DESIGNS ==================== -->
     <section class="tab-panel" id="panel-headwear">
       <div class="split-layout">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Upload Topi or Pagri</h2>
-              <p class="card-sub">Upload different <strong>Topi designs</strong> or <strong>Pagri colors/designs</strong> (Golden Zari Pheta uses one fixed traditional design).</p>
+        <div class="form-stack">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Upload Topi or Pagri</h2>
+                <p class="card-sub">Upload different <strong>Topi designs</strong> or <strong>Pagri colors/designs</strong>. When a customer selects Topi or Pagri, these uploaded photos appear automatically.</p>
+              </div>
             </div>
-          </div>
-          <form id="form-hw" class="form-stack">
-            <div class="field-group">
-              <label>Topi / Pagri Photo *</label>
-              <div class="dropzone" id="dz-hw">
-                <input type="file" id="hw-file" accept="image/*" required>
-                <img class="dz-preview" id="hw-preview" alt="Topi or Pagri preview">
-                <div class="dz-empty">
-                  <div class="dz-ico">🧢</div>
-                  <strong>Click or drop Topi / Pagri image</strong>
-                  <span>Clear photo of a single Topi design or Pagri color</span>
+            <form id="form-hw" class="form-stack">
+              <div class="field-group">
+                <label>Topi / Pagri Photo *</label>
+                <div class="dropzone" id="dz-hw">
+                  <input type="file" id="hw-file" accept="image/*" required>
+                  <img class="dz-preview" id="hw-preview" alt="Topi or Pagri preview">
+                  <div class="dz-empty">
+                    <div class="dz-ico">🧢</div>
+                    <strong>Click or drop Topi / Pagri image</strong>
+                    <span>Clear photo of a single Topi design or Pagri color</span>
+                  </div>
+                </div>
+                <div class="dz-meta" id="dz-hw-meta">
+                  <span id="dz-hw-info"></span>
+                  <button type="button" class="btn xs danger" id="dz-hw-clear">Remove</button>
                 </div>
               </div>
-              <div class="dz-meta" id="dz-hw-meta">
-                <span id="dz-hw-info"></span>
-                <button type="button" class="btn xs danger" id="dz-hw-clear">Remove</button>
+              <div class="field-group">
+                <label for="hw-kind">Headwear Type *</label>
+                <select class="input" id="hw-kind">
+                  <option value="topi">Topi Design (Multiple Designs)</option>
+                  <option value="pagri">Pagri Color / Design (Multiple Colors)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="hw-name">Design / Color Name *</label>
+                <input class="input" id="hw-name" type="text" maxlength="80" placeholder="e.g. Gold Diamond Topi or Golden Yellow Pagri" required>
+              </div>
+              <div class="field-group">
+                <label for="hw-notes">Color / Pattern Notes (Optional)</label>
+                <input class="input" id="hw-notes" type="text" maxlength="120" placeholder="e.g. White crown with antique gold border">
+              </div>
+              <button class="btn primary" type="submit" id="btn-hw-submit">＋ Upload Topi / Pagri</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Golden Zari Pheta (Fixed Single Option)</h2>
+                <p class="card-sub">Pheta has only one fixed design &amp; golden color. Preview or replace the Pheta reference photo here.</p>
               </div>
             </div>
-            <div class="field-group">
-              <label for="hw-kind">Headwear Type *</label>
-              <select class="input" id="hw-kind">
-                <option value="topi">Topi Design (Multiple Designs)</option>
-                <option value="pagri">Pagri Color / Design</option>
-              </select>
+            <div class="master-slot ref-slot">
+              <div class="slot-img-wrap" data-lb-slot="headwear_pheta" style="aspect-ratio:16/9">
+                <img id="adm-hw-pheta-tab" alt="Golden Zari Pheta" style="object-fit:contain;background:#fff">
+                <span class="empty-lbl" id="empty-hw-pheta-tab">Not uploaded</span>
+              </div>
+              <div class="slot-btns">
+                <button class="btn sm primary" type="button" id="btn-adm-hw-pheta-tab">Replace Pheta Photo</button>
+              </div>
             </div>
-            <div class="field-group">
-              <label for="hw-name">Design / Color Name *</label>
-              <input class="input" id="hw-name" type="text" maxlength="80" placeholder="e.g. Gold Diamond Topi or Golden Yellow Pagri" required>
-            </div>
-            <div class="field-group">
-              <label for="hw-notes">Color / Pattern Notes (Optional)</label>
-              <input class="input" id="hw-notes" type="text" maxlength="120" placeholder="e.g. White crown with antique gold border">
-            </div>
-            <button class="btn primary" type="submit" id="btn-hw-submit">＋ Upload Topi / Pagri</button>
-          </form>
+          </div>
         </div>
 
         <div class="card">

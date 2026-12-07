@@ -2181,7 +2181,7 @@ def get_headwear_image(hw_id: str):
     p = HEADWEAR_DIR / it["filename"]
     if not p.is_file():
         raise HTTPException(404, "Headwear image missing.")
-    return FileResponse(p, media_type="image/jpeg")
+    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 # ---------------------------------------------------------------------------

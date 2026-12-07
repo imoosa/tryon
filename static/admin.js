@@ -1257,6 +1257,9 @@ function renderSettings() {
   setMasterSlotImg('adm-hw-topi', 'empty-hw-topi', 'btn-del-hw-topi', cfg.headwear_topi_url);
   setMasterSlotImg('adm-hw-pagri', 'empty-hw-pagri', 'btn-del-hw-pagri', cfg.headwear_pagri_url);
   setMasterSlotImg('adm-hw-pheta', 'empty-hw-pheta', 'btn-del-hw-pheta', cfg.headwear_pheta_url);
+  if ($('adm-hw-pheta-tab')) {
+    setMasterSlotImg('adm-hw-pheta-tab', 'empty-hw-pheta-tab', null, cfg.headwear_pheta_url);
+  }
 }
 
 document.querySelectorAll('[data-lb-slot]').forEach(wrap => {
@@ -1362,6 +1365,9 @@ $('btn-adm-makhi-back').onclick = () => $('file-adm-makhi-back').click();
 $('btn-adm-hw-topi').onclick = () => $('file-adm-hw-topi').click();
 $('btn-adm-hw-pagri').onclick = () => $('file-adm-hw-pagri').click();
 $('btn-adm-hw-pheta').onclick = () => $('file-adm-hw-pheta').click();
+if ($('btn-adm-hw-pheta-tab')) {
+  $('btn-adm-hw-pheta-tab').onclick = () => $('file-adm-hw-pheta').click();
+}
 
 $('file-adm-master-front').onchange = e => { uploadMaster('front', e.target.files[0]); e.target.value = ''; };
 $('file-adm-master-back').onchange = e => { uploadMaster('back', e.target.files[0]); e.target.value = ''; };
