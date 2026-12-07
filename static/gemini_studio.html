@@ -165,15 +165,382 @@
   }
   .screen.active { display: flex; }
 
-  /* ==================== CAPTURE SCREEN (STANDEE) ==================== */
+  /* ==================== CAPTURE SCREEN (CLEAN STAGE + ACCORDION SIDEBAR) ==================== */
   .capture-layout {
     display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    gap: 20px;
+    grid-template-columns: 1.2fr 0.95fr;
+    gap: 18px;
     padding: 16px 20px;
     width: 100%;
     height: 100%;
     min-height: 0;
+  }
+  .photo-stage-box {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: linear-gradient(160deg, #faf8f3 0%, #efebe0 100%);
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1.5px dashed var(--border-strong);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .photo-stage-box.has-photo {
+    background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f0ece2 100%);
+    border-style: solid;
+    border-color: var(--border);
+  }
+  .photo-stage-img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(24, 38, 33, 0.14);
+    display: none;
+  }
+  .photo-stage-box.has-photo .photo-stage-img { display: block; }
+  .photo-stage-box.has-photo .stage-empty-state { display: none; }
+  .stage-empty-state {
+    text-align: center;
+    padding: 24px 20px;
+    max-width: 380px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .stage-empty-ico {
+    width: 66px;
+    height: 66px;
+    border-radius: 20px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    display: grid;
+    place-items: center;
+    font-size: 28px;
+  }
+  .stage-empty-state h3 {
+    margin: 0;
+    font: 700 18px 'Playfair Display', Georgia, serif;
+    color: var(--ink);
+  }
+  .stage-empty-state p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .stage-empty-actions {
+    display: flex;
+    gap: 9px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 6px;
+  }
+  .stage-float-bar {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: none;
+    gap: 6px;
+    z-index: 4;
+  }
+  .photo-stage-box.has-photo .stage-float-bar { display: flex; }
+  .stage-float-btn {
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid var(--border);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(24, 38, 33, 0.12);
+    transition: 0.15s ease;
+  }
+  .stage-float-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .stage-float-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+  .stage-float-btn.primary:hover { filter: brightness(1.07); color: #ffffff; }
+  .stage-view-tag {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(26, 38, 33, 0.78);
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: none;
+    z-index: 4;
+  }
+  .photo-stage-box.has-photo .stage-view-tag { display: inline-flex; }
+
+  /* Compact Front / Back Thumbnail Strip under Main Photo Stage */
+  .photo-thumb-strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .thumb-slot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 13px;
+    background: var(--surface-3);
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    transition: 0.15s ease;
+    min-width: 0;
+  }
+  .thumb-slot:hover { border-color: var(--accent); }
+  .thumb-slot.active-target {
+    border-color: var(--accent);
+    background: #eff7f4;
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .thumb-mini {
+    width: 44px;
+    height: 54px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .thumb-mini img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+  .thumb-mini img.has { display: block; }
+  .thumb-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .thumb-meta-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .thumb-meta-top strong { font-size: 12.5px; color: var(--ink); }
+  .thumb-actions {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .thumb-actions .btn.xs {
+    padding: 4px 8px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+
+  /* Collapsible Accordion Sidebar */
+  .slots-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden !important;
+  }
+  .sidebar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .sidebar-head h2 {
+    margin: 0;
+    font: 700 19px 'Playfair Display', Georgia, serif;
+    color: var(--ink);
+  }
+  .acc-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 2px;
+  }
+  .acc-item {
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    overflow: hidden;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    flex-shrink: 0;
+  }
+  .acc-item.open {
+    border-color: var(--accent);
+    background: #ffffff;
+    box-shadow: 0 4px 14px rgba(20, 92, 73, 0.08);
+  }
+  .acc-trigger {
+    width: 100%;
+    padding: 12px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    background: transparent;
+    transition: background 0.15s ease;
+  }
+  .acc-trigger:hover { background: rgba(20, 92, 73, 0.04); }
+  .acc-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .acc-title-wrap strong {
+    font-size: 13.5px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .acc-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .acc-right .badge {
+    max-width: 155px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .acc-arrow {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
+  }
+  .acc-item.open .acc-arrow {
+    transform: rotate(180deg);
+    background: var(--accent-soft);
+    border-color: rgba(20, 92, 73, 0.25);
+    color: var(--accent);
+  }
+  .acc-body {
+    display: none;
+    padding: 4px 13px 13px;
+    border-top: 1px solid var(--border);
+    flex-direction: column;
+    gap: 10px;
+  }
+  .acc-item.open .acc-body { display: flex; }
+  .acc-done-row {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 2px;
+  }
+  .slots-footer {
+    border-top: 1px solid var(--border);
+    padding-top: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+    background: var(--surface);
+  }
+
+  /* Camera Dialog Modal */
+  .cam-modal {
+    max-width: 640px !important;
+    width: 100%;
+    padding: 18px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .cam-modal-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    max-height: 62vh;
+    background: #141c19;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1.5px solid var(--accent);
+    display: grid;
+    place-items: center;
+  }
+  .cam-modal-stage.live .cam-zoom-bar { display: flex; }
+  .cam-modal-stage video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transform-origin: center center;
+    transition: transform 0.12s ease-out;
+  }
+  .cam-target-switch {
+    display: inline-flex;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .cam-target-btn {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    transition: 0.15s ease;
+  }
+  .cam-target-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .cam-modal-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cam-modal-controls .cam-shutter-grp {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .cam-modal-controls .cam-tool-grp {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
   }
   .outfit-mode-switch {
     display: grid;
@@ -1707,7 +2074,7 @@
       flex-shrink: 0;
     }
 
-    /* Screen 1: Capture screen — Customer Photo Upload first, compact Camera below! */
+    /* Screen 1: Capture screen — Clean Photo Stage on top, collapsible Accordions below */
     #screen-capture {
       overflow: visible;
       height: auto;
@@ -1719,48 +2086,20 @@
       padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px));
       gap: 12px;
     }
-    /* Show Customer Photos & Dress controls FIRST on mobile so users don't scroll past idle camera */
-    .slots-panel { order: 1; overflow-y: visible; }
-    .camera-panel { order: 2; }
+    .camera-panel { order: 1; }
+    .slots-panel { order: 2; overflow: visible !important; }
+    .acc-list { overflow: visible; }
+    .photo-stage-box { min-height: 250px; max-height: 52dvh; }
+    .photo-thumb-strip { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .thumb-slot { padding: 7px 8px; gap: 8px; }
+    .thumb-mini { width: 38px; height: 48px; }
+    .cam-modal-stage { max-height: 56dvh; }
 
     .panel { padding: 14px; border-radius: 16px; }
-    .step-banner { flex-direction: column; align-items: flex-start; gap: 7px; }
+    .step-banner { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
     .step-banner h2 { font-size: 17px; }
     .step-chips { flex-wrap: wrap; gap: 5px; }
     .step-chip { padding: 4px 9px; font-size: 11px; }
-
-    /* Compact camera box when idle; hide disabled shutter buttons until camera is live */
-    .camera-box {
-      min-height: 150px;
-      flex: none;
-    }
-    .camera-box.live {
-      min-height: 0;
-      aspect-ratio: 3 / 4;
-      max-height: 58dvh;
-      width: 100%;
-    }
-    .camera-panel:not(.cam-live) .cam-controls { display: none; }
-    .cam-placeholder { padding: 14px 12px; }
-    .cam-placeholder .big-icon { width: 46px; height: 46px; font-size: 22px; margin-bottom: 8px; }
-    .cam-placeholder p { font-size: 12.5px !important; margin-bottom: 10px !important; }
-    .standee-guide { inset: 6% 16%; }
-    .standee-guide::after {
-      font-size: 11px;
-      padding: 4px 10px;
-      white-space: normal;
-      text-align: center;
-      max-width: 92%;
-    }
-    .countdown { font-size: 86px; }
-
-    .cam-controls {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .cam-controls .btn { width: 100%; padding: 11px 10px; font-size: 13px; }
-    #btn-stop-cam { grid-column: 1 / -1; }
 
     /* Screen 2: App-like split view with generous space for BOTH preview & controls */
     #screen-studio.active {
@@ -2004,262 +2343,278 @@
     </div>
   </header>
 
-  <!-- ==================== SCREEN 1: STANDEE CAPTURE ==================== -->
+  <!-- ==================== SCREEN 1: CLEAN PHOTO STAGE & COLLAPSIBLE SIDEBAR ==================== -->
   <section class="screen active" id="screen-capture">
     <div class="capture-layout">
-      <!-- Left: Live Standee Camera -->
+      <!-- Left: Customer Photo Preview Stage (replaces crowded live camera box) -->
       <div class="panel camera-panel">
         <div class="step-banner">
-          <h2 id="cam-title">Standee Camera · Capture Front &amp; Back</h2>
-          <div class="step-chips">
-            <span class="step-chip active" id="chip-front">1. Front</span>
-            <span class="step-chip" id="chip-back">2. Back</span>
-            <span class="step-chip done" id="chip-fabric">3. Fabric</span>
-          </div>
-        </div>
-
-        <div class="camera-box">
-          <video id="cam-video" autoplay playsinline muted hidden></video>
-          <div class="cam-placeholder" id="cam-placeholder">
-            <div class="big-icon">📷</div>
-            <p style="margin:0 0 14px;color:var(--cream);font-weight:600">Standee Portrait Camera</p>
-            <p style="margin:0 0 18px;font-size:13.5px">Start the Front or Back camera to click full-length <strong>Front</strong> and <strong>Back</strong> photos, or upload photos on the right.</p>
-            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-              <button class="btn primary" id="btn-start-cam">Open Front Camera</button>
-              <button class="btn" id="btn-start-back-cam">Open Back Camera</button>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2 id="cam-title">Customer Photo</h2>
+            <div class="cam-target-switch" id="stage-side-switch">
+              <button type="button" class="cam-target-btn active" id="btn-stage-front">Front</button>
+              <button type="button" class="cam-target-btn" id="btn-stage-back">Back</button>
             </div>
           </div>
-          <div class="standee-guide" id="cam-guide" data-label="Stand facing the camera (Front)"></div>
-          <div class="cam-zoom-bar" id="cam-zoom-bar">
-            <button type="button" class="cam-z-btn" id="btn-cam-zoom-out" title="Zoom out">−</button>
-            <input type="range" class="cam-zoom-slider" id="cam-zoom-slider" min="1" max="3" step="0.1" value="1" aria-label="Camera zoom">
-            <button type="button" class="cam-z-btn" id="btn-cam-zoom-in" title="Zoom in">+</button>
-            <button type="button" class="cam-z-val" id="btn-cam-zoom-reset" title="Reset to widest view">1.0×</button>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+            <button type="button" class="btn sm" id="btn-load-sample" style="display:none">✨ Example</button>
+            <button type="button" class="btn primary sm" id="btn-open-camera-modal">📷 Open Camera</button>
           </div>
-          <div class="countdown" id="cam-count"></div>
         </div>
 
-        <div class="cam-controls">
-          <button class="btn primary" id="btn-snap-front" disabled>📸 Click Front Photo (3s)</button>
-          <button class="btn" id="btn-snap-back" disabled>📸 Click Back Photo (3s)</button>
-          <button class="btn sm" id="btn-switch-cam" title="Switch between Front and Back camera" disabled>🔄 Back Camera</button>
-          <button class="btn sm" id="btn-mirror" title="Toggle mirror preview" disabled>⇄ Mirror</button>
-          <button class="btn sm" id="btn-stop-cam" disabled>Stop Camera</button>
+        <!-- Main Photo Display (captured or uploaded image shows right here!) -->
+        <div class="photo-stage-box" id="cap-photo-stage">
+          <span class="stage-view-tag" id="cap-stage-tag">Front Photo</span>
+          <div class="stage-float-bar">
+            <button type="button" class="stage-float-btn primary" id="btn-stage-retake">📷 Retake</button>
+            <button type="button" class="stage-float-btn" id="btn-stage-replace">⬆ Replace</button>
+            <button type="button" class="stage-float-btn" id="btn-stage-clear">✕ Clear</button>
+          </div>
+          <img class="photo-stage-img" id="cap-stage-img" alt="Captured Customer Photo">
+          <div class="stage-empty-state" id="cap-stage-empty">
+            <div class="stage-empty-ico">📷</div>
+            <h3 id="cap-stage-empty-title">Capture or Upload Front Photo</h3>
+            <p id="cap-stage-empty-sub">Click <strong>Open Camera</strong> to capture in a clean camera dialog, or upload a full-length photo. Your captured image will appear right here.</p>
+            <div class="stage-empty-actions">
+              <button type="button" class="btn primary" id="btn-stage-open-cam">📷 Open Camera</button>
+              <button type="button" class="btn" id="btn-stage-upload">⬆ Upload Photo</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Front & Back Thumbnail Switcher Strip -->
+        <div class="photo-thumb-strip">
+          <div class="thumb-slot active-target" id="slot-front">
+            <div class="thumb-mini">
+              <img id="preview-front" alt="Customer Front">
+              <span id="empty-front">👤</span>
+            </div>
+            <div class="thumb-meta">
+              <div class="thumb-meta-top">
+                <strong>Front</strong>
+                <span class="badge req" id="badge-front">Required</span>
+              </div>
+              <div class="thumb-actions">
+                <button type="button" class="btn xs" id="btn-cam-front">📷 Cam</button>
+                <button type="button" class="btn xs" id="btn-upload-front">⬆ Upload</button>
+                <button type="button" class="btn xs" id="btn-clear-front" style="display:none">✕</button>
+                <input type="file" id="file-front" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" hidden>
+              </div>
+            </div>
+          </div>
+
+          <div class="thumb-slot" id="slot-back">
+            <div class="thumb-mini">
+              <img id="preview-back" alt="Customer Back">
+              <span id="empty-back">↩</span>
+            </div>
+            <div class="thumb-meta">
+              <div class="thumb-meta-top">
+                <strong>Back</strong>
+                <span class="badge" id="badge-back">Optional</span>
+              </div>
+              <div class="thumb-actions">
+                <button type="button" class="btn xs" id="btn-cam-back">📷 Cam</button>
+                <button type="button" class="btn xs" id="btn-upload-back">⬆ Upload</button>
+                <button type="button" class="btn xs" id="btn-clear-back" style="display:none">✕</button>
+                <input type="file" id="file-back" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" hidden>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Right: Captured Slots + Master Outfit + Dress Button -->
+      <!-- Right Sidebar: Collapsible Accordion Sections (Down Arrow to Open / Collapse) -->
       <div class="panel slots-panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-          <h2 style="margin:0;font:600 20px 'Playfair Display',Georgia,serif">Customer Photos</h2>
-          <button class="btn sm" id="btn-load-sample" style="display:none">✨ Load Example Photo</button>
+        <div class="sidebar-head">
+          <h2>Customize Before Creating</h2>
+          <button type="button" class="btn sm" id="btn-collapse-all" style="font-size:11.5px;padding:5px 10px">Collapse All</button>
         </div>
 
-        <div class="slots-grid">
-          <!-- Front Slot -->
-          <div class="slot-card active-target" id="slot-front">
-            <div class="slot-head">
-              <strong>Front Photo</strong>
-              <span class="badge req" id="badge-front">Required</span>
-            </div>
-            <div class="slot-preview">
-              <img id="preview-front" alt="Customer Front">
-              <div class="slot-empty" id="empty-front">Stand facing camera or upload full-length front photo</div>
-            </div>
-            <div class="slot-btns">
-              <button class="btn sm" id="btn-upload-front">Upload Front</button>
-              <button class="btn sm" id="btn-clear-front" style="display:none">Clear</button>
-              <input type="file" id="file-front" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" hidden>
-            </div>
-          </div>
-
-          <!-- Back Slot -->
-          <div class="slot-card" id="slot-back">
-            <div class="slot-head">
-              <strong>Back Photo</strong>
-              <span class="badge" id="badge-back">Recommended</span>
-            </div>
-            <div class="slot-preview">
-              <img id="preview-back" alt="Customer Back">
-              <div class="slot-empty" id="empty-back">Turn around for back paan &amp; collar embroidery view</div>
-            </div>
-            <div class="slot-btns">
-              <button class="btn sm" id="btn-upload-back">Upload Back</button>
-              <button class="btn sm" id="btn-clear-back" style="display:none">Clear</button>
-              <input type="file" id="file-back" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" hidden>
-            </div>
-          </div>
-        </div>
-
-        <!-- Select Outfit Mode: Full Kurta & Saya vs Kurta Only -->
-        <div class="capture-fabric-box" id="capture-outfit-box">
-          <div class="capture-fabric-head">
-            <div class="title-grp">
-              <strong>👔 Outfit Type</strong>
-              <span class="badge ready" id="capture-outfit-badge">Kurta &amp; Saya</span>
-            </div>
-          </div>
-          <div class="outfit-mode-switch" id="capture-outfit-switch">
-            <button type="button" class="outfit-mode-btn selected" data-mode="kurta_saya">
-              <span class="om-ico">🧥</span>
-              <div>
-                <strong>Kurta &amp; Saya</strong>
-                <small>Full Set (Inner Kurta + Saya)</small>
-              </div>
+        <div class="acc-list" id="capture-acc-list">
+          <!-- 1. Outfit Type -->
+          <div class="acc-item" id="acc-outfit">
+            <button type="button" class="acc-trigger" data-acc-toggle="acc-outfit" aria-expanded="false">
+              <span class="acc-title-wrap"><strong>👔 Outfit Type</strong></span>
+              <span class="acc-right">
+                <span class="badge ready" id="capture-outfit-badge">Kurta &amp; Saya</span>
+                <span class="acc-arrow">▾</span>
+              </span>
             </button>
-            <button type="button" class="outfit-mode-btn" data-mode="kurta_only">
-              <span class="om-ico">👕</span>
-              <div>
-                <strong>Kurta Only</strong>
-                <small>Kurta + Fabric, Emb &amp; Makhi</small>
+            <div class="acc-body">
+              <div class="outfit-mode-switch" id="capture-outfit-switch">
+                <button type="button" class="outfit-mode-btn selected" data-mode="kurta_saya">
+                  <span class="om-ico">🧥</span>
+                  <div>
+                    <strong>Kurta &amp; Saya</strong>
+                    <small>Full Set (Inner Kurta + Saya)</small>
+                  </div>
+                </button>
+                <button type="button" class="outfit-mode-btn" data-mode="kurta_only">
+                  <span class="om-ico">👕</span>
+                  <div>
+                    <strong>Kurta Only</strong>
+                    <small>Kurta + Fabric, Emb &amp; Makhi</small>
+                  </div>
+                </button>
               </div>
+            </div>
+          </div>
+
+          <!-- 2. Topi / Pagri / Pheta -->
+          <div class="acc-item" id="acc-topi">
+            <button type="button" class="acc-trigger" data-acc-toggle="acc-topi" aria-expanded="false">
+              <span class="acc-title-wrap"><strong>🧢 Topi / Pagri / Pheta</strong></span>
+              <span class="acc-right">
+                <span class="badge ready" id="capture-topi-badge">Keep Original</span>
+                <span class="acc-arrow">▾</span>
+              </span>
+            </button>
+            <div class="acc-body" id="capture-topi-box">
+              <div class="topi-grid" id="capture-topi-grid"></div>
+              <small id="capture-topi-desc" style="color:var(--muted);font-size:11.5px">Keep the customer's own topi, hair, or headwear exactly as in the photo.</small>
+
+              <!-- Upload & Pick Designs for Topi / Pagri (hidden for Keep Original & fixed Pheta) -->
+              <div class="topi-sub-wrap" id="capture-topi-sub" style="display:none">
+                <div class="capture-fabric-head">
+                  <div class="title-grp">
+                    <strong id="capture-topi-sub-title">🧢 Select Topi Design</strong>
+                    <span class="badge" id="capture-topi-item-badge">Default</span>
+                  </div>
+                  <div class="actions">
+                    <button class="btn sm" type="button" id="btn-cap-topi-upload-toggle">＋ Upload Design</button>
+                  </div>
+                </div>
+                <form class="upload-form" id="form-cap-topi-upload">
+                  <input class="field" type="text" id="cap-topi-name" placeholder="Design / color name (e.g. White & Gold Diamond Topi)" maxlength="80" required>
+                  <input class="field" type="text" id="cap-topi-notes" placeholder="Color / pattern note (optional)" maxlength="120">
+                  <input class="field" type="file" id="cap-topi-file" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" required>
+                  <button class="btn primary sm" type="submit" id="btn-cap-topi-save">Upload &amp; Select</button>
+                </form>
+                <div class="fabric-strip" id="capture-topi-design-strip"></div>
+              </div>
+
+              <div class="topi-pheta-card" id="capture-pheta-note" style="display:none">
+                <img id="capture-pheta-img" alt="Golden Zari Pheta">
+                <div>
+                  <strong>✨ Golden Zari Pheta (Only 1 Fixed Option)</strong>
+                  <small>Authentic ceremonial Dawoodi Bohra golden zari Pheta — single fixed traditional design &amp; golden color, ready immediately.</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Kurta / Saya Fabric -->
+          <div class="acc-item" id="acc-fabric">
+            <button type="button" class="acc-trigger" data-acc-toggle="acc-fabric" aria-expanded="false">
+              <span class="acc-title-wrap"><strong id="capture-fabric-title">🧵 Kurta / Saya Fabric</strong></span>
+              <span class="acc-right">
+                <span class="badge ready" id="capture-fabric-badge">Default White</span>
+                <span class="acc-arrow">▾</span>
+              </span>
+            </button>
+            <div class="acc-body" id="capture-fabric-box">
+              <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap">
+                <button class="btn sm" type="button" id="btn-cap-fab-upload-toggle">＋ Upload Fabric</button>
+                <button class="btn sm" type="button" id="btn-browse-fabrics">Browse All</button>
+              </div>
+
+              <form class="upload-form" id="form-cap-fab-upload">
+                <input class="field" type="text" id="cap-fab-name" placeholder="Fabric name (e.g. Ivory Self-Jacquard Cotton)" maxlength="80" required>
+                <div class="form-row">
+                  <select class="field" id="cap-fab-cat">
+                    <option value="saya_kurta">Full Kurta &amp; Saya</option>
+                    <option value="saya">Saya Only</option>
+                    <option value="kurta">Kurta Only</option>
+                    <option value="izar">Izar / Lower Bottom</option>
+                  </select>
+                  <input class="field" type="text" id="cap-fab-notes" placeholder="Weave / pattern note (optional)" maxlength="120">
+                </div>
+                <input class="field" type="file" id="cap-fab-file" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" required>
+                <button class="btn primary sm" type="submit" id="btn-cap-fab-save">Upload &amp; Select Fabric</button>
+              </form>
+
+              <div class="fab-filter-row" id="cap-fab-filters" style="display:none">
+                <input class="field" type="search" id="cap-fab-search" placeholder="Search fabric name, weave, design…">
+                <div class="cat-pills" id="cap-fab-cats">
+                  <button type="button" class="cat-pill active" data-cat="all">All</button>
+                  <button type="button" class="cat-pill" data-cat="saya_kurta">Full Set</button>
+                  <button type="button" class="cat-pill" data-cat="saya">Saya</button>
+                  <button type="button" class="cat-pill" data-cat="kurta">Kurta</button>
+                  <button type="button" class="cat-pill" data-cat="izar">Izar</button>
+                </div>
+              </div>
+
+              <div class="fabric-strip" id="capture-fabric-strip"></div>
+              <small style="color:var(--muted);font-size:11.5px">Tailored onto your outfit during dress-up — you can also change fabric anytime in the Studio.</small>
+            </div>
+          </div>
+
+          <!-- 4. Lower Bottom / Izar Fit & Fabric -->
+          <div class="acc-item" id="acc-izar">
+            <button type="button" class="acc-trigger" data-acc-toggle="acc-izar" aria-expanded="false">
+              <span class="acc-title-wrap"><strong>👖 Bottom / Izar Fit</strong></span>
+              <span class="acc-right">
+                <span class="badge ready" id="capture-izar-badge">Keep My Pants</span>
+                <span class="acc-arrow">▾</span>
+              </span>
+            </button>
+            <div class="acc-body" id="capture-izar-box">
+              <div class="izar-pills" id="capture-izar-pills"></div>
+              <small id="capture-izar-desc" style="color:var(--muted);font-size:11.5px">Keep your own jeans or trousers visible below the Kurta Saya.</small>
+
+              <div class="izar-fab-divider">
+                <div class="capture-fabric-head">
+                  <div class="title-grp">
+                    <strong>🧵 Izar / Bottom Fabric</strong>
+                    <span class="badge" id="capture-izar-fab-badge">Matching Cotton</span>
+                  </div>
+                  <div class="actions">
+                    <button class="btn sm" type="button" id="btn-cap-izar-fab-toggle">＋ Upload Izar Fabric</button>
+                  </div>
+                </div>
+                <form class="upload-form" id="form-cap-izar-fab-upload">
+                  <input class="field" type="text" id="cap-izar-fab-name" placeholder="Izar fabric name (e.g. Crisp Cream Cotton)" maxlength="80" required>
+                  <input class="field" type="text" id="cap-izar-fab-notes" placeholder="Weave / material note (optional)" maxlength="120">
+                  <input class="field" type="file" id="cap-izar-fab-file" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" required>
+                  <button class="btn primary sm" type="submit" id="btn-cap-izar-fab-save">Upload &amp; Select Izar Fabric</button>
+                </form>
+                <div class="fabric-strip" id="capture-izar-fabric-strip"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. Saved Dressed Looks (collapsible, hidden when empty) -->
+          <div class="acc-item" id="capture-saved-box" style="display:none">
+            <button type="button" class="acc-trigger" data-acc-toggle="capture-saved-box" aria-expanded="false">
+              <span class="acc-title-wrap"><strong>📂 Saved Looks</strong></span>
+              <span class="acc-right">
+                <span class="badge" id="capture-saved-count">0 saved</span>
+                <span class="acc-arrow">▾</span>
+              </span>
+            </button>
+            <div class="acc-body">
+              <div class="saved-strip" id="capture-saved-strip"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pinned Clean Action Footer -->
+        <div class="slots-footer">
+          <div style="display:none">
+            <img id="master-thumb" alt="Master Outfit">
+            <small id="master-status"></small>
+          </div>
+          <input class="field" type="text" id="customer-label" placeholder="Optional customer / model name (e.g. Shop Model)" maxlength="60">
+          <div class="status-box" id="capture-status" style="padding:8px 11px;font-size:12px">Click Open Camera or Upload Photo, adjust any options above, then press Dress.</div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <button class="btn primary lg" id="btn-dress" disabled>
+              ✦ Dress in Kurta Saya
+            </button>
+            <button class="btn sm" id="btn-dress-direct" disabled title="Use your uploaded photo directly (if already wearing plain white Kurta Saya)">
+              ⚡ Already Wearing Kurta Saya — Direct Mode
             </button>
           </div>
-        </div>
-
-        <!-- Select Topi / Headwear: Keep Original, Topi (upload designs), Pagri (upload colors), Pheta (fixed golden zari) -->
-        <div class="capture-fabric-box" id="capture-topi-box">
-          <div class="capture-fabric-head">
-            <div class="title-grp">
-              <strong>🧢 Topi</strong>
-              <span class="badge ready" id="capture-topi-badge">Keep Original</span>
-            </div>
-          </div>
-          <div class="topi-grid" id="capture-topi-grid"></div>
-          <small id="capture-topi-desc" style="color:var(--muted);font-size:11.5px">Keep the customer's own topi, hair, or headwear exactly as in the photo. You can also choose Topi, Pagri, or Pheta before creating.</small>
-
-          <!-- Upload & Pick Designs for Topi / Pagri (hidden for Keep Original & fixed Pheta) -->
-          <div class="topi-sub-wrap" id="capture-topi-sub" style="display:none">
-            <div class="capture-fabric-head">
-              <div class="title-grp">
-                <strong id="capture-topi-sub-title">🧢 Select Topi Design</strong>
-                <span class="badge" id="capture-topi-item-badge">Default</span>
-              </div>
-              <div class="actions">
-                <button class="btn sm" type="button" id="btn-cap-topi-upload-toggle">＋ Upload Design</button>
-              </div>
-            </div>
-            <form class="upload-form" id="form-cap-topi-upload">
-              <input class="field" type="text" id="cap-topi-name" placeholder="Design / color name (e.g. White & Gold Diamond Topi)" maxlength="80" required>
-              <input class="field" type="text" id="cap-topi-notes" placeholder="Color / pattern note (optional)" maxlength="120">
-              <input class="field" type="file" id="cap-topi-file" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" required>
-              <button class="btn primary sm" type="submit" id="btn-cap-topi-save">Upload &amp; Select</button>
-            </form>
-            <div class="fabric-strip" id="capture-topi-design-strip"></div>
-          </div>
-
-          <div class="topi-pheta-card" id="capture-pheta-note" style="display:none">
-            <img id="capture-pheta-img" alt="Golden Zari Pheta">
-            <div>
-              <strong>✨ Golden Zari Pheta (Only 1 Fixed Option)</strong>
-              <small>Authentic ceremonial Dawoodi Bohra golden zari Pheta — single fixed traditional design &amp; golden color, ready immediately.</small>
-            </div>
-          </div>
-        </div>
-
-        <!-- Select Fabric at Capture / Upload Time -->
-        <div class="capture-fabric-box" id="capture-fabric-box">
-          <div class="capture-fabric-head">
-            <div class="title-grp">
-              <strong id="capture-fabric-title">🧵 Select Kurta / Saya Fabric</strong>
-              <span class="badge ready" id="capture-fabric-badge">Default White</span>
-            </div>
-            <div class="actions">
-              <button class="btn sm" type="button" id="btn-cap-fab-upload-toggle">＋ Upload</button>
-              <button class="btn sm" type="button" id="btn-browse-fabrics">Browse All</button>
-            </div>
-          </div>
-
-          <form class="upload-form" id="form-cap-fab-upload">
-            <input class="field" type="text" id="cap-fab-name" placeholder="Fabric name (e.g. Ivory Self-Jacquard Cotton)" maxlength="80" required>
-            <div class="form-row">
-              <select class="field" id="cap-fab-cat">
-                <option value="saya_kurta">Full Kurta &amp; Saya</option>
-                <option value="saya">Saya Only</option>
-                <option value="kurta">Kurta Only</option>
-                <option value="izar">Izar / Lower Bottom</option>
-              </select>
-              <input class="field" type="text" id="cap-fab-notes" placeholder="Weave / pattern note (optional)" maxlength="120">
-            </div>
-            <input class="field" type="file" id="cap-fab-file" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" required>
-            <button class="btn primary sm" type="submit" id="btn-cap-fab-save">Upload &amp; Select Fabric</button>
-          </form>
-
-          <div class="fab-filter-row" id="cap-fab-filters" style="display:none">
-            <input class="field" type="search" id="cap-fab-search" placeholder="Search fabric name, weave, design…">
-            <div class="cat-pills" id="cap-fab-cats">
-              <button type="button" class="cat-pill active" data-cat="all">All</button>
-              <button type="button" class="cat-pill" data-cat="saya_kurta">Full Set</button>
-              <button type="button" class="cat-pill" data-cat="saya">Saya</button>
-              <button type="button" class="cat-pill" data-cat="kurta">Kurta</button>
-              <button type="button" class="cat-pill" data-cat="izar">Izar</button>
-            </div>
-          </div>
-
-          <div class="fabric-strip" id="capture-fabric-strip"></div>
-          <small style="color:var(--muted);font-size:11.5px">Tailored onto your outfit during dress-up — you can also switch Kurta Only / Full Set &amp; fabric anytime in the Studio.</small>
-        </div>
-
-        <!-- Select Lower Bottom / Izar Style & Izar Fabric at Capture / Upload Time -->
-        <div class="capture-fabric-box" id="capture-izar-box">
-          <div class="capture-fabric-head">
-            <div class="title-grp">
-              <strong>👖 Lower Bottom / Izar Fit</strong>
-              <span class="badge ready" id="capture-izar-badge">Keep My Pants</span>
-            </div>
-          </div>
-          <div class="izar-pills" id="capture-izar-pills"></div>
-          <small id="capture-izar-desc" style="color:var(--muted);font-size:11.5px">Keep your own jeans or trousers visible below the Kurta Saya (same on Front &amp; Back). Can also be changed afterwards.</small>
-
-          <div class="izar-fab-divider">
-            <div class="capture-fabric-head">
-              <div class="title-grp">
-                <strong>🧵 Izar / Bottom Fabric</strong>
-                <span class="badge" id="capture-izar-fab-badge">Matching Cotton</span>
-              </div>
-              <div class="actions">
-                <button class="btn sm" type="button" id="btn-cap-izar-fab-toggle">＋ Upload Izar Fabric</button>
-              </div>
-            </div>
-            <form class="upload-form" id="form-cap-izar-fab-upload">
-              <input class="field" type="text" id="cap-izar-fab-name" placeholder="Izar fabric name (e.g. Crisp Cream Cotton)" maxlength="80" required>
-              <input class="field" type="text" id="cap-izar-fab-notes" placeholder="Weave / material note (optional)" maxlength="120">
-              <input class="field" type="file" id="cap-izar-fab-file" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" required>
-              <button class="btn primary sm" type="submit" id="btn-cap-izar-fab-save">Upload &amp; Select Izar Fabric</button>
-            </form>
-            <div class="fabric-strip" id="capture-izar-fabric-strip"></div>
-          </div>
-        </div>
-
-        <!-- Saved Dressed Looks Strip -->
-        <div class="saved-looks-box" id="capture-saved-box" style="display:none">
-          <div class="saved-looks-head">
-            <strong>📂 Saved Dressed Photos (Instant Reopen)</strong>
-            <small style="color:var(--muted);font-size:11.5px">Click any saved look</small>
-          </div>
-          <div class="saved-strip" id="capture-saved-strip"></div>
-        </div>
-
-        <!-- Master Outfit Preview -->
-        <div class="master-strip">
-          <img id="master-thumb" alt="Master Outfit">
-          <div class="info">
-            <strong>Master Kurta Saya Outfit</strong>
-            <small id="master-status">Ready — dresses once and stores your look for instant customization</small>
-          </div>
-        </div>
-
-        <input class="field" type="text" id="customer-label" placeholder="Optional customer / model name (saved for reuse, e.g. Shop Model)" maxlength="60">
-
-        <div class="status-box" id="capture-status">Capture or upload your Front (and Back) photo and pick a Fabric above. You can change outfit, fabric, embroidery &amp; Makhi anytime afterwards!</div>
-
-        <div style="display:flex;flex-direction:column;gap:8px">
-          <button class="btn primary lg" id="btn-dress" disabled>
-            ✦ Dress in Kurta Saya
-          </button>
-          <button class="btn sm" id="btn-dress-direct" disabled title="Use your uploaded photo directly (if already wearing plain white Kurta Saya)">
-            ⚡ Already Wearing Kurta Saya — Direct Mode
-          </button>
         </div>
       </div>
     </div>
@@ -2515,6 +2870,55 @@
   </section>
 </div>
 
+<!-- ==================== CAMERA CAPTURE DIALOG MODAL ==================== -->
+<div class="modal-bg" id="modal-camera">
+  <div class="modal cam-modal">
+    <div class="modal-head" style="margin-bottom:0">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2 style="margin:0;font-size:19px">📷 Capture Photo</h2>
+        <div class="cam-target-switch">
+          <button type="button" class="cam-target-btn active" id="cam-target-front">1. Front</button>
+          <button type="button" class="cam-target-btn" id="cam-target-back">2. Back</button>
+        </div>
+      </div>
+      <button type="button" class="close-x" id="btn-close-camera">✕</button>
+    </div>
+
+    <div class="cam-modal-stage" id="cam-modal-stage">
+      <video id="cam-video" autoplay playsinline muted hidden></video>
+      <div class="cam-placeholder" id="cam-placeholder" style="color:#e7efe9">
+        <div class="big-icon">📷</div>
+        <p style="margin:0 0 10px;font-weight:600;color:#ffffff">Starting Camera…</p>
+        <p style="margin:0 0 14px;font-size:13px;color:#b8c7be">Allow camera access to capture full-length Front &amp; Back photos.</p>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          <button type="button" class="btn primary sm" id="btn-start-cam">Retry Front Camera</button>
+          <button type="button" class="btn sm" id="btn-start-back-cam">Try Back Camera</button>
+        </div>
+      </div>
+      <div class="standee-guide" id="cam-guide" data-label="Stand facing the camera (Front)"></div>
+      <div class="cam-zoom-bar" id="cam-zoom-bar">
+        <button type="button" class="cam-z-btn" id="btn-cam-zoom-out" title="Zoom out">−</button>
+        <input type="range" class="cam-zoom-slider" id="cam-zoom-slider" min="1" max="3" step="0.1" value="1" aria-label="Camera zoom">
+        <button type="button" class="cam-z-btn" id="btn-cam-zoom-in" title="Zoom in">+</button>
+        <button type="button" class="cam-z-val" id="btn-cam-zoom-reset" title="Reset to widest view">1.0×</button>
+      </div>
+      <div class="countdown" id="cam-count"></div>
+    </div>
+
+    <div class="cam-modal-controls">
+      <div class="cam-shutter-grp">
+        <button type="button" class="btn primary" id="btn-snap-active" style="flex:1" disabled>📸 Capture Front Photo (3s)</button>
+        <button type="button" class="btn sm" id="btn-snap-instant" title="Capture immediately without countdown" disabled>⚡ Instant</button>
+      </div>
+      <div class="cam-tool-grp">
+        <button type="button" class="btn sm" id="btn-switch-cam" title="Switch Front / Back lens" disabled>🔄 Flip</button>
+        <button type="button" class="btn sm" id="btn-mirror" title="Toggle mirror preview" disabled>⇄ Mirror</button>
+        <button type="button" class="btn sm" id="btn-stop-cam">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ==================== QR SHARE MODAL ==================== -->
 <div class="modal-bg" id="modal-qr">
   <div class="modal" style="max-width:400px;text-align:center">
@@ -2646,6 +3050,8 @@ const state = {
   backBlob: null,
   frontPreviewUrl: null,
   backPreviewUrl: null,
+  captureStageSide: 'front',
+  camTargetSide: 'front',
   captureOutfitMode: 'kurta_saya',
   captureTopiStyle: 'original',
   captureTopiItemId: '',
@@ -2745,23 +3151,81 @@ async function loadConfig() {
   refreshDressReady();
 }
 
-// ==================== STANDEE CAMERA & PHOTO CAPTURE ====================
+// ==================== COLLAPSIBLE ACCORDION SIDEBAR ====================
+
+function toggleAccordion(accId, forceState = null) {
+  const el = $(accId);
+  if (!el) return;
+  const open = forceState === null ? !el.classList.contains('open') : !!forceState;
+  el.classList.toggle('open', open);
+  const trigger = el.querySelector('.acc-trigger');
+  if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  syncCollapseAllBtn();
+}
+
+function syncCollapseAllBtn() {
+  const btn = $('btn-collapse-all');
+  const list = $('capture-acc-list');
+  if (!btn || !list) return;
+  const visible = [...list.querySelectorAll('.acc-item')].filter(el => el.style.display !== 'none');
+  const anyOpen = visible.some(el => el.classList.contains('open'));
+  btn.textContent = anyOpen ? 'Collapse All ▴' : 'Expand All ▾';
+}
+
+document.querySelectorAll('[data-acc-toggle]').forEach(btn => {
+  btn.onclick = () => toggleAccordion(btn.dataset.accToggle);
+});
+
+if ($('btn-collapse-all')) {
+  $('btn-collapse-all').onclick = () => {
+    const list = $('capture-acc-list');
+    if (!list) return;
+    const visible = [...list.querySelectorAll('.acc-item')].filter(el => el.style.display !== 'none');
+    const anyOpen = visible.some(el => el.classList.contains('open'));
+    visible.forEach(el => toggleAccordion(el.id, !anyOpen));
+  };
+}
+
+// ==================== PHOTO STAGE & CAMERA DIALOG ====================
+
+function setCaptureStageSide(side) {
+  state.captureStageSide = side === 'back' ? 'back' : 'front';
+  renderCaptureStage();
+}
+
+function renderCaptureStage() {
+  const side = state.captureStageSide === 'back' ? 'back' : 'front';
+  const url = side === 'back' ? state.backPreviewUrl : state.frontPreviewUrl;
+  const box = $('cap-photo-stage');
+  const img = $('cap-stage-img');
+  if (box && img) {
+    if (url) {
+      img.src = url;
+      box.classList.add('has-photo');
+    } else {
+      img.removeAttribute('src');
+      box.classList.remove('has-photo');
+    }
+  }
+  if ($('cap-stage-tag')) $('cap-stage-tag').textContent = side === 'back' ? 'Back Photo' : 'Front Photo';
+  if ($('cap-stage-empty-title')) {
+    $('cap-stage-empty-title').textContent = side === 'back'
+      ? 'Capture or Upload Back Photo (Optional)'
+      : 'Capture or Upload Front Photo';
+  }
+  if ($('cap-stage-empty-sub')) {
+    $('cap-stage-empty-sub').innerHTML = side === 'back'
+      ? 'Optional — click <strong>Open Camera</strong> or upload a full-length back photo for back collar &amp; Paan embroidery preview.'
+      : 'Click <strong>Open Camera</strong> to capture in a clean camera dialog, or upload a full-length photo. Your captured image will appear right here.';
+  }
+  if ($('btn-stage-front')) $('btn-stage-front').classList.toggle('active', side === 'front');
+  if ($('btn-stage-back')) $('btn-stage-back').classList.toggle('active', side === 'back');
+  if ($('slot-front')) $('slot-front').classList.toggle('active-target', side === 'front');
+  if ($('slot-back')) $('slot-back').classList.toggle('active-target', side === 'back');
+}
 
 function updateCaptureChips() {
-  const hasF = !!state.frontBlob;
-  const hasB = !!state.backBlob;
-  $('chip-front').className = 'step-chip ' + (hasF ? 'done' : 'active');
-  $('chip-back').className = 'step-chip ' + (hasB ? 'done' : (hasF ? 'active' : ''));
-  const capFab = state.fabrics.find(x => x.id === state.captureFabricId);
-  if ($('chip-fabric')) {
-    $('chip-fabric').className = 'step-chip ' + (capFab ? 'done' : (hasF ? 'active' : ''));
-    $('chip-fabric').textContent = capFab ? `3. ${capFab.name.slice(0, 14)}` : '3. Fabric';
-  }
-  $('slot-front').classList.toggle('active-target', !hasF);
-  $('slot-back').classList.toggle('active-target', hasF && !hasB);
-  $('cam-guide').dataset.label = !hasF
-    ? 'Step 1 · Face the camera (Front Photo)'
-    : 'Step 2 · Turn around (Back Photo)';
+  renderCaptureStage();
   refreshDressReady();
 }
 
@@ -2777,7 +3241,7 @@ function refreshDressReady() {
     $('capture-fabric-badge').textContent = capFab ? capFab.name : 'Default White';
   }
   if ($('capture-fabric-title')) {
-    $('capture-fabric-title').textContent = isKurtaOnly ? '🧵 Select Kurta Fabric' : '🧵 Select Kurta / Saya Fabric';
+    $('capture-fabric-title').textContent = isKurtaOnly ? '🧵 Kurta Fabric' : '🧵 Kurta / Saya Fabric';
   }
   if ($('capture-outfit-badge')) {
     $('capture-outfit-badge').textContent = isKurtaOnly ? 'Kurta Only' : 'Kurta & Saya';
@@ -3256,18 +3720,48 @@ function setSlotPhoto(side, blob) {
     img.classList.add('has');
     empty.style.display = 'none';
     clearBtn.style.display = 'inline-flex';
-    badge.textContent = 'Captured ✓';
+    badge.textContent = 'Ready ✓';
     badge.className = 'badge ready';
+    state.captureStageSide = side;
   } else {
     state[prevKey] = null;
     img.removeAttribute('src');
     img.classList.remove('has');
     empty.style.display = 'block';
     clearBtn.style.display = 'none';
-    badge.textContent = side === 'front' ? 'Required' : 'Recommended';
+    badge.textContent = side === 'front' ? 'Required' : 'Optional';
     badge.className = 'badge' + (side === 'front' ? ' req' : '');
   }
   updateCaptureChips();
+}
+
+function setCamTargetSide(side) {
+  state.camTargetSide = side === 'back' ? 'back' : 'front';
+  const isBack = state.camTargetSide === 'back';
+  if ($('cam-target-front')) $('cam-target-front').classList.toggle('active', !isBack);
+  if ($('cam-target-back')) $('cam-target-back').classList.toggle('active', isBack);
+  if ($('cam-guide')) {
+    $('cam-guide').dataset.label = isBack
+      ? 'Turn around — Stand for Back Photo'
+      : 'Stand facing the camera — Front Photo';
+  }
+  if ($('btn-snap-active')) {
+    $('btn-snap-active').textContent = isBack
+      ? '📸 Capture Back Photo (3s)'
+      : '📸 Capture Front Photo (3s)';
+  }
+}
+
+async function openCameraDialog(targetSide = null) {
+  const side = targetSide || (!state.frontBlob ? 'front' : state.captureStageSide || 'front');
+  setCamTargetSide(side);
+  $('modal-camera').classList.add('open');
+  await startCamera(state.facingMode || 'user', false);
+}
+
+function closeCameraDialog() {
+  stopCamera();
+  $('modal-camera').classList.remove('open');
 }
 
 async function openCameraStream(mode, prevDeviceId = null) {
@@ -3428,15 +3922,13 @@ async function startCamera(desiredFacing, notifySwitch = false) {
     await initCameraZoom(track);
 
     $('cam-placeholder').style.display = 'none';
-    $('cam-video').closest('.camera-box')?.classList.add('live');
-    $('cam-video').closest('.camera-panel')?.classList.add('cam-live');
+    $('cam-modal-stage')?.classList.add('live');
     $('cam-guide').classList.add('on');
-    $('btn-snap-front').disabled = false;
-    $('btn-snap-back').disabled = false;
+    $('btn-snap-active').disabled = false;
+    $('btn-snap-instant').disabled = false;
     $('btn-switch-cam').disabled = false;
-    $('btn-switch-cam').textContent = actualFacing === 'environment' ? '🔄 Front Camera' : '🔄 Back Camera';
+    $('btn-switch-cam').textContent = actualFacing === 'environment' ? '🔄 Front' : '🔄 Back';
     $('btn-mirror').disabled = false;
-    $('btn-stop-cam').disabled = false;
 
     if (notifySwitch) {
       if (prevDeviceId && state.camDeviceId && prevDeviceId === state.camDeviceId) {
@@ -3470,27 +3962,30 @@ function stopCamera() {
   $('cam-video').style.transform = '';
   $('cam-video').hidden = true;
   $('cam-placeholder').style.display = 'block';
-  $('cam-video').closest('.camera-box')?.classList.remove('live');
-  $('cam-video').closest('.camera-panel')?.classList.remove('cam-live');
+  $('cam-modal-stage')?.classList.remove('live');
   $('cam-guide').classList.remove('on');
-  $('btn-snap-front').disabled = true;
-  $('btn-snap-back').disabled = true;
-  $('btn-switch-cam').disabled = true;
-  $('btn-mirror').disabled = true;
-  $('btn-stop-cam').disabled = true;
+  $('cam-count').textContent = '';
+  if ($('btn-snap-active')) $('btn-snap-active').disabled = true;
+  if ($('btn-snap-instant')) $('btn-snap-instant').disabled = true;
+  if ($('btn-switch-cam')) $('btn-switch-cam').disabled = true;
+  if ($('btn-mirror')) $('btn-mirror').disabled = true;
 }
 
-async function captureFromCamera(side) {
+async function captureFromCamera(side, withCountdown = true) {
   if (!state.camStream) return;
-  $('btn-snap-front').disabled = true;
-  $('btn-snap-back').disabled = true;
+  $('btn-snap-active').disabled = true;
+  $('btn-snap-instant').disabled = true;
   $('btn-switch-cam').disabled = true;
   $('cam-guide').dataset.label = side === 'front' ? 'Hold still — Front Photo' : 'Hold still — Back Photo';
-  for (let i = 3; i > 0; i--) {
-    $('cam-count').textContent = i;
-    await new Promise(r => setTimeout(r, 850));
+  if (withCountdown) {
+    for (let i = 3; i > 0; i--) {
+      if (!state.camStream) return;
+      $('cam-count').textContent = i;
+      await new Promise(r => setTimeout(r, 850));
+    }
+    $('cam-count').textContent = '';
   }
-  $('cam-count').textContent = '';
+  if (!state.camStream) return;
 
   const v = $('cam-video');
   const vw = v.videoWidth || 1280;
@@ -3512,20 +4007,38 @@ async function captureFromCamera(side) {
   ctx.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.93));
   setSlotPhoto(side, blob);
-  toast(side === 'front' ? 'Front photo captured! Now turn for Back photo or click Dress.' : 'Back photo captured!');
-  if (state.camStream) {
-    $('btn-snap-front').disabled = false;
-    $('btn-snap-back').disabled = false;
-    $('btn-switch-cam').disabled = false;
-  }
+  closeCameraDialog();
+  toast(side === 'front' ? 'Front photo captured! Shown in preview.' : 'Back photo captured! Shown in preview.');
 }
+
+$('btn-open-camera-modal').onclick = () => openCameraDialog(state.captureStageSide);
+$('btn-stage-open-cam').onclick = () => openCameraDialog(state.captureStageSide);
+$('btn-stage-retake').onclick = () => openCameraDialog(state.captureStageSide);
+$('btn-stage-upload').onclick = () => (state.captureStageSide === 'back' ? $('file-back') : $('file-front')).click();
+$('btn-stage-replace').onclick = () => (state.captureStageSide === 'back' ? $('file-back') : $('file-front')).click();
+$('btn-stage-clear').onclick = () => setSlotPhoto(state.captureStageSide, null);
+$('btn-stage-front').onclick = () => setCaptureStageSide('front');
+$('btn-stage-back').onclick = () => setCaptureStageSide('back');
+
+$('slot-front').onclick = e => { if (!e.target.closest('button')) setCaptureStageSide('front'); };
+$('slot-back').onclick = e => { if (!e.target.closest('button')) setCaptureStageSide('back'); };
+$('btn-cam-front').onclick = e => { e.stopPropagation(); openCameraDialog('front'); };
+$('btn-cam-back').onclick = e => { e.stopPropagation(); openCameraDialog('back'); };
+
+$('cam-target-front').onclick = () => setCamTargetSide('front');
+$('cam-target-back').onclick = () => setCamTargetSide('back');
+$('btn-close-camera').onclick = closeCameraDialog;
+$('btn-stop-cam').onclick = closeCameraDialog;
+$('modal-camera').onclick = e => { if (e.target === $('modal-camera')) closeCameraDialog(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('modal-camera').classList.contains('open')) closeCameraDialog();
+});
 
 $('btn-start-cam').onclick = () => startCamera('user', false);
 $('btn-start-back-cam').onclick = () => startCamera('environment', false);
 $('btn-switch-cam').onclick = switchCamera;
-$('btn-stop-cam').onclick = stopCamera;
-$('btn-snap-front').onclick = () => captureFromCamera('front');
-$('btn-snap-back').onclick = () => captureFromCamera('back');
+$('btn-snap-active').onclick = () => captureFromCamera(state.camTargetSide, true);
+$('btn-snap-instant').onclick = () => captureFromCamera(state.camTargetSide, false);
 $('btn-mirror').onclick = () => {
   state.mirrored = !state.mirrored;
   updateCameraVideoTransform();
@@ -3545,7 +4058,7 @@ if ($('cam-zoom-slider')) {
 
 // Pinch-to-zoom directly on the live camera preview (mobile)
 (() => {
-  const box = $('cam-video')?.closest('.camera-box');
+  const box = $('cam-modal-stage');
   if (!box) return;
   const pts = new Map();
   let startDist = 0, startZoom = 1;
@@ -3610,7 +4123,9 @@ function renderSavedLooks() {
   const grid = $('modal-saved-grid');
 
   if (box && strip) {
-    box.style.display = list.length ? 'flex' : 'none';
+    box.style.display = list.length ? 'block' : 'none';
+    if ($('capture-saved-count')) $('capture-saved-count').textContent = `${list.length} saved`;
+    syncCollapseAllBtn();
     strip.innerHTML = '';
     for (const s of list) {
       const card = document.createElement('div');
@@ -5099,6 +5614,7 @@ $('modal-qr').onclick = e => { if (e.target === $('modal-qr')) $('modal-qr').cla
   try {
     await Promise.all([loadConfig(), loadEmbroideries(), loadFabrics(), loadHeadwear(), loadMakhiColors(), loadStoredSessions()]);
     updateCaptureChips();
+    syncCollapseAllBtn();
     const urlSession = new URLSearchParams(window.location.search).get('session');
     if (urlSession && state.storedSessions.some(s => s.session_id === urlSession)) {
       await openStoredSession(urlSession, false);
