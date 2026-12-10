@@ -1146,6 +1146,7 @@ function renderSessions() {
             ${s.render_count ? `<span class="item-tag">${s.render_count} render${s.render_count === 1 ? '' : 's'}</span>` : ''}
           </div>
           <div class="session-specs">
+            <span>Length: <strong>${esc(st.outfit_mode === 'kurta_only' ? `Kurta ${st.kurta_length_label || 'Standard'}` : (st.outfit_mode === 'sherwani' ? `Sherwani ${st.saya_length_label || 'Standard'}` : `Kurta ${st.kurta_length_label || 'Standard'} · Saya ${st.saya_length_label || 'Standard'}`))}</strong></span>
             <span>Topi: <strong>${esc((st.topi_label || 'Keep Original') + (st.topi_item_name ? ' · ' + st.topi_item_name : ''))}</strong></span>
             <span>Fabric: <strong>${esc(st.fabric_name || 'Default White')}</strong></span>
             <span>Emb: <strong>${esc(st.embroidery_name || 'None')}</strong></span>
@@ -1253,6 +1254,8 @@ function renderSettings() {
   setMasterSlotImg('adm-master-back', 'empty-master-back', 'btn-del-master-back', cfg.master_back_url);
   setMasterSlotImg('adm-kurta-front', 'empty-kurta-front', 'btn-del-kurta-front', cfg.master_kurta_front_url);
   setMasterSlotImg('adm-kurta-back', 'empty-kurta-back', 'btn-del-kurta-back', cfg.master_kurta_back_url);
+  setMasterSlotImg('adm-sherwani-front', 'empty-sherwani-front', 'btn-del-sherwani-front', cfg.master_sherwani_front_url);
+  setMasterSlotImg('adm-sherwani-back', 'empty-sherwani-back', 'btn-del-sherwani-back', cfg.master_sherwani_back_url);
   setMasterSlotImg('adm-makhi-front', 'empty-makhi-front', 'btn-del-makhi-front', cfg.makhi_ref_front_url);
   setMasterSlotImg('adm-makhi-back', 'empty-makhi-back', 'btn-del-makhi-back', cfg.makhi_ref_back_url);
   setMasterSlotImg('adm-hw-topi', 'empty-hw-topi', 'btn-del-hw-topi', cfg.headwear_topi_url);
@@ -1272,6 +1275,8 @@ document.querySelectorAll('[data-lb-slot]').forEach(wrap => {
       back: ['Master Back Outfit (Kurta & Saya)', cfg.master_back_url],
       kurta_front: ['Master Kurta Only (Front)', cfg.master_kurta_front_url],
       kurta_back: ['Master Kurta Only (Back)', cfg.master_kurta_back_url],
+      sherwani_front: ['Master Sherwani (Front)', cfg.master_sherwani_front_url],
+      sherwani_back: ['Master Sherwani (Back)', cfg.master_sherwani_back_url],
       makhi_front: ['Makhi Front Stitch Reference', cfg.makhi_ref_front_url],
       makhi_back: ['Makhi Back Stitch Reference', cfg.makhi_ref_back_url],
       headwear_topi: ['Topi Display Picture', cfg.headwear_topi_url],
@@ -1361,6 +1366,8 @@ $('btn-adm-master-front').onclick = () => $('file-adm-master-front').click();
 $('btn-adm-master-back').onclick = () => $('file-adm-master-back').click();
 $('btn-adm-kurta-front').onclick = () => $('file-adm-kurta-front').click();
 $('btn-adm-kurta-back').onclick = () => $('file-adm-kurta-back').click();
+$('btn-adm-sherwani-front').onclick = () => $('file-adm-sherwani-front').click();
+$('btn-adm-sherwani-back').onclick = () => $('file-adm-sherwani-back').click();
 $('btn-adm-makhi-front').onclick = () => $('file-adm-makhi-front').click();
 $('btn-adm-makhi-back').onclick = () => $('file-adm-makhi-back').click();
 $('btn-adm-hw-topi').onclick = () => $('file-adm-hw-topi').click();
@@ -1374,6 +1381,8 @@ $('file-adm-master-front').onchange = e => { uploadMaster('front', e.target.file
 $('file-adm-master-back').onchange = e => { uploadMaster('back', e.target.files[0]); e.target.value = ''; };
 $('file-adm-kurta-front').onchange = e => { uploadMaster('kurta_front', e.target.files[0]); e.target.value = ''; };
 $('file-adm-kurta-back').onchange = e => { uploadMaster('kurta_back', e.target.files[0]); e.target.value = ''; };
+$('file-adm-sherwani-front').onchange = e => { uploadMaster('sherwani_front', e.target.files[0]); e.target.value = ''; };
+$('file-adm-sherwani-back').onchange = e => { uploadMaster('sherwani_back', e.target.files[0]); e.target.value = ''; };
 $('file-adm-makhi-front').onchange = e => { uploadMaster('makhi_front', e.target.files[0]); e.target.value = ''; };
 $('file-adm-makhi-back').onchange = e => { uploadMaster('makhi_back', e.target.files[0]); e.target.value = ''; };
 $('file-adm-hw-topi').onchange = e => { uploadMaster('headwear_topi', e.target.files[0]); e.target.value = ''; };
@@ -1383,6 +1392,8 @@ $('file-adm-hw-pheta').onchange = e => { uploadMaster('headwear_pheta', e.target
 $('btn-del-master-back').onclick = () => deleteMaster('back', 'Master Back Outfit');
 $('btn-del-kurta-front').onclick = () => deleteMaster('kurta_front', 'Master Kurta Front');
 $('btn-del-kurta-back').onclick = () => deleteMaster('kurta_back', 'Master Kurta Back');
+$('btn-del-sherwani-front').onclick = () => deleteMaster('sherwani_front', 'Master Sherwani Front');
+$('btn-del-sherwani-back').onclick = () => deleteMaster('sherwani_back', 'Master Sherwani Back');
 $('btn-del-makhi-front').onclick = () => deleteMaster('makhi_front', 'Makhi Front Reference');
 $('btn-del-makhi-back').onclick = () => deleteMaster('makhi_back', 'Makhi Back Reference');
 $('btn-del-hw-topi').onclick = () => deleteMaster('headwear_topi', 'Topi Reference');

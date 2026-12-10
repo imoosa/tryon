@@ -544,11 +544,11 @@
   }
   .outfit-mode-switch {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
   }
   .outfit-mode-btn {
-    padding: 10px 12px;
+    padding: 9px 9px;
     border-radius: 12px;
     background: #ffffff;
     border: 1.5px solid var(--border);
@@ -556,7 +556,7 @@
     text-align: left;
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 7px;
     transition: 0.15s ease;
   }
   .outfit-mode-btn:hover { border-color: var(--accent); }
@@ -566,40 +566,126 @@
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
   .outfit-mode-btn .om-ico {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
     background: var(--surface-2);
     display: grid;
     place-items: center;
-    font-size: 16px;
+    font-size: 15px;
     flex-shrink: 0;
   }
   .outfit-mode-btn.selected .om-ico { background: var(--accent-soft); }
-  .outfit-mode-btn strong { display: block; font-size: 13px; color: var(--ink); line-height: 1.2; }
-  .outfit-mode-btn small { display: block; font-size: 11px; color: var(--muted); line-height: 1.25; }
+  .outfit-mode-btn strong { display: block; font-size: 12.5px; color: var(--ink); line-height: 1.2; }
+  .outfit-mode-btn small { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.2; }
+
+  /* Garment Length Adjuster (Capture & Studio) */
+  .length-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    margin-top: 2px;
+    border-top: 1px dashed var(--border);
+  }
+  .length-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .length-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .length-row-head strong {
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .length-row-head .len-val-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .len-stepper {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .len-step-btn {
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: 0.14s ease;
+  }
+  .len-step-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: #eff7f4;
+  }
+  .len-step-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+  .len-pills {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    flex: 1;
+  }
+  .len-pill {
+    padding: 5px 3px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: 0.14s ease;
+  }
+  .len-pill:hover { border-color: var(--accent); color: var(--ink); }
+  .len-pill.selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
 
   .studio-outfit-bar {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    padding: 8px 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 8px 10px 6px;
     background: var(--surface-3);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
   .studio-om-btn {
-    padding: 7px 10px;
+    padding: 7px 6px;
     border-radius: 10px;
     background: #ffffff;
     border: 1.5px solid var(--border);
     color: var(--muted);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 4px;
+    white-space: nowrap;
     transition: 0.15s ease;
   }
   .studio-om-btn:hover { border-color: var(--accent); color: var(--ink); }
@@ -607,6 +693,71 @@
     background: var(--accent);
     border-color: var(--accent);
     color: #ffffff;
+  }
+  .studio-length-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: #faf8f3;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .studio-len-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+    min-width: 148px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 3px 5px;
+  }
+  .studio-len-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    padding-left: 3px;
+    white-space: nowrap;
+  }
+  .studio-len-val {
+    flex: 1;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .studio-len-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-3);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    flex-shrink: 0;
+    transition: 0.14s ease;
+  }
+  .studio-len-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: #eff7f4;
+    color: var(--accent);
+  }
+  .studio-len-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  @media (max-width: 560px) {
+    .outfit-mode-switch { grid-template-columns: 1fr; }
   }
   /* Topi / Pagri / Pheta Selector */
   .topi-grid {
@@ -2432,10 +2583,10 @@
         </div>
 
         <div class="acc-list" id="capture-acc-list">
-          <!-- 1. Outfit Type -->
+          <!-- 1. Outfit Type & Length -->
           <div class="acc-item" id="acc-outfit">
             <button type="button" class="acc-trigger" data-acc-toggle="acc-outfit" aria-expanded="false">
-              <span class="acc-title-wrap"><strong>👔 Outfit Type</strong></span>
+              <span class="acc-title-wrap"><strong>👔 Outfit Type &amp; Length</strong></span>
               <span class="acc-right">
                 <span class="badge ready" id="capture-outfit-badge">Kurta &amp; Saya</span>
                 <span class="acc-arrow">▾</span>
@@ -2447,16 +2598,49 @@
                   <span class="om-ico">🧥</span>
                   <div>
                     <strong>Kurta &amp; Saya</strong>
-                    <small>Full Set (Inner Kurta + Saya)</small>
+                    <small>Full Set</small>
                   </div>
                 </button>
                 <button type="button" class="outfit-mode-btn" data-mode="kurta_only">
                   <span class="om-ico">👕</span>
                   <div>
                     <strong>Kurta Only</strong>
-                    <small>Kurta + Fabric, Emb &amp; Makhi</small>
+                    <small>No Saya</small>
                   </div>
                 </button>
+                <button type="button" class="outfit-mode-btn" data-mode="sherwani">
+                  <span class="om-ico">🎩</span>
+                  <div>
+                    <strong>Sherwani</strong>
+                    <small>Tailored Coat</small>
+                  </div>
+                </button>
+              </div>
+
+              <!-- Adjustable Kurta / Saya / Sherwani Length -->
+              <div class="length-box" id="capture-length-box">
+                <div class="length-row" id="cap-kurta-len-row">
+                  <div class="length-row-head">
+                    <strong>📏 Kurta Length</strong>
+                    <span class="len-val-tag" id="cap-kurta-len-val">Standard (Knee)</span>
+                  </div>
+                  <div class="len-stepper">
+                    <button type="button" class="len-step-btn" id="btn-cap-kurta-shorter" title="Shorter Kurta">− Shorter</button>
+                    <div class="len-pills" id="cap-kurta-len-pills"></div>
+                    <button type="button" class="len-step-btn" id="btn-cap-kurta-longer" title="Longer Kurta">+ Longer</button>
+                  </div>
+                </div>
+                <div class="length-row" id="cap-saya-len-row">
+                  <div class="length-row-head">
+                    <strong id="cap-saya-len-title">📏 Saya Length</strong>
+                    <span class="len-val-tag" id="cap-saya-len-val">Standard (Mid-Calf)</span>
+                  </div>
+                  <div class="len-stepper">
+                    <button type="button" class="len-step-btn" id="btn-cap-saya-shorter" title="Shorter">− Shorter</button>
+                    <div class="len-pills" id="cap-saya-len-pills"></div>
+                    <button type="button" class="len-step-btn" id="btn-cap-saya-longer" title="Longer">+ Longer</button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -2667,6 +2851,21 @@
         <div class="studio-outfit-bar" id="studio-outfit-bar">
           <button type="button" class="studio-om-btn active" data-studio-mode="kurta_saya">🧥 Kurta &amp; Saya</button>
           <button type="button" class="studio-om-btn" data-studio-mode="kurta_only">👕 Kurta Only</button>
+          <button type="button" class="studio-om-btn" data-studio-mode="sherwani">🎩 Sherwani</button>
+        </div>
+        <div class="studio-length-bar" id="studio-length-bar">
+          <div class="studio-len-ctrl" id="studio-kurta-len-ctrl">
+            <span class="studio-len-lbl">📏 Kurta:</span>
+            <button type="button" class="studio-len-btn" id="btn-studio-kurta-shorter" title="Shorter Kurta">−</button>
+            <span class="studio-len-val" id="studio-kurta-len-val">Standard</span>
+            <button type="button" class="studio-len-btn" id="btn-studio-kurta-longer" title="Longer Kurta">+</button>
+          </div>
+          <div class="studio-len-ctrl" id="studio-saya-len-ctrl">
+            <span class="studio-len-lbl" id="studio-saya-len-lbl">📏 Saya:</span>
+            <button type="button" class="studio-len-btn" id="btn-studio-saya-shorter" title="Shorter">−</button>
+            <span class="studio-len-val" id="studio-saya-len-val">Standard</span>
+            <button type="button" class="studio-len-btn" id="btn-studio-saya-longer" title="Longer">+</button>
+          </div>
         </div>
         <div class="tabs">
           <button class="tab-btn active" id="tab-btn-embroidery">🪡 Emb</button>
@@ -2815,6 +3014,10 @@
             <div class="summary-row">
               <span>Outfit:</span>
               <span class="summary-pill" id="sum-outfit">Kurta &amp; Saya</span>
+            </div>
+            <div class="summary-row">
+              <span>Length:</span>
+              <span class="summary-pill" id="sum-length">Standard</span>
             </div>
             <div class="summary-row">
               <span>Topi:</span>
@@ -2986,6 +3189,22 @@ const IZAR_PRESETS = [
   { id: 'relaxed_izar', label: 'Relaxed Classic Izar', short: 'Relaxed Classic', icon: '🕌', desc: 'Traditional loose wide-leg Bohra pyjama/izar with straight hem.' },
 ];
 
+const KURTA_LENGTH_PRESETS = [
+  { id: 'short', label: 'Short (Mid-Thigh)', short: 'Short', desc: 'Short kurta ending at mid-thigh, above the knees.' },
+  { id: 'above_knee', label: 'Above Knee', short: 'Above Knee', desc: 'Slightly shorter kurta ending above the kneecaps.' },
+  { id: 'standard', label: 'Standard (Knee)', short: 'Standard', desc: 'Classic traditional knee-length Bohra kurta.' },
+  { id: 'below_knee', label: 'Below Knee', short: 'Below Knee', desc: 'Slightly longer kurta extending just below the knees.' },
+  { id: 'long', label: 'Long (Mid-Calf)', short: 'Long', desc: 'Extended long kurta reaching down to mid-calf.' },
+];
+
+const SAYA_LENGTH_PRESETS = [
+  { id: 'short', label: 'Short (Knee)', short: 'Short', desc: 'Shorter outer hem ending right at knee level.' },
+  { id: 'above_calf', label: 'Below Knee', short: 'Below Knee', desc: 'Slightly shorter hem ending just below the knees.' },
+  { id: 'standard', label: 'Standard (Mid-Calf)', short: 'Standard', desc: 'Classic traditional mid-calf length.' },
+  { id: 'below_calf', label: 'Lower Calf', short: 'Lower Calf', desc: 'Longer hem extending to the lower calf.' },
+  { id: 'long', label: 'Long (Ankle)', short: 'Ankle Long', desc: 'Full flowing hem reaching down near the ankles.' },
+];
+
 const TOPI_PRESETS = [
   { id: 'original', label: 'Keep Original', short: 'As in Photo', icon: '👤', supports_designs: false, desc: "Keep the customer's own topi, hair, or headwear exactly as in the photo." },
   { id: 'topi', label: 'Topi', short: 'Upload Designs', icon: 'topi_svg', supports_designs: true, desc: 'Traditional Dawoodi Bohra crocheted/embroidered cylindrical topi — upload or choose from different Topi designs.' },
@@ -3015,6 +3234,8 @@ const state = {
   makhiColors: [],
   izarStyles: IZAR_PRESETS,
   topiStyles: TOPI_PRESETS,
+  kurtaLengths: KURTA_LENGTH_PRESETS,
+  sayaLengths: SAYA_LENGTH_PRESETS,
   camStream: null,
   facingMode: 'user',
   camDeviceId: null,
@@ -3031,6 +3252,8 @@ const state = {
   captureStageSide: 'front',
   camTargetSide: 'front',
   captureOutfitMode: 'kurta_saya',
+  captureKurtaLength: 'standard',
+  captureSayaLength: 'standard',
   captureTopiStyle: 'original',
   captureTopiItemId: '',
   captureFabricId: '',
@@ -3044,6 +3267,8 @@ const state = {
   sessionId: null,
   sessionLabel: '',
   initialOutfitMode: 'kurta_saya',
+  initialKurtaLength: 'standard',
+  initialSayaLength: 'standard',
   initialTopiStyle: 'original',
   initialTopiItemId: '',
   initialFabricId: '',
@@ -3058,6 +3283,8 @@ const state = {
   currentUrls: {},
   currentView: 'front',
   selectedOutfitMode: 'kurta_saya',
+  selectedKurtaLength: 'standard',
+  selectedSayaLength: 'standard',
   selectedTopiStyle: 'original',
   selectedTopiItemId: '',
   selectedFabricId: '',
@@ -3111,6 +3338,14 @@ async function loadConfig() {
     const iconMap = Object.fromEntries(TOPI_PRESETS.map(p => [p.id, p.icon]));
     state.topiStyles = cfg.topi_styles.map(s => ({ ...s, icon: iconMap[s.id] || '🧢' }));
   }
+  if (Array.isArray(cfg.kurta_lengths) && cfg.kurta_lengths.length) {
+    state.kurtaLengths = cfg.kurta_lengths;
+  }
+  if (Array.isArray(cfg.saya_lengths) && cfg.saya_lengths.length) {
+    state.sayaLengths = cfg.saya_lengths;
+  }
+  renderCaptureLengths();
+  renderStudioLengths();
   renderCaptureTopiGrid();
   renderStudioTopiBar();
   renderCaptureIzarPills();
@@ -3207,10 +3442,38 @@ function updateCaptureChips() {
   refreshDressReady();
 }
 
+function normalizeOutfitMode(mode) {
+  if (mode === 'kurta_only') return 'kurta_only';
+  if (mode === 'sherwani') return 'sherwani';
+  return 'kurta_saya';
+}
+
+function outfitShortLabel(mode) {
+  if (mode === 'kurta_only') return 'Kurta Only';
+  if (mode === 'sherwani') return 'Sherwani';
+  return 'Kurta & Saya';
+}
+
+function getKurtaLenInfo(id) {
+  const list = state.kurtaLengths || KURTA_LENGTH_PRESETS;
+  return list.find(x => x.id === id) || list.find(x => x.id === 'standard') || list[0];
+}
+
+function getSayaLenInfo(id) {
+  const list = state.sayaLengths || SAYA_LENGTH_PRESETS;
+  return list.find(x => x.id === id) || list.find(x => x.id === 'standard') || list[0];
+}
+
+function stepLengthId(list, currentId, delta) {
+  const idx = Math.max(0, list.findIndex(x => x.id === currentId));
+  const nextIdx = Math.min(list.length - 1, Math.max(0, idx + delta));
+  return list[nextIdx].id;
+}
+
 function refreshDressReady() {
-  const capFab = state.fabrics.find(x => x.id === state.captureFabricId);
-  const isKurtaOnly = state.captureOutfitMode === 'kurta_only';
-  const outfitName = isKurtaOnly ? 'Kurta Only' : 'Kurta Saya';
+  const capFab = getKurtaSayaFabrics().find(x => x.id === state.captureFabricId);
+  const mode = normalizeOutfitMode(state.captureOutfitMode);
+  const outfitName = mode === 'kurta_only' ? 'Kurta Only' : (mode === 'sherwani' ? 'Sherwani' : 'Kurta Saya');
   $('btn-dress').disabled = !state.frontBlob;
   $('btn-dress').textContent = capFab
     ? `✦ Dress in ${capFab.name} ${outfitName}`
@@ -3219,21 +3482,113 @@ function refreshDressReady() {
     $('capture-fabric-badge').textContent = capFab ? capFab.name : 'Default White';
   }
   if ($('capture-fabric-title')) {
-    $('capture-fabric-title').textContent = isKurtaOnly ? '🧵 Kurta Fabric' : '🧵 Kurta / Saya Fabric';
+    $('capture-fabric-title').textContent = mode === 'kurta_only'
+      ? '🧵 Kurta Fabric'
+      : (mode === 'sherwani' ? '🧵 Sherwani Fabric' : '🧵 Kurta / Saya Fabric');
   }
   if ($('capture-outfit-badge')) {
-    $('capture-outfit-badge').textContent = isKurtaOnly ? 'Kurta Only' : 'Kurta & Saya';
+    const base = outfitShortLabel(mode);
+    const kInfo = getKurtaLenInfo(state.captureKurtaLength);
+    const sInfo = getSayaLenInfo(state.captureSayaLength);
+    const lenHints = [];
+    if ((mode === 'kurta_saya' || mode === 'kurta_only') && kInfo.id !== 'standard') lenHints.push(`Kurta ${kInfo.short}`);
+    if ((mode === 'kurta_saya' || mode === 'sherwani') && sInfo.id !== 'standard') lenHints.push(`${mode === 'sherwani' ? 'Sherwani' : 'Saya'} ${sInfo.short}`);
+    $('capture-outfit-badge').textContent = lenHints.length ? `${base} · ${lenHints.join(', ')}` : base;
   }
   if ($('btn-dress-direct')) $('btn-dress-direct').disabled = !state.frontBlob;
 }
 
+function renderCaptureLengths() {
+  const mode = normalizeOutfitMode(state.captureOutfitMode);
+  const kList = state.kurtaLengths || KURTA_LENGTH_PRESETS;
+  const sList = state.sayaLengths || SAYA_LENGTH_PRESETS;
+  const kInfo = getKurtaLenInfo(state.captureKurtaLength);
+  const sInfo = getSayaLenInfo(state.captureSayaLength);
+
+  if ($('cap-kurta-len-row')) {
+    $('cap-kurta-len-row').style.display = (mode === 'kurta_saya' || mode === 'kurta_only') ? 'flex' : 'none';
+  }
+  if ($('cap-saya-len-row')) {
+    $('cap-saya-len-row').style.display = (mode === 'kurta_saya' || mode === 'sherwani') ? 'flex' : 'none';
+  }
+  if ($('cap-saya-len-title')) {
+    $('cap-saya-len-title').textContent = mode === 'sherwani' ? '📏 Sherwani Length' : '📏 Saya Length';
+  }
+  if ($('cap-kurta-len-val')) $('cap-kurta-len-val').textContent = kInfo.label;
+  if ($('cap-saya-len-val')) $('cap-saya-len-val').textContent = sInfo.label;
+
+  const kIdx = kList.findIndex(x => x.id === kInfo.id);
+  const sIdx = sList.findIndex(x => x.id === sInfo.id);
+  if ($('btn-cap-kurta-shorter')) $('btn-cap-kurta-shorter').disabled = kIdx <= 0;
+  if ($('btn-cap-kurta-longer')) $('btn-cap-kurta-longer').disabled = kIdx >= kList.length - 1;
+  if ($('btn-cap-saya-shorter')) $('btn-cap-saya-shorter').disabled = sIdx <= 0;
+  if ($('btn-cap-saya-longer')) $('btn-cap-saya-longer').disabled = sIdx >= sList.length - 1;
+
+  const kPills = $('cap-kurta-len-pills');
+  if (kPills) {
+    kPills.innerHTML = '';
+    for (const item of kList) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'len-pill' + (kInfo.id === item.id ? ' selected' : '');
+      b.textContent = item.short;
+      b.title = `${item.label} — ${item.desc}`;
+      b.onclick = () => { state.captureKurtaLength = item.id; renderCaptureLengths(); refreshDressReady(); };
+      kPills.appendChild(b);
+    }
+  }
+  const sPills = $('cap-saya-len-pills');
+  if (sPills) {
+    sPills.innerHTML = '';
+    for (const item of sList) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'len-pill' + (sInfo.id === item.id ? ' selected' : '');
+      b.textContent = item.short;
+      b.title = `${item.label} — ${item.desc}`;
+      b.onclick = () => { state.captureSayaLength = item.id; renderCaptureLengths(); refreshDressReady(); };
+      sPills.appendChild(b);
+    }
+  }
+}
+
+if ($('btn-cap-kurta-shorter')) {
+  $('btn-cap-kurta-shorter').onclick = () => {
+    state.captureKurtaLength = stepLengthId(state.kurtaLengths || KURTA_LENGTH_PRESETS, state.captureKurtaLength, -1);
+    renderCaptureLengths();
+    refreshDressReady();
+  };
+}
+if ($('btn-cap-kurta-longer')) {
+  $('btn-cap-kurta-longer').onclick = () => {
+    state.captureKurtaLength = stepLengthId(state.kurtaLengths || KURTA_LENGTH_PRESETS, state.captureKurtaLength, 1);
+    renderCaptureLengths();
+    refreshDressReady();
+  };
+}
+if ($('btn-cap-saya-shorter')) {
+  $('btn-cap-saya-shorter').onclick = () => {
+    state.captureSayaLength = stepLengthId(state.sayaLengths || SAYA_LENGTH_PRESETS, state.captureSayaLength, -1);
+    renderCaptureLengths();
+    refreshDressReady();
+  };
+}
+if ($('btn-cap-saya-longer')) {
+  $('btn-cap-saya-longer').onclick = () => {
+    state.captureSayaLength = stepLengthId(state.sayaLengths || SAYA_LENGTH_PRESETS, state.captureSayaLength, 1);
+    renderCaptureLengths();
+    refreshDressReady();
+  };
+}
+
 function selectCaptureOutfitMode(mode) {
-  state.captureOutfitMode = mode === 'kurta_only' ? 'kurta_only' : 'kurta_saya';
+  state.captureOutfitMode = normalizeOutfitMode(mode);
   if ($('capture-outfit-switch')) {
     $('capture-outfit-switch').querySelectorAll('.outfit-mode-btn').forEach(b => {
       b.classList.toggle('selected', b.dataset.mode === state.captureOutfitMode);
     });
   }
+  renderCaptureLengths();
   refreshDressReady();
 }
 if ($('capture-outfit-switch')) {
@@ -3647,16 +4002,65 @@ async function pickStudioTopi(topiId) {
   await applyCustomization(null);
 }
 
+function renderStudioLengths() {
+  const mode = normalizeOutfitMode(state.selectedOutfitMode);
+  const kList = state.kurtaLengths || KURTA_LENGTH_PRESETS;
+  const sList = state.sayaLengths || SAYA_LENGTH_PRESETS;
+  const kInfo = getKurtaLenInfo(state.selectedKurtaLength);
+  const sInfo = getSayaLenInfo(state.selectedSayaLength);
+
+  if ($('studio-kurta-len-ctrl')) {
+    $('studio-kurta-len-ctrl').style.display = (mode === 'kurta_saya' || mode === 'kurta_only') ? 'flex' : 'none';
+  }
+  if ($('studio-saya-len-ctrl')) {
+    $('studio-saya-len-ctrl').style.display = (mode === 'kurta_saya' || mode === 'sherwani') ? 'flex' : 'none';
+  }
+  if ($('studio-saya-len-lbl')) {
+    $('studio-saya-len-lbl').textContent = mode === 'sherwani' ? '📏 Sherwani:' : '📏 Saya:';
+  }
+  if ($('studio-kurta-len-val')) $('studio-kurta-len-val').textContent = kInfo.short;
+  if ($('studio-saya-len-val')) $('studio-saya-len-val').textContent = sInfo.short;
+
+  const kIdx = kList.findIndex(x => x.id === kInfo.id);
+  const sIdx = sList.findIndex(x => x.id === sInfo.id);
+  if ($('btn-studio-kurta-shorter')) $('btn-studio-kurta-shorter').disabled = kIdx <= 0;
+  if ($('btn-studio-kurta-longer')) $('btn-studio-kurta-longer').disabled = kIdx >= kList.length - 1;
+  if ($('btn-studio-saya-shorter')) $('btn-studio-saya-shorter').disabled = sIdx <= 0;
+  if ($('btn-studio-saya-longer')) $('btn-studio-saya-longer').disabled = sIdx >= sList.length - 1;
+}
+
+async function stepStudioLength(which, delta) {
+  if (which === 'kurta') {
+    const next = stepLengthId(state.kurtaLengths || KURTA_LENGTH_PRESETS, state.selectedKurtaLength, delta);
+    if (next === state.selectedKurtaLength) return;
+    state.selectedKurtaLength = next;
+  } else {
+    const next = stepLengthId(state.sayaLengths || SAYA_LENGTH_PRESETS, state.selectedSayaLength, delta);
+    if (next === state.selectedSayaLength) return;
+    state.selectedSayaLength = next;
+  }
+  renderStudioLengths();
+  updateSummary();
+  setZoomMode('full', false);
+  await applyCustomization(null);
+}
+
+if ($('btn-studio-kurta-shorter')) $('btn-studio-kurta-shorter').onclick = () => stepStudioLength('kurta', -1);
+if ($('btn-studio-kurta-longer')) $('btn-studio-kurta-longer').onclick = () => stepStudioLength('kurta', 1);
+if ($('btn-studio-saya-shorter')) $('btn-studio-saya-shorter').onclick = () => stepStudioLength('saya', -1);
+if ($('btn-studio-saya-longer')) $('btn-studio-saya-longer').onclick = () => stepStudioLength('saya', 1);
+
 function updateStudioOutfitButtons() {
   if (!$('studio-outfit-bar')) return;
   $('studio-outfit-bar').querySelectorAll('.studio-om-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.studioMode === state.selectedOutfitMode);
   });
+  renderStudioLengths();
 }
 if ($('studio-outfit-bar')) {
   $('studio-outfit-bar').querySelectorAll('.studio-om-btn').forEach(b => {
     b.onclick = async () => {
-      const next = b.dataset.studioMode === 'kurta_only' ? 'kurta_only' : 'kurta_saya';
+      const next = normalizeOutfitMode(b.dataset.studioMode);
       if (next === state.selectedOutfitMode) return;
       state.selectedOutfitMode = next;
       updateStudioOutfitButtons();
@@ -4168,7 +4572,9 @@ async function deleteStoredSession(sessionId) {
 function hydrateSessionData(data) {
   state.sessionId = data.session_id;
   state.sessionLabel = data.label || '';
-  state.initialOutfitMode = data.initial_outfit_mode || 'kurta_saya';
+  state.initialOutfitMode = normalizeOutfitMode(data.initial_outfit_mode || 'kurta_saya');
+  state.initialKurtaLength = data.initial_kurta_length || 'standard';
+  state.initialSayaLength = data.initial_saya_length || 'standard';
   state.initialTopiStyle = data.initial_topi_style || 'original';
   state.initialTopiItemId = data.initial_topi_item_id || '';
   state.initialFabricId = data.initial_fabric_id || '';
@@ -4182,7 +4588,9 @@ function hydrateSessionData(data) {
   state.currentUrls = { ...(data.base_urls || {}), ...(data.latest_urls || {}) };
   state.currentView = 'front';
   const saved = data.saved_state || {};
-  state.selectedOutfitMode = saved.outfit_mode || state.initialOutfitMode || 'kurta_saya';
+  state.selectedOutfitMode = normalizeOutfitMode(saved.outfit_mode || state.initialOutfitMode || 'kurta_saya');
+  state.selectedKurtaLength = saved.kurta_length || state.initialKurtaLength || 'standard';
+  state.selectedSayaLength = saved.saya_length || state.initialSayaLength || 'standard';
   state.selectedTopiStyle = saved.topi_style || state.initialTopiStyle || 'original';
   state.selectedTopiItemId = saved.topi_item_id || state.initialTopiItemId || '';
   const rawFabId = saved.fabric_id || '';
@@ -4230,9 +4638,10 @@ async function runDressSession(skipAi = false) {
     return;
   }
 
-  const chosenOutfit = state.captureOutfitMode || 'kurta_saya';
-  const isKurtaOnly = chosenOutfit === 'kurta_only';
-  const outfitLabel = isKurtaOnly ? 'Kurta Only' : 'Kurta Saya';
+  const chosenOutfit = normalizeOutfitMode(state.captureOutfitMode || 'kurta_saya');
+  const chosenKurtaLen = state.captureKurtaLength || 'standard';
+  const chosenSayaLen = state.captureSayaLength || 'standard';
+  const outfitLabel = chosenOutfit === 'kurta_only' ? 'Kurta Only' : (chosenOutfit === 'sherwani' ? 'Sherwani' : 'Kurta Saya');
   const chosenTopi = state.captureTopiStyle || 'original';
   const chosenTopiInfo = getTopiInfo(chosenTopi);
   const chosenTopiItemId = isUploadableHeadwear(chosenTopi) ? (state.captureTopiItemId || '') : '';
@@ -4271,6 +4680,8 @@ async function runDressSession(skipAi = false) {
     const lbl = ($('customer-label')?.value || '').trim();
     if (lbl) fd.append('label', lbl);
     fd.append('outfit_mode', chosenOutfit);
+    fd.append('kurta_length', chosenKurtaLen);
+    fd.append('saya_length', chosenSayaLen);
     fd.append('topi_style', chosenTopi);
     if (chosenTopiItemId) fd.append('topi_item_id', chosenTopiItemId);
     if (chosenFabId) fd.append('fabric_id', chosenFabId);
@@ -4283,13 +4694,16 @@ async function runDressSession(skipAi = false) {
     hydrateSessionData(data);
     await loadStoredSessions();
     enterStudioScreen();
-    if (skipAi && (chosenFabId || chosenIzar !== 'original' || chosenIzarFabId || chosenTopi !== 'original')) {
+    if (skipAi && (chosenFabId || chosenIzar !== 'original' || chosenIzarFabId || chosenTopi !== 'original' || chosenKurtaLen !== 'standard' || chosenSayaLen !== 'standard')) {
       if (state.config?.configured) {
+        state.selectedKurtaLength = chosenKurtaLen;
+        state.selectedSayaLength = chosenSayaLen;
         state.selectedTopiStyle = chosenTopi;
         state.selectedTopiItemId = chosenTopiItemId;
         state.selectedFabricId = chosenFabId;
         state.selectedIzarStyle = chosenIzar;
         state.selectedIzarFabricId = chosenIzarFabId;
+        renderStudioLengths();
         renderStudioTopiBar();
         renderFabricGrid();
         renderIzarList();
@@ -4611,6 +5025,8 @@ async function switchView(view) {
 
   const differsFromBase =
     state.selectedOutfitMode !== state.initialOutfitMode
+    || state.selectedKurtaLength !== state.initialKurtaLength
+    || state.selectedSayaLength !== state.initialSayaLength
     || state.selectedTopiStyle !== state.initialTopiStyle
     || state.selectedTopiItemId !== state.initialTopiItemId
     || state.selectedFabricId !== state.initialFabricId
@@ -5514,8 +5930,16 @@ async function applyCustomization(focusAfter = null, force = false) {
     : '';
 
   $('loading-title').textContent = force ? 'Refreshing Your Look…' : 'Updating Your Look…';
+  const kLenInfo = getKurtaLenInfo(state.selectedKurtaLength);
+  const sLenInfo = getSayaLenInfo(state.selectedSayaLength);
   $('loading-sub').textContent = [
-    state.selectedOutfitMode === 'kurta_only' ? 'Kurta Only' : null,
+    state.selectedOutfitMode !== 'kurta_saya' ? outfitShortLabel(state.selectedOutfitMode) : null,
+    state.selectedKurtaLength !== state.initialKurtaLength && (state.selectedOutfitMode === 'kurta_saya' || state.selectedOutfitMode === 'kurta_only')
+      ? `Kurta: ${kLenInfo.short}`
+      : null,
+    state.selectedSayaLength !== state.initialSayaLength && (state.selectedOutfitMode === 'kurta_saya' || state.selectedOutfitMode === 'sherwani')
+      ? `${state.selectedOutfitMode === 'sherwani' ? 'Sherwani' : 'Saya'}: ${sLenInfo.short}`
+      : null,
     (state.selectedTopiStyle !== state.initialTopiStyle || state.selectedTopiItemId !== state.initialTopiItemId)
       ? `Topi: ${topiItem ? `${topiInfo.label} (${topiItem.name})` : topiInfo.label}`
       : null,
@@ -5532,6 +5956,8 @@ async function applyCustomization(focusAfter = null, force = false) {
     const fd = new FormData();
     fd.append('view', state.currentView);
     fd.append('outfit_mode', state.selectedOutfitMode || 'kurta_saya');
+    fd.append('kurta_length', state.selectedKurtaLength || 'standard');
+    fd.append('saya_length', state.selectedSayaLength || 'standard');
     fd.append('topi_style', effectiveTopiStyle || 'original');
     fd.append('topi_item_id', effectiveTopiItemId || '');
     fd.append('fabric_id', state.selectedFabricId);
@@ -5583,7 +6009,21 @@ function updateSummary() {
   const topiItem = isUploadableHeadwear(state.selectedTopiStyle)
     ? getHeadwearItem(state.selectedTopiItemId)
     : null;
-  if ($('sum-outfit')) $('sum-outfit').textContent = state.selectedOutfitMode === 'kurta_only' ? 'Kurta Only' : 'Kurta & Saya';
+  if ($('sum-outfit')) $('sum-outfit').textContent = outfitShortLabel(state.selectedOutfitMode);
+  if ($('sum-length')) {
+    const mode = normalizeOutfitMode(state.selectedOutfitMode);
+    const kShort = getKurtaLenInfo(state.selectedKurtaLength).short;
+    const sShort = getSayaLenInfo(state.selectedSayaLength).short;
+    if (mode === 'kurta_only') {
+      $('sum-length').textContent = `Kurta ${kShort}`;
+    } else if (mode === 'sherwani') {
+      $('sum-length').textContent = `Sherwani ${sShort}`;
+    } else {
+      $('sum-length').textContent = (kShort === 'Standard' && sShort === 'Standard')
+        ? 'Standard'
+        : `Kurta ${kShort} · Saya ${sShort}`;
+    }
+  }
   if ($('sum-topi')) {
     const baseTopi = topiInfo ? topiInfo.label : 'Keep Original';
     $('sum-topi').textContent = topiItem ? `${baseTopi} · ${topiItem.name}` : baseTopi;
