@@ -128,6 +128,10 @@ IZAR_STYLES: dict[str, dict[str, str]] = {
             "falling evenly down to the ankles/shoes without bunching) in crisp matching/complementary "
             "plain cotton harmonizing with the Kurta Saya"
         ),
+        "cut_prompt": (
+            "straight-cut PARALLEL FIT Bohra izar trousers (clean, tailored straight cylindrical leg "
+            "falling evenly down to the ankles/shoes without bunching)"
+        ),
     },
     "churidar": {
         "label": "Churidar Izar",
@@ -137,6 +141,10 @@ IZAR_STYLES: dict[str, dict[str, str]] = {
             "fitted traditional CHURIDAR izar trousers (slim close-fitting lower legs with authentic soft "
             "horizontal fabric gathers/churis neatly stacked above the ankles) in crisp matching/complementary "
             "plain cotton harmonizing with the Kurta Saya"
+        ),
+        "cut_prompt": (
+            "fitted traditional CHURIDAR izar trousers (slim close-fitting lower legs with authentic soft "
+            "horizontal fabric gathers/churis neatly stacked above the ankles)"
         ),
     },
     "tapered_izar": {
@@ -148,6 +156,10 @@ IZAR_STYLES: dict[str, dict[str, str]] = {
             "toward a neat narrow hem at the ankles) in crisp matching/complementary plain cotton "
             "harmonizing with the Kurta Saya"
         ),
+        "cut_prompt": (
+            "traditional ALIGARHI / TAPERED Bohra izar trousers (comfortable relaxed cut tapering cleanly "
+            "toward a neat narrow hem at the ankles)"
+        ),
     },
     "relaxed_izar": {
         "label": "Relaxed Classic Izar",
@@ -157,6 +169,10 @@ IZAR_STYLES: dict[str, dict[str, str]] = {
             "traditional RELAXED CLASSIC wide-leg Bohra izar trousers (loose, comfortable drape with a "
             "clean straight ankle hem) in crisp matching/complementary plain cotton harmonizing with "
             "the Kurta Saya"
+        ),
+        "cut_prompt": (
+            "traditional RELAXED CLASSIC wide-leg Bohra izar trousers (loose, comfortable drape with a "
+            "clean straight ankle hem)"
         ),
     },
 }
@@ -192,10 +208,10 @@ TOPI_STYLES: dict[str, dict[str, str]] = {
     },
     "pheta": {
         "label": "Pheta",
-        "short": "Golden Zari (Fixed)",
-        "desc": "Traditional ceremonial Dawoodi Bohra Golden Zari Pheta — classic single golden woven brocade design & color.",
+        "short": "Upload Designs",
+        "desc": "Traditional ceremonial Dawoodi Bohra Pheta — upload or choose from your Pheta designs.",
         "master_side": "headwear_pheta",
-        "supports_designs": "false",
+        "supports_designs": "true",
     },
 }
 DEFAULT_TOPI_STYLE = "original"
@@ -203,6 +219,7 @@ DEFAULT_TOPI_STYLE = "original"
 HEADWEAR_KINDS: dict[str, str] = {
     "topi": "Topi Design",
     "pagri": "Pagri Color / Design",
+    "pheta": "Pheta Design",
 }
 
 
@@ -739,13 +756,14 @@ def _load_headwear(include_disabled: bool = False, kind: Optional[str] = None) -
             if img_path.name in known_files:
                 continue
             stem_low = img_path.stem.lower()
-            inferred_kind = "pagri" if "pagri" in stem_low else "topi"
+            if "pheta" in stem_low:
+                inferred_kind = "pheta"
+            elif "pagri" in stem_low:
+                inferred_kind = "pagri"
+            else:
+                inferred_kind = "topi"
             pretty = img_path.stem.replace("_", " ").replace("-", " ").title()
             notes = ""
-            if img_path.stem == "seed_pagri_white":
-                pretty = "Classic White Pagri"
-                notes = "White folded pagri with green & gold embroidered topi"
-                inferred_kind = "pagri"
             items.append(
                 {
                     "id": uuid.uuid4().hex[:12],
@@ -986,35 +1004,38 @@ def _build_headwear_clause(
             f"above the back of the neck and ears.{ref_note} Keep the neck, ears, shoulders, posture, and background 100% unchanged from Image 1."
         )
 
-    # topi == "pheta" (FIXED SINGLE GOLDEN ZARI DAWOODI BOHRA PHETA DESIGN & COLOR)
-    if topi_ref_img_num and topi_ref2_img_num:
+    # topi == "pheta"
+    if headwear_name and topi_ref_img_num:
         ref_note = (
-            f" Match the EXACT ceremonial Dawoodi Bohra GOLDEN ZARI PHETA shown in Image {topi_ref_img_num} (front/side silhouette & lustrous gold color) "
-            f"and Image {topi_ref2_img_num} (intricate woven zari crown embroidery & folded turban construction). "
-            f"Use Images {topi_ref_img_num} and {topi_ref2_img_num} STRICTLY for this exact golden Pheta's shape, metallic gold zari weave, and color."
+            f" Look closely at the EXACT Dawoodi Bohra PHETA design, woven zari brocade pattern, folds, and color "
+            f"in Image {topi_ref_img_num} ('{headwear_name}'{note_suffix}). Reproduce THAT EXACT Pheta design, weave, and color "
+            f"on the customer's head (use Image {topi_ref_img_num} ONLY as the Pheta headwear design reference — never copy any other person or background)."
+        )
+    elif topi_ref_img_num and topi_ref2_img_num:
+        ref_note = (
+            f" Match the EXACT ceremonial Dawoodi Bohra PHETA shown in Image {topi_ref_img_num} and Image {topi_ref2_img_num}."
         )
     elif topi_ref_img_num:
         ref_note = (
-            f" Match the EXACT ceremonial Dawoodi Bohra GOLDEN ZARI PHETA shown in Image {topi_ref_img_num} — "
-            f"the exact lustrous metallic antique-gold woven zari brocade color, chevron/floral weave texture, and structured rounded oval turban shape."
+            f" Match the EXACT ceremonial Dawoodi Bohra PHETA shown in Image {topi_ref_img_num} — "
+            f"its exact woven zari brocade color, weave texture, and structured rounded oval turban shape."
         )
     else:
         ref_note = ""
 
     if view == "front":
         return (
-            "HEADWEAR / PHETA (TRADITIONAL GOLDEN ZARI DAWOODI BOHRA PHETA — FIXED ICONIC DESIGN & GOLD COLOR): "
-            "Dress the customer's head in the authentic ceremonial Dawoodi Bohra GOLDEN ZARI PHETA — the iconic structured, rounded oval ceremonial "
-            "turban-cap crafted entirely in lustrous metallic antique-gold/rich-gold woven zari brocade with intricate geometric chevron/floral weave "
-            f"and signature smooth overlapping front wrap folds (NOT a white cloth turban and NOT a plain white topi).{ref_note} "
-            "Seat this golden zari Pheta naturally, level, and proportionately on the customer's head above the forehead and ears with realistic "
+            "HEADWEAR / PHETA (DAWOODI BOHRA PHETA): "
+            "Dress the customer's head in the authentic ceremonial Dawoodi Bohra PHETA — the iconic structured, rounded oval ceremonial "
+            f"turban-cap with smooth overlapping front wrap folds.{ref_note} "
+            "Seat this Pheta naturally, level, and proportionately on the customer's head above the forehead and ears with realistic "
             "studio highlights and shadows matching Image 1. Keep the customer's exact face, eyes, expression, glasses, beard, ears, skin tone, "
             "and background 100% unchanged from Image 1."
         )
     return (
-        "HEADWEAR / PHETA (TRADITIONAL GOLDEN ZARI DAWOODI BOHRA PHETA — BACK VIEW): "
-        "Dress the back of the customer's head in that exact authentic ceremonial Dawoodi Bohra GOLDEN ZARI PHETA — the structured rounded oval "
-        f"lustrous metallic antique-gold woven zari brocade turban-cap seated neatly above the back of the neck and ears.{ref_note} "
+        "HEADWEAR / PHETA (DAWOODI BOHRA PHETA — BACK VIEW): "
+        "Dress the back of the customer's head in that exact authentic ceremonial Dawoodi Bohra PHETA — the structured rounded oval "
+        f"ceremonial turban-cap seated neatly above the back of the neck and ears.{ref_note} "
         "Keep the neck, ears, shoulders, posture, and background 100% unchanged from Image 1."
     )
 
@@ -1098,11 +1119,18 @@ def _build_dress_prompt(
     else:
         style_info = IZAR_STYLES[izar]
         if izar_fab_img_num:
+            upper_fabric_rule = (
+                f"the separate fabric from Image {fabric_img_num}"
+                if fabric_img_num
+                else "plain crisp white traditional cotton"
+            )
             lower_bottom_clause = (
                 f"LOWER BOTTOM / IZAR ({style_info['label']} in FABRIC from Image {izar_fab_img_num} — '{izar_fabric_name}'{izar_note_str}): "
-                f"Dress ONLY the customer's lower legs visible below the {garment_label} hem in {style_info['prompt']}, "
-                f"tailored specifically from the EXACT fabric color, weave, texture, and pattern shown in Image {izar_fab_img_num} "
-                "(instead of plain white). Keep the customer's exact shoes/socks/feet and floor 100% unchanged from Image 1. "
+                f"Dress ONLY the customer's lower legs visible below the {garment_label} hem in {style_info.get('cut_prompt', style_info['prompt'])}, "
+                f"tailored specifically from the EXACT fabric color, weave, texture, and pattern shown in Image {izar_fab_img_num}. "
+                f"CRITICAL FABRIC SEPARATION: Apply Image {izar_fab_img_num} STRICTLY ONLY to the lower Izar trousers below the {garment_label} hem — "
+                f"NEVER apply Image {izar_fab_img_num}'s fabric, color, or pattern to the upper {garment_label} (the upper {garment_label} MUST remain {upper_fabric_rule}). "
+                "Keep the customer's exact shoes/socks/feet and floor 100% unchanged from Image 1. "
             )
         else:
             lower_bottom_clause = (
@@ -1415,12 +1443,19 @@ def _build_customize_prompt(
         style_info = IZAR_STYLES[style_key]
         if izar_fab_img_num:
             iz_note = f" ({izar_fabric_notes})" if izar_fabric_notes else ""
+            upper_fabric_rule = (
+                f"the separate fabric from Image {fabric_img_num}"
+                if fabric_img_num
+                else ("plain crisp white cotton" if reset_to_white_fabric else "its existing fabric from Image 1 100% unchanged")
+            )
             return (
                 f"LOWER BOTTOM / IZAR ({style_info['label']} tailored in FABRIC from Image {izar_fab_img_num} — '{izar_fabric_name}'{iz_note}): "
-                f"Replace ONLY the lower pants/trousers visible below the {garment_name} hem with {style_info['prompt']}, "
+                f"Replace ONLY the lower pants/trousers visible below the {garment_name} hem with {style_info.get('cut_prompt', style_info['prompt'])}, "
                 f"tailored specifically from the EXACT fabric color, weave, texture, and pattern shown in Image {izar_fab_img_num} "
                 "(maintaining realistic pattern scale, draping folds, shadows, and studio lighting). "
-                f"Keep the upper {garment_name}, shoes/socks, posture, and floor 100% identical to Image 1."
+                f"CRITICAL FABRIC SEPARATION: Apply Image {izar_fab_img_num} STRICTLY ONLY to the lower Izar trousers below the {garment_name} hem — "
+                f"NEVER apply Image {izar_fab_img_num}'s color, weave, or pattern to the upper {garment_name} (keep the upper {garment_name} strictly {upper_fabric_rule}). "
+                f"Keep the shoes/socks, posture, and floor 100% identical to Image 1."
             )
         return (
             f"LOWER BOTTOM / IZAR ({style_info['label']}): Replace ONLY the lower pants/trousers visible below the {garment_name} hem "
@@ -2099,10 +2134,10 @@ async def upload_headwear(
 ):
     clean_name = name.strip()[:80]
     if not clean_name:
-        raise HTTPException(400, "Please enter a name for this Topi or Pagri design.")
+        raise HTTPException(400, "Please enter a name for this Topi, Pagri, or Pheta design.")
     clean_kind = kind.strip().lower()
     if clean_kind not in HEADWEAR_KINDS:
-        raise HTTPException(400, "Headwear kind must be 'topi' or 'pagri' (Pheta has one fixed design).")
+        raise HTTPException(400, "Headwear kind must be 'topi', 'pagri', or 'pheta'.")
     clean_notes = notes.strip()[:120]
     clean_source = _resolve_upload_source(source, x_admin_password)
     orig_filename = Path(image.filename or "").name[:120]
@@ -2581,9 +2616,9 @@ def admin_overview(x_admin_password: Optional[str] = Header(None)):
         ("kurta_back", "Master Kurta Only (Back)", cfg.get("master_kurta_back_url"), cfg.get("master_kurta_back_updated_at")),
         ("makhi_front", "Makhi Stitch Reference (Front)", cfg.get("makhi_ref_front_url"), cfg.get("makhi_ref_front_updated_at")),
         ("makhi_back", "Makhi Stitch Reference (Back)", cfg.get("makhi_ref_back_url"), cfg.get("makhi_ref_back_updated_at")),
-        ("headwear_topi", "Topi Reference Photo", cfg.get("headwear_topi_url"), cfg.get("headwear_topi_updated_at")),
-        ("headwear_pagri", "Pagri Reference Photo", cfg.get("headwear_pagri_url"), cfg.get("headwear_pagri_updated_at")),
-        ("headwear_pheta", "Pheta Reference Photo", cfg.get("headwear_pheta_url"), cfg.get("headwear_pheta_updated_at")),
+        ("headwear_topi", "Topi Display Picture", cfg.get("headwear_topi_url"), cfg.get("headwear_topi_updated_at")),
+        ("headwear_pagri", "Pagri Display Picture", cfg.get("headwear_pagri_url"), cfg.get("headwear_pagri_updated_at")),
+        ("headwear_pheta", "Pheta Display Picture", cfg.get("headwear_pheta_url"), cfg.get("headwear_pheta_updated_at")),
     ]
     for side, title, url, ts in master_defs:
         if url:
@@ -2674,21 +2709,26 @@ async def create_dressed_session(
 
     mode = _normalize_outfit_mode(outfit_mode)
     topi = _normalize_topi_style(topi_style)
-    hw_id = topi_item_id.strip() if topi in ("topi", "pagri") else ""
+    hw_id = topi_item_id.strip() if topi in ("topi", "pagri", "pheta") else ""
     hw_item = None
     if hw_id:
         hw_item = _find_headwear(hw_id)
         if not hw_item:
-            raise HTTPException(404, "Selected Topi / Pagri design no longer exists.")
+            raise HTTPException(404, "Selected Topi / Pagri / Pheta design no longer exists.")
         if hw_item.get("kind") != topi:
             hw_id = ""
             hw_item = None
+    if not skip_ai_dress and topi in ("topi", "pagri", "pheta") and not hw_item:
+        lbl = TOPI_STYLES[topi]["label"]
+        raise HTTPException(400, f"Please upload and select a {lbl} design image first (or choose Keep Original).")
     fab_id = fabric_id.strip()
     fab_item = None
     if fab_id:
         fab_item = _find_fabric(fab_id)
         if not fab_item:
             raise HTTPException(404, "Selected fabric no longer exists.")
+        if fab_item.get("category") == "izar":
+            raise HTTPException(400, "Izar fabrics can only be used for Lower Bottom / Izar, not Kurta & Saya.")
 
     izar = _normalize_izar_style(izar_style)
     iz_fab_id = izar_fabric_id.strip()
@@ -2758,17 +2798,8 @@ async def create_dressed_session(
             fabric_im = Image.open(FABRICS_DIR / fab_item["filename"]).convert("RGB")
         if iz_fab_item:
             izar_fabric_im = Image.open(FABRICS_DIR / iz_fab_item["filename"]).convert("RGB")
-        if topi != "original":
-            if hw_item:
-                topi_ref_im = Image.open(HEADWEAR_DIR / hw_item["filename"]).convert("RGB")
-            else:
-                tref = _headwear_ref_path(topi)
-                if tref is not None:
-                    topi_ref_im = Image.open(tref).convert("RGB")
-            if topi == "pheta" and topi_ref_im is not None:
-                tref2 = _pheta_secondary_ref_path()
-                if tref2 is not None:
-                    topi_ref2_im = Image.open(tref2).convert("RGB")
+        if topi != "original" and hw_item:
+            topi_ref_im = Image.open(HEADWEAR_DIR / hw_item["filename"]).convert("RGB")
     else:
         master_back_path = _master_path("back")
         master_front_im = None
@@ -2966,7 +2997,7 @@ async def customize_session(
 
     mode = _normalize_outfit_mode(outfit_mode or initial_outfit_mode)
     topi = _normalize_topi_style(topi_style or initial_topi_style)
-    hw_id = topi_item_id.strip() if topi in ("topi", "pagri") else ""
+    hw_id = topi_item_id.strip() if topi in ("topi", "pagri", "pheta") else ""
     fab_id = fabric_id.strip()
     izar = _normalize_izar_style(izar_style)
     iz_fab_id = izar_fabric_id.strip()
@@ -2985,7 +3016,7 @@ async def customize_session(
     if hw_id:
         hw_item = _find_headwear(hw_id)
         if not hw_item:
-            raise HTTPException(404, "Selected Topi / Pagri design no longer exists.")
+            raise HTTPException(404, "Selected Topi / Pagri / Pheta design no longer exists.")
         if hw_item.get("kind") != topi:
             hw_id = ""
             hw_item = None
@@ -3035,6 +3066,8 @@ async def customize_session(
         fab_item = _find_fabric(fab_id)
         if not fab_item:
             raise HTTPException(404, "Selected fabric no longer exists.")
+        if fab_item.get("category") == "izar":
+            raise HTTPException(400, "Izar fabrics can only be used for Lower Bottom / Izar, not Kurta & Saya.")
 
     iz_fab_item = None
     if iz_fab_id:
@@ -3061,14 +3094,12 @@ async def customize_session(
     topi_ref_path: Optional[Path] = None
     topi_ref2_path: Optional[Path] = None
     if need_topi_change and topi != "original":
-        if hw_item:
-            topi_ref_path = HEADWEAR_DIR / hw_item["filename"]
-        else:
-            topi_ref_path = _headwear_ref_path(topi)
-        if topi == "pheta" and topi_ref_path and topi_ref_path.is_file():
-            topi_ref2_path = _pheta_secondary_ref_path()
+        if not hw_item:
+            lbl = TOPI_STYLES[topi]["label"]
+            raise HTTPException(400, f"Please upload and select a {lbl} design image first (or choose Keep Original).")
+        topi_ref_path = HEADWEAR_DIR / hw_item["filename"]
     use_topi_ref = bool(topi_ref_path and topi_ref_path.is_file())
-    use_topi_ref2 = bool(use_topi_ref and topi_ref2_path and topi_ref2_path.is_file())
+    use_topi_ref2 = False
     use_izar_fab = bool(need_izar_change and iz_fab_item and izar != "original")
 
     model = _get_model()

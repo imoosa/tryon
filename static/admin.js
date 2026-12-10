@@ -191,7 +191,7 @@ function openEditModal(kind, item) {
   const titleMap = {
     embroidery: 'Edit Embroidery Design',
     fabric: 'Edit Fabric Swatch',
-    headwear: 'Edit Topi / Pagri Design',
+    headwear: 'Edit Topi / Pagri / Pheta Design',
     makhi: 'Edit Makhi Thread Color',
     session: 'Rename Customer Look',
   };
@@ -279,7 +279,7 @@ $('form-edit').onsubmit = async e => {
       fd.append('notes', $('edit-notes').value.trim());
       fd.append('enabled', String($('edit-enabled').checked));
       await apiJson(`/api/gemini/headwear/${id}`, { method: 'PATCH', body: fd });
-      toast('Topi / Pagri design updated');
+      toast('Headwear design updated');
     } else if (kind === 'makhi') {
       const hx = $('edit-hex').value.trim().toUpperCase();
       if (!/^#[0-9A-F]{6}$/.test(hx)) {
@@ -825,7 +825,7 @@ function renderHeadwear() {
     return matchKind && matchStatus && matchQ;
   });
   if (!list.length) {
-    grid.innerHTML = `<div class="empty-state"><strong>No Topi or Pagri designs yet</strong>Upload Topi designs or Pagri color photos on the left so customers can choose them before creating.</div>`;
+    grid.innerHTML = `<div class="empty-state"><strong>No Topi, Pagri, or Pheta designs yet</strong>Upload your Topi, Pagri, or Pheta design photos on the left so customers can choose them in the Studio.</div>`;
     return;
   }
   grid.innerHTML = list.map(it => `
@@ -929,7 +929,7 @@ $('form-hw').onsubmit = async e => {
   } finally {
     state.busy.hw = false;
     $('btn-hw-submit').disabled = false;
-    $('btn-hw-submit').textContent = '＋ Upload Topi / Pagri';
+    $('btn-hw-submit').textContent = '＋ Upload Headwear Design';
   }
 };
 
@@ -1274,9 +1274,9 @@ document.querySelectorAll('[data-lb-slot]').forEach(wrap => {
       kurta_back: ['Master Kurta Only (Back)', cfg.master_kurta_back_url],
       makhi_front: ['Makhi Front Stitch Reference', cfg.makhi_ref_front_url],
       makhi_back: ['Makhi Back Stitch Reference', cfg.makhi_ref_back_url],
-      headwear_topi: ['Topi Reference Photo', cfg.headwear_topi_url],
-      headwear_pagri: ['Pagri Reference Photo', cfg.headwear_pagri_url],
-      headwear_pheta: ['Pheta Reference Photo', cfg.headwear_pheta_url],
+      headwear_topi: ['Topi Display Picture', cfg.headwear_topi_url],
+      headwear_pagri: ['Pagri Display Picture', cfg.headwear_pagri_url],
+      headwear_pheta: ['Pheta Display Picture', cfg.headwear_pheta_url],
     };
     const [title, url] = map[wrap.dataset.lbSlot] || [];
     if (url) openLightbox(url, title, 'Studio Master Reference');

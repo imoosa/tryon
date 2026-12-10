@@ -1139,7 +1139,7 @@
       <button class="nav-tab active" data-tab="uploads">📦 All Uploads <span class="tab-count" id="tc-all">0</span></button>
       <button class="nav-tab" data-tab="embroidery">🪡 Embroidery <span class="tab-count" id="tc-emb">0</span></button>
       <button class="nav-tab" data-tab="fabrics">🧵 Fabrics <span class="tab-count" id="tc-fab">0</span></button>
-      <button class="nav-tab" data-tab="headwear">🧢 Topi &amp; Pagri <span class="tab-count" id="tc-hw">0</span></button>
+      <button class="nav-tab" data-tab="headwear">🧢 Topi, Pagri &amp; Pheta <span class="tab-count" id="tc-hw">0</span></button>
       <button class="nav-tab" data-tab="makhi">🎨 Makhi Colors <span class="tab-count" id="tc-makhi">0</span></button>
       <button class="nav-tab" data-tab="sessions">📸 Customer Looks <span class="tab-count" id="tc-sess">0</span></button>
       <button class="nav-tab" data-tab="settings">⚙️ Master &amp; API</button>
@@ -1156,7 +1156,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn sm primary" data-quick-tab="embroidery">＋ Upload Embroidery</button>
             <button class="btn sm primary" data-quick-tab="fabrics">＋ Upload Fabric</button>
-            <button class="btn sm primary" data-quick-tab="headwear">＋ Upload Topi / Pagri</button>
+            <button class="btn sm primary" data-quick-tab="headwear">＋ Upload Topi / Pagri / Pheta</button>
             <button class="btn sm" data-quick-tab="makhi">＋ Add Makhi Color</button>
           </div>
         </div>
@@ -1166,7 +1166,7 @@
             <button class="fpill active" data-kind="all">All Types</button>
             <button class="fpill" data-kind="embroidery">Embroidery</button>
             <button class="fpill" data-kind="fabric">Fabrics</button>
-            <button class="fpill" data-kind="headwear">Topi &amp; Pagri</button>
+            <button class="fpill" data-kind="headwear">Topi / Pagri / Pheta</button>
             <button class="fpill" data-kind="session">Customer Photos</button>
             <button class="fpill" data-kind="master">Master / Ref</button>
           </div>
@@ -1317,27 +1317,27 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 2B: TOPI & PAGRI DESIGNS ==================== -->
+    <!-- ==================== TAB 2B: TOPI, PAGRI & PHETA DESIGNS ==================== -->
     <section class="tab-panel" id="panel-headwear">
       <div class="split-layout">
         <div class="form-stack">
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Upload Topi or Pagri</h2>
-                <p class="card-sub">Upload different <strong>Topi designs</strong> or <strong>Pagri colors/designs</strong>. When a customer selects Topi or Pagri, these uploaded photos appear automatically.</p>
+                <h2>Upload Topi, Pagri or Pheta</h2>
+                <p class="card-sub">Upload your own <strong>Topi</strong>, <strong>Pagri</strong>, or <strong>Pheta</strong> photos. Uploaded designs appear automatically in the Customer Studio.</p>
               </div>
             </div>
             <form id="form-hw" class="form-stack">
               <div class="field-group">
-                <label>Topi / Pagri Photo *</label>
+                <label>Topi / Pagri / Pheta Photo *</label>
                 <div class="dropzone" id="dz-hw">
                   <input type="file" id="hw-file" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" required>
-                  <img class="dz-preview" id="hw-preview" alt="Topi or Pagri preview">
+                  <img class="dz-preview" id="hw-preview" alt="Topi, Pagri or Pheta preview">
                   <div class="dz-empty">
                     <div class="dz-ico">🧢</div>
-                    <strong>Click or drop Topi / Pagri image</strong>
-                    <span>JPG, PNG, WebP, AVIF, HEIC &amp; more · clear photo of a single Topi design or Pagri color</span>
+                    <strong>Click or drop Topi / Pagri / Pheta image</strong>
+                    <span>JPG, PNG, WebP, AVIF, HEIC &amp; more · clear photo of a single Topi, Pagri, or Pheta design</span>
                   </div>
                 </div>
                 <div class="dz-meta" id="dz-hw-meta">
@@ -1348,54 +1348,38 @@
               <div class="field-group">
                 <label for="hw-kind">Headwear Type *</label>
                 <select class="input" id="hw-kind">
-                  <option value="topi">Topi Design (Multiple Designs)</option>
-                  <option value="pagri">Pagri Color / Design (Multiple Colors)</option>
+                  <option value="topi">Topi Design</option>
+                  <option value="pagri">Pagri Color / Design</option>
+                  <option value="pheta">Pheta Design</option>
                 </select>
               </div>
               <div class="field-group">
                 <label for="hw-name">Design / Color Name *</label>
-                <input class="input" id="hw-name" type="text" maxlength="80" placeholder="e.g. Gold Diamond Topi or Golden Yellow Pagri" required>
+                <input class="input" id="hw-name" type="text" maxlength="80" placeholder="e.g. Gold Diamond Topi, White Pagri, or Golden Zari Pheta" required>
               </div>
               <div class="field-group">
                 <label for="hw-notes">Color / Pattern Notes (Optional)</label>
                 <input class="input" id="hw-notes" type="text" maxlength="120" placeholder="e.g. White crown with antique gold border">
               </div>
-              <button class="btn primary" type="submit" id="btn-hw-submit">＋ Upload Topi / Pagri</button>
+              <button class="btn primary" type="submit" id="btn-hw-submit">＋ Upload Headwear Design</button>
             </form>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <div>
-                <h2>Golden Zari Pheta (Fixed Single Option)</h2>
-                <p class="card-sub">Pheta has only one fixed design &amp; golden color. Preview or replace the Pheta reference photo here.</p>
-              </div>
-            </div>
-            <div class="master-slot ref-slot">
-              <div class="slot-img-wrap" data-lb-slot="headwear_pheta" style="aspect-ratio:16/9">
-                <img id="adm-hw-pheta-tab" alt="Golden Zari Pheta" style="object-fit:contain;background:#fff">
-                <span class="empty-lbl" id="empty-hw-pheta-tab">Not uploaded</span>
-              </div>
-              <div class="slot-btns">
-                <button class="btn sm primary" type="button" id="btn-adm-hw-pheta-tab">Replace Pheta Photo</button>
-              </div>
-            </div>
           </div>
         </div>
 
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Topi &amp; Pagri Catalogue</h2>
-              <p class="card-sub">Visible Topi designs and Pagri colors appear automatically in the Customer Studio <strong>Topi</strong> section.</p>
+              <h2>Topi, Pagri &amp; Pheta Catalogue</h2>
+              <p class="card-sub">Visible Topi, Pagri, and Pheta designs appear automatically in the Customer Studio <strong>Topi</strong> section.</p>
             </div>
           </div>
           <div class="grid-toolbar">
-            <input class="input search-box" id="search-hw" type="search" placeholder="Search Topi designs & Pagri colors…">
+            <input class="input search-box" id="search-hw" type="search" placeholder="Search Topi, Pagri & Pheta designs…">
             <div class="filter-pills" id="hw-kind-filters">
               <button class="fpill active" data-kind="all">All</button>
               <button class="fpill" data-kind="topi">Topi</button>
               <button class="fpill" data-kind="pagri">Pagri</button>
+              <button class="fpill" data-kind="pheta">Pheta</button>
             </div>
             <div class="filter-pills" id="hw-status-filters">
               <button class="fpill active" data-status="all">All</button>
@@ -1602,43 +1586,43 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Topi, Pagri &amp; Pheta Reference Photos</h2>
-                <p class="card-sub">Visual style references shown in the Customer Studio <strong>Topi</strong> section and used during virtual try-on.</p>
+                <h2>Topi, Pagri &amp; Pheta Display Pictures</h2>
+                <p class="card-sub">Category display pictures shown on the Topi, Pagri, and Pheta selector cards in the Customer Studio (upload actual designs in the <strong>Topi, Pagri &amp; Pheta</strong> tab).</p>
               </div>
             </div>
             <div class="master-pair" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
               <div class="master-slot ref-slot">
-                <strong>Topi Reference</strong>
+                <strong>Topi Display Picture</strong>
                 <div class="slot-img-wrap" data-lb-slot="headwear_topi">
-                  <img id="adm-hw-topi" alt="Topi Reference" style="object-fit:contain;background:#fff">
-                  <span class="empty-lbl" id="empty-hw-topi">Optional · uses default Bohra Topi</span>
+                  <img id="adm-hw-topi" alt="Topi Display Picture" style="object-fit:contain;background:#fff">
+                  <span class="empty-lbl" id="empty-hw-topi">Not uploaded</span>
                 </div>
                 <div class="slot-btns">
-                  <button class="btn sm" id="btn-adm-hw-topi">Upload Ref</button>
+                  <button class="btn sm" id="btn-adm-hw-topi">Upload Pic</button>
                   <button class="btn sm danger hidden" id="btn-del-hw-topi">Remove</button>
                 </div>
                 <input type="file" id="file-adm-hw-topi" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" hidden>
               </div>
               <div class="master-slot ref-slot">
-                <strong>Pagri Reference</strong>
+                <strong>Pagri Display Picture</strong>
                 <div class="slot-img-wrap" data-lb-slot="headwear_pagri">
-                  <img id="adm-hw-pagri" alt="Pagri Reference" style="object-fit:contain;background:#fff">
+                  <img id="adm-hw-pagri" alt="Pagri Display Picture" style="object-fit:contain;background:#fff">
                   <span class="empty-lbl" id="empty-hw-pagri">Not uploaded</span>
                 </div>
                 <div class="slot-btns">
-                  <button class="btn sm" id="btn-adm-hw-pagri">Upload Ref</button>
+                  <button class="btn sm" id="btn-adm-hw-pagri">Upload Pic</button>
                   <button class="btn sm danger hidden" id="btn-del-hw-pagri">Remove</button>
                 </div>
                 <input type="file" id="file-adm-hw-pagri" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" hidden>
               </div>
               <div class="master-slot ref-slot">
-                <strong>Pheta Reference (Fixed Golden Zari)</strong>
+                <strong>Pheta Display Picture</strong>
                 <div class="slot-img-wrap" data-lb-slot="headwear_pheta">
-                  <img id="adm-hw-pheta" alt="Pheta Reference" style="object-fit:contain;background:#fff">
+                  <img id="adm-hw-pheta" alt="Pheta Display Picture" style="object-fit:contain;background:#fff">
                   <span class="empty-lbl" id="empty-hw-pheta">Not uploaded</span>
                 </div>
                 <div class="slot-btns">
-                  <button class="btn sm" id="btn-adm-hw-pheta">Upload Ref</button>
+                  <button class="btn sm" id="btn-adm-hw-pheta">Upload Pic</button>
                   <button class="btn sm danger hidden" id="btn-del-hw-pheta">Remove</button>
                 </div>
                 <input type="file" id="file-adm-hw-pheta" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" hidden>
@@ -1721,6 +1705,7 @@
         <select class="input" id="edit-hw-kind">
           <option value="topi">Topi Design</option>
           <option value="pagri">Pagri Color / Design</option>
+          <option value="pheta">Pheta Design</option>
         </select>
       </div>
       <div class="field-group hidden" id="edit-hex-wrap">

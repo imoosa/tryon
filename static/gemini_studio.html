@@ -2474,12 +2474,12 @@
               <div class="topi-grid" id="capture-topi-grid"></div>
               <small id="capture-topi-desc" style="color:var(--muted);font-size:11.5px">Keep the customer's own topi, hair, or headwear exactly as in the photo.</small>
 
-              <!-- Upload & Pick Designs for Topi / Pagri (hidden for Keep Original & fixed Pheta) -->
+              <!-- Upload & Pick Designs for Topi / Pagri / Pheta (hidden for Keep Original) -->
               <div class="topi-sub-wrap" id="capture-topi-sub" style="display:none">
                 <div class="capture-fabric-head">
                   <div class="title-grp">
                     <strong id="capture-topi-sub-title">🧢 Select Topi Design</strong>
-                    <span class="badge" id="capture-topi-item-badge">Default</span>
+                    <span class="badge" id="capture-topi-item-badge">Upload Needed</span>
                   </div>
                   <div class="actions">
                     <button class="btn sm" type="button" id="btn-cap-topi-upload-toggle">＋ Upload Design</button>
@@ -2492,14 +2492,6 @@
                   <button class="btn primary sm" type="submit" id="btn-cap-topi-save">Upload &amp; Select</button>
                 </form>
                 <div class="fabric-strip" id="capture-topi-design-strip"></div>
-              </div>
-
-              <div class="topi-pheta-card" id="capture-pheta-note" style="display:none">
-                <img id="capture-pheta-img" alt="Golden Zari Pheta">
-                <div>
-                  <strong>✨ Golden Zari Pheta (Only 1 Fixed Option)</strong>
-                  <small>Authentic ceremonial Dawoodi Bohra golden zari Pheta — single fixed traditional design &amp; golden color, ready immediately.</small>
-                </div>
               </div>
             </div>
           </div>
@@ -2526,7 +2518,6 @@
                     <option value="saya_kurta">Full Kurta &amp; Saya</option>
                     <option value="saya">Saya Only</option>
                     <option value="kurta">Kurta Only</option>
-                    <option value="izar">Izar / Lower Bottom</option>
                   </select>
                   <input class="field" type="text" id="cap-fab-notes" placeholder="Weave / pattern note (optional)" maxlength="120">
                 </div>
@@ -2541,7 +2532,6 @@
                   <button type="button" class="cat-pill" data-cat="saya_kurta">Full Set</button>
                   <button type="button" class="cat-pill" data-cat="saya">Saya</button>
                   <button type="button" class="cat-pill" data-cat="kurta">Kurta</button>
-                  <button type="button" class="cat-pill" data-cat="izar">Izar</button>
                 </div>
               </div>
 
@@ -2748,7 +2738,6 @@
                 <option value="saya_kurta">Full Kurta &amp; Saya (Both)</option>
                 <option value="saya">Saya Only (Outer Robe)</option>
                 <option value="kurta">Kurta Only (Inner)</option>
-                <option value="izar">Izar / Lower Bottom</option>
               </select>
               <input class="field" type="text" id="studio-fab-notes" placeholder="Weave / pattern notes (optional)" maxlength="120">
               <input class="field" type="file" id="studio-fab-file" accept="image/*,.webp,.png,.jpg,.jpeg,.jfif,.avif,.heic,.heif,.gif,.bmp,.tif,.tiff,.ico" required>
@@ -2763,7 +2752,6 @@
               <button type="button" class="cat-pill" data-cat="saya_kurta">Full Set</button>
               <button type="button" class="cat-pill" data-cat="saya">Saya</button>
               <button type="button" class="cat-pill" data-cat="kurta">Kurta</button>
-              <button type="button" class="cat-pill" data-cat="izar">Izar</button>
             </div>
           </div>
 
@@ -2798,20 +2786,11 @@
         <!-- TAB 5: TOPI / PAGRI / PHETA -->
         <div class="tab-body" id="tab-topi">
           <div class="hint-banner">
-            <strong>Headwear Selection:</strong> Choose <strong>Topi</strong> to open uploaded Topi designs, <strong>Pagri</strong> to open Pagri colors/designs, or <strong>Pheta</strong> (single fixed Golden Zari option).
+            <strong>Headwear Selection:</strong> Choose <strong>Topi</strong>, <strong>Pagri</strong>, or <strong>Pheta</strong> to upload and apply your own designs.
           </div>
           <div class="topi-grid" id="studio-topi-type-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
 
-          <!-- Only shown when Pheta is selected -->
-          <div class="topi-pheta-card" id="studio-pheta-note" style="display:none">
-            <img id="studio-pheta-img" alt="Golden Zari Pheta">
-            <div>
-              <strong>✨ Golden Zari Pheta (Only 1 Fixed Option)</strong>
-              <small>Single authentic ceremonial golden zari Pheta design &amp; color — applied automatically.</small>
-            </div>
-          </div>
-
-          <!-- Only shown when Topi or Pagri is selected -->
+          <!-- Shown when Topi, Pagri, or Pheta is selected -->
           <div class="izar-fab-divider" id="studio-topi-designs-wrap" style="display:none">
             <strong id="studio-topi-designs-title" style="font-size:13px;color:var(--accent)">🧢 Uploaded Topi Designs</strong>
             <div class="upload-card">
@@ -2962,7 +2941,6 @@
         <button type="button" class="cat-pill" data-cat="saya_kurta">Full Set</button>
         <button type="button" class="cat-pill" data-cat="saya">Saya Only</button>
         <button type="button" class="cat-pill" data-cat="kurta">Kurta Only</button>
-        <button type="button" class="cat-pill" data-cat="izar">Izar / Bottom</button>
       </div>
     </div>
     <div class="fab-modal-grid" id="modal-fabrics-grid"></div>
@@ -3012,7 +2990,7 @@ const TOPI_PRESETS = [
   { id: 'original', label: 'Keep Original', short: 'As in Photo', icon: '👤', supports_designs: false, desc: "Keep the customer's own topi, hair, or headwear exactly as in the photo." },
   { id: 'topi', label: 'Topi', short: 'Upload Designs', icon: 'topi_svg', supports_designs: true, desc: 'Traditional Dawoodi Bohra crocheted/embroidered cylindrical topi — upload or choose from different Topi designs.' },
   { id: 'pagri', label: 'Pagri', short: 'Upload Colors', icon: '👑', supports_designs: true, desc: 'Traditional Dawoodi Bohra wrapped pagri turban — upload or choose different Pagri colors & designs.' },
-  { id: 'pheta', label: 'Pheta', short: 'Golden Zari (Fixed)', icon: '✨', supports_designs: false, desc: 'Traditional ceremonial Dawoodi Bohra Golden Zari Pheta — classic single golden woven brocade design & color.' },
+  { id: 'pheta', label: 'Pheta', short: 'Upload Designs', icon: '✨', supports_designs: true, desc: 'Traditional ceremonial Dawoodi Bohra Pheta — upload or choose from your Pheta designs.' },
 ];
 
 const BOHRA_TOPI_SVG = `<svg viewBox="0 0 80 56" width="54" height="38" aria-hidden="true" style="display:block">
@@ -3295,11 +3273,15 @@ async function loadHeadwear() {
   updateSummary();
 }
 
+function isUploadableHeadwear(style) {
+  return style === 'topi' || style === 'pagri' || style === 'pheta';
+}
+
 function selectCaptureTopi(topiId) {
   const next = topiId || 'original';
   if (next !== state.captureTopiStyle) {
     state.captureTopiStyle = next;
-    if (next === 'topi' || next === 'pagri') {
+    if (isUploadableHeadwear(next)) {
       const curItem = getHeadwearItem(state.captureTopiItemId);
       if (!curItem || curItem.kind !== next) {
         const list = getHeadwearByKind(next);
@@ -3323,7 +3305,7 @@ function renderCaptureTopiGrid() {
   if (!wrap) return;
   const list = state.topiStyles || TOPI_PRESETS;
   const active = getTopiInfo(state.captureTopiStyle);
-  const activeItem = (state.captureTopiStyle === 'topi' || state.captureTopiStyle === 'pagri')
+  const activeItem = isUploadableHeadwear(state.captureTopiStyle)
     ? getHeadwearItem(state.captureTopiItemId)
     : null;
   if ($('capture-topi-badge')) {
@@ -3365,44 +3347,47 @@ function renderCaptureTopiGrid() {
 
 function renderCaptureTopiDesigns() {
   const sub = $('capture-topi-sub');
-  const phetaNote = $('capture-pheta-note');
-  const phetaImg = $('capture-pheta-img');
   const strip = $('capture-topi-design-strip');
   if (!sub || !strip) return;
 
   const style = state.captureTopiStyle || 'original';
-  const phetaInfo = getTopiInfo('pheta');
-  if (phetaImg && phetaInfo?.ref_url) phetaImg.src = phetaInfo.ref_url;
-  if (phetaNote) phetaNote.style.display = style === 'pheta' ? 'flex' : 'none';
-
-  if (style !== 'topi' && style !== 'pagri') {
+  if (!isUploadableHeadwear(style)) {
     sub.style.display = 'none';
     return;
   }
   sub.style.display = 'flex';
-  const isPagri = style === 'pagri';
+  const labelMap = { topi: 'Topi', pagri: 'Pagri', pheta: 'Pheta' };
+  const iconMap = { topi: '🧢', pagri: '👑', pheta: '✨' };
+  const typeLabel = labelMap[style] || 'Topi';
+  const typeIcon = iconMap[style] || '🧢';
   if ($('capture-topi-sub-title')) {
-    $('capture-topi-sub-title').textContent = isPagri ? '👑 Select Pagri Color / Design' : '🧢 Select Topi Design';
+    $('capture-topi-sub-title').textContent = style === 'pagri'
+      ? `${typeIcon} Select Pagri Color / Design`
+      : `${typeIcon} Select ${typeLabel} Design`;
   }
   if ($('btn-cap-topi-upload-toggle')) {
-    $('btn-cap-topi-upload-toggle').textContent = isPagri ? '＋ Upload Pagri' : '＋ Upload Topi';
+    $('btn-cap-topi-upload-toggle').textContent = `＋ Upload ${typeLabel}`;
   }
   if ($('cap-topi-name')) {
-    $('cap-topi-name').placeholder = isPagri
+    $('cap-topi-name').placeholder = style === 'pagri'
       ? 'Pagri color / name (e.g. Golden Yellow Pagri, White Pagri)'
-      : 'Topi design name (e.g. White & Gold Diamond Topi)';
+      : (style === 'pheta'
+        ? 'Pheta design name (e.g. Golden Zari Pheta)'
+        : 'Topi design name (e.g. White & Gold Diamond Topi)');
   }
   if ($('btn-cap-topi-save')) {
-    $('btn-cap-topi-save').textContent = isPagri ? 'Upload & Select Pagri' : 'Upload & Select Topi';
+    $('btn-cap-topi-save').textContent = `Upload & Select ${typeLabel}`;
   }
 
   const items = getHeadwearByKind(style);
   if (items.length && !items.some(h => h.id === state.captureTopiItemId)) {
     state.captureTopiItemId = items[0].id;
+  } else if (!items.length) {
+    state.captureTopiItemId = '';
   }
   const activeItem = items.find(h => h.id === state.captureTopiItemId) || null;
   if ($('capture-topi-item-badge')) {
-    $('capture-topi-item-badge').textContent = activeItem ? activeItem.name : (isPagri ? 'Default White Pagri' : 'Default Bohra Topi');
+    $('capture-topi-item-badge').textContent = activeItem ? activeItem.name : `No ${typeLabel} Uploaded`;
     $('capture-topi-item-badge').className = 'badge' + (activeItem ? ' ready' : '');
   }
   const activeStyle = getTopiInfo(style);
@@ -3412,7 +3397,6 @@ function renderCaptureTopiDesigns() {
 
   strip.innerHTML = '';
 
-  // Show all segregated / uploaded Topi designs or Pagri colors individually
   for (const item of items) {
     const isSel = state.captureTopiItemId === item.id;
     const card = document.createElement('button');
@@ -3426,33 +3410,15 @@ function renderCaptureTopiDesigns() {
       ${isSel ? '<span class="fab-check">✓</span>' : ''}
     `;
     card.querySelector('.fname').textContent = item.name;
-    card.querySelector('.fcat').textContent = item.notes || (isPagri ? 'Pagri Color' : 'Topi Design');
+    card.querySelector('.fcat').textContent = item.notes || (style === 'pagri' ? 'Pagri Color' : `${typeLabel} Design`);
     card.onclick = () => selectCaptureTopiItem(item.id);
     strip.appendChild(card);
   }
 
-  // Only show a fallback Default card if the catalogue has zero items of this kind
   if (!items.length) {
-    const defCard = document.createElement('button');
-    defCard.type = 'button';
-    defCard.className = 'fab-chip-card' + (!state.captureTopiItemId ? ' selected' : '');
-    const defThumb = activeStyle.ref_url
-      ? `<img class="fab-chip-thumb" src="${activeStyle.ref_url}" alt="" style="object-fit:contain;background:#fff;padding:3px">`
-      : `<div class="fab-chip-thumb" style="border:1px dashed var(--border);background:#faf6ec">${isPagri ? '👑' : BOHRA_TOPI_SVG}</div>`;
-    defCard.innerHTML = `
-      ${defThumb}
-      <div class="fname">${isPagri ? 'Default White' : 'Classic Default'}</div>
-      <div class="fcat">${isPagri ? 'Standard Pagri' : 'Bohra Topi'}</div>
-      ${!state.captureTopiItemId ? '<span class="fab-check">✓</span>' : ''}
-    `;
-    defCard.onclick = () => selectCaptureTopiItem('');
-    strip.appendChild(defCard);
-
     const hint = document.createElement('div');
-    hint.style.cssText = 'display:flex;align-items:center;flex:1;min-width:165px;padding:6px 10px;color:var(--muted);font-size:12px;line-height:1.4';
-    hint.innerHTML = isPagri
-      ? '<span>Click <strong style="color:var(--ink)">＋ Upload Pagri</strong> above (or Admin → Topi &amp; Pagri) to add Pagri colors.</span>'
-      : '<span>Click <strong style="color:var(--ink)">＋ Upload Topi</strong> above (or Admin → Topi &amp; Pagri) to add your Topi designs.</span>';
+    hint.style.cssText = 'display:flex;align-items:center;flex:1;min-width:170px;padding:8px 12px;color:var(--muted);font-size:12.5px;line-height:1.45';
+    hint.innerHTML = `<span>No ${typeLabel} designs uploaded yet. Click <strong style="color:var(--ink)">＋ Upload ${typeLabel}</strong> above or add them in <a href="/admin" style="color:var(--accent);font-weight:700;text-decoration:underline">Admin Panel</a>.</span>`;
     strip.appendChild(hint);
   }
 }
@@ -3466,7 +3432,7 @@ if ($('form-cap-topi-upload')) {
   $('form-cap-topi-upload').onsubmit = async e => {
     e.preventDefault();
     if ($('btn-cap-topi-save').disabled) return;
-    const kind = state.captureTopiStyle === 'pagri' ? 'pagri' : 'topi';
+    const kind = isUploadableHeadwear(state.captureTopiStyle) ? state.captureTopiStyle : 'topi';
     const file = $('cap-topi-file').files[0];
     const name = $('cap-topi-name').value.trim();
     if (!file || !name) return;
@@ -3527,39 +3493,41 @@ function renderStudioTopiBar() {
   }
 
   const st = state.selectedTopiStyle || 'original';
-  const phetaNote = $('studio-pheta-note');
-  const phetaImg = $('studio-pheta-img');
-  const phetaInfo = getTopiInfo('pheta');
-  if (phetaImg && phetaInfo?.ref_url) phetaImg.src = phetaInfo.ref_url;
-  if (phetaNote) phetaNote.style.display = st === 'pheta' ? 'flex' : 'none';
-
   const wrap = $('studio-topi-designs-wrap');
   const grid = $('studio-topi-design-grid');
   if (!wrap || !grid) return;
 
-  if (st !== 'topi' && st !== 'pagri') {
+  if (!isUploadableHeadwear(st)) {
     wrap.style.display = 'none';
     return;
   }
   wrap.style.display = 'flex';
-  const isPagri = st === 'pagri';
+  const labelMap = { topi: 'Topi', pagri: 'Pagri', pheta: 'Pheta' };
+  const iconMap = { topi: '🧢', pagri: '👑', pheta: '✨' };
+  const typeLabel = labelMap[st] || 'Topi';
+  const typeIcon = iconMap[st] || '🧢';
   if ($('studio-topi-designs-title')) {
-    $('studio-topi-designs-title').textContent = isPagri ? '👑 Uploaded Pagri Colors & Designs' : '🧢 Uploaded Topi Designs';
+    $('studio-topi-designs-title').textContent = st === 'pagri'
+      ? `${typeIcon} Uploaded Pagri Colors & Designs`
+      : `${typeIcon} Uploaded ${typeLabel} Designs`;
   }
   if ($('studio-hw-upload-lbl')) {
-    $('studio-hw-upload-lbl').textContent = isPagri ? '＋ Upload New Pagri Color / Design' : '＋ Upload New Topi Design';
+    $('studio-hw-upload-lbl').textContent = st === 'pagri'
+      ? '＋ Upload New Pagri Color / Design'
+      : `＋ Upload New ${typeLabel} Design`;
   }
   if ($('studio-hw-name')) {
-    $('studio-hw-name').placeholder = isPagri
+    $('studio-hw-name').placeholder = st === 'pagri'
       ? 'Pagri color / name (e.g. Golden Yellow Pagri)'
-      : 'Topi design name (e.g. Gold Diamond Topi)';
+      : (st === 'pheta'
+        ? 'Pheta design name (e.g. Golden Zari Pheta)'
+        : 'Topi design name (e.g. Gold Diamond Topi)');
   }
   if ($('btn-studio-hw-save')) {
-    $('btn-studio-hw-save').textContent = isPagri ? 'Upload & Apply Pagri' : 'Upload & Apply Topi';
+    $('btn-studio-hw-save').textContent = `Upload & Apply ${typeLabel}`;
   }
 
   const items = getHeadwearByKind(st);
-  const activeStyle = getTopiInfo(st);
   grid.innerHTML = '';
 
   for (const item of items) {
@@ -3575,7 +3543,7 @@ function renderStudioTopiBar() {
       <span class="emb-del" title="Remove design">✕</span>
     `;
     card.querySelector('.name').textContent = item.name;
-    card.querySelector('.meta-tag').textContent = isPagri ? 'Pagri Color' : 'Topi Design';
+    card.querySelector('.meta-tag').textContent = st === 'pagri' ? 'Pagri Color' : `${typeLabel} Design`;
     if (item.notes) card.querySelector('.meta-note').textContent = item.notes;
     card.onclick = e => {
       if (e.target.classList.contains('emb-del')) return;
@@ -3598,19 +3566,10 @@ function renderStudioTopiBar() {
   }
 
   if (!items.length) {
-    const defBtn = document.createElement('button');
-    defBtn.type = 'button';
-    defBtn.className = 'emb-card' + (!state.selectedTopiItemId ? ' selected' : '');
-    const defThumb = activeStyle.ref_url
-      ? `<img class="emb-thumb" src="${activeStyle.ref_url}" alt="" style="object-fit:contain;background:#fff;padding:4px">`
-      : `<div class="emb-thumb" style="border:1px dashed var(--border);background:#faf6ec">${isPagri ? '👑' : BOHRA_TOPI_SVG}</div>`;
-    defBtn.innerHTML = `
-      ${defThumb}
-      <div class="name">${isPagri ? 'Default White Pagri' : 'Default Classic Topi'}</div>
-      <div class="meta-tag">${isPagri ? 'Standard Pagri' : 'Bohra Topi'}</div>
-    `;
-    defBtn.onclick = () => pickStudioTopiItem('');
-    grid.appendChild(defBtn);
+    const empty = document.createElement('div');
+    empty.style.cssText = 'grid-column:1/-1;text-align:center;color:var(--muted);font-size:12.5px;padding:18px 10px;border:1px dashed var(--border);border-radius:12px;line-height:1.45';
+    empty.innerHTML = `No ${typeLabel} designs uploaded yet.<br>Click <strong style="color:var(--ink)">＋ Upload New ${typeLabel} Design</strong> above (or add in <a href="/admin" style="color:var(--accent);font-weight:700;text-decoration:underline">Admin Panel</a>).`;
+    grid.appendChild(empty);
   }
 }
 
@@ -3633,7 +3592,7 @@ if ($('form-studio-hw-upload')) {
   $('form-studio-hw-upload').onsubmit = async e => {
     e.preventDefault();
     if ($('btn-studio-hw-save').disabled) return;
-    const kind = state.selectedTopiStyle === 'pagri' ? 'pagri' : 'topi';
+    const kind = isUploadableHeadwear(state.selectedTopiStyle) ? state.selectedTopiStyle : 'topi';
     const file = $('studio-hw-file').files[0];
     const name = $('studio-hw-name').value.trim();
     if (!file || !name) return;
@@ -3668,7 +3627,7 @@ async function pickStudioTopi(topiId) {
   const next = topiId || 'original';
   if (next === state.selectedTopiStyle) return;
   state.selectedTopiStyle = next;
-  if (next === 'topi' || next === 'pagri') {
+  if (isUploadableHeadwear(next)) {
     const cur = getHeadwearItem(state.selectedTopiItemId);
     if (!cur || cur.kind !== next) {
       const list = getHeadwearByKind(next);
@@ -3679,6 +3638,11 @@ async function pickStudioTopi(topiId) {
   }
   renderStudioTopiBar();
   updateSummary();
+  if (isUploadableHeadwear(next) && !state.selectedTopiItemId) {
+    const lbl = getTopiInfo(next)?.label || 'Headwear';
+    toast(`No ${lbl} designs uploaded yet — upload yours below to apply.`);
+    return;
+  }
   setZoomMode('full', false);
   await applyCustomization(null);
 }
@@ -4221,9 +4185,11 @@ function hydrateSessionData(data) {
   state.selectedOutfitMode = saved.outfit_mode || state.initialOutfitMode || 'kurta_saya';
   state.selectedTopiStyle = saved.topi_style || state.initialTopiStyle || 'original';
   state.selectedTopiItemId = saved.topi_item_id || state.initialTopiItemId || '';
-  state.selectedFabricId = saved.fabric_id || '';
+  const rawFabId = saved.fabric_id || '';
+  state.selectedFabricId = getKurtaSayaFabrics().some(f => f.id === rawFabId) ? rawFabId : '';
   state.selectedIzarStyle = saved.izar_style || state.initialIzarStyle || 'original';
-  state.selectedIzarFabricId = saved.izar_fabric_id || state.initialIzarFabricId || '';
+  const rawIzFabId = saved.izar_fabric_id || state.initialIzarFabricId || '';
+  state.selectedIzarFabricId = getIzarFabrics().some(f => f.id === rawIzFabId) ? rawIzFabId : '';
   state.selectedEmbroideryId = saved.embroidery_id || '';
   state.selectedMakhiHex = saved.makhi_color || '';
   state.selectedMakhiName = saved.makhi_color_name || (saved.makhi_color ? saved.makhi_color : 'Plain White');
@@ -4269,13 +4235,17 @@ async function runDressSession(skipAi = false) {
   const outfitLabel = isKurtaOnly ? 'Kurta Only' : 'Kurta Saya';
   const chosenTopi = state.captureTopiStyle || 'original';
   const chosenTopiInfo = getTopiInfo(chosenTopi);
-  const chosenTopiItemId = (chosenTopi === 'topi' || chosenTopi === 'pagri') ? (state.captureTopiItemId || '') : '';
+  const chosenTopiItemId = isUploadableHeadwear(chosenTopi) ? (state.captureTopiItemId || '') : '';
   const chosenTopiItem = chosenTopiItemId ? getHeadwearItem(chosenTopiItemId) : null;
+  if (!skipAi && isUploadableHeadwear(chosenTopi) && !chosenTopiItem) {
+    toast(`Please upload a ${chosenTopiInfo.label} design image first, or select Keep Original.`, true);
+    return;
+  }
   const topiSuffix = chosenTopi !== 'original'
     ? ` with ${chosenTopiItem ? chosenTopiItem.name : chosenTopiInfo.label}`
     : '';
   const chosenFabId = state.captureFabricId || '';
-  const chosenFab = state.fabrics.find(x => x.id === chosenFabId);
+  const chosenFab = getKurtaSayaFabrics().find(x => x.id === chosenFabId);
   const chosenIzar = state.captureIzarStyle || 'original';
   const chosenIzarFabId = chosenIzar === 'original' ? '' : (state.captureIzarFabricId || '');
 
@@ -4779,9 +4749,17 @@ $('form-emb-upload').onsubmit = async e => {
 
 // ==================== FABRIC CATALOGUE (CAPTURE + STUDIO + MODAL) ====================
 
+function getKurtaSayaFabrics() {
+  return (state.fabrics || []).filter(it => it.category !== 'izar');
+}
+
+function getIzarFabrics() {
+  return (state.fabrics || []).filter(it => it.category === 'izar');
+}
+
 function filterFabricsList(query, category) {
   const q = (query || '').trim().toLowerCase();
-  return (state.fabrics || []).filter(it => {
+  return getKurtaSayaFabrics().filter(it => {
     const matchCat = !category || category === 'all' || it.category === category;
     const matchQ = !q
       || (it.name || '').toLowerCase().includes(q)
@@ -4801,13 +4779,18 @@ function shortFabricCat(cat) {
 async function loadFabrics() {
   const data = await apiJson('/api/gemini/fabrics');
   state.fabrics = data.items || [];
-  if (state.captureFabricId && !state.fabrics.some(f => f.id === state.captureFabricId)) {
+  const ksFabrics = getKurtaSayaFabrics();
+  const izFabrics = getIzarFabrics();
+  if (state.captureFabricId && !ksFabrics.some(f => f.id === state.captureFabricId)) {
     state.captureFabricId = '';
   }
-  if (state.captureIzarFabricId && !state.fabrics.some(f => f.id === state.captureIzarFabricId)) {
+  if (state.selectedFabricId && !ksFabrics.some(f => f.id === state.selectedFabricId)) {
+    state.selectedFabricId = '';
+  }
+  if (state.captureIzarFabricId && !izFabrics.some(f => f.id === state.captureIzarFabricId)) {
     state.captureIzarFabricId = '';
   }
-  if (state.selectedIzarFabricId && !state.fabrics.some(f => f.id === state.selectedIzarFabricId)) {
+  if (state.selectedIzarFabricId && !izFabrics.some(f => f.id === state.selectedIzarFabricId)) {
     state.selectedIzarFabricId = '';
   }
   renderCaptureFabrics();
@@ -4832,7 +4815,7 @@ function renderCaptureFabrics() {
   const browseBtn = $('btn-browse-fabrics');
   if (!strip) return;
 
-  const total = state.fabrics.length;
+  const total = getKurtaSayaFabrics().length;
   if (filterRow) filterRow.style.display = total >= 4 ? 'flex' : 'none';
   if (browseBtn) browseBtn.textContent = total ? `Browse All (${total})` : 'Browse All';
 
@@ -4939,7 +4922,7 @@ function renderFabricGrid() {
   const filterRow = $('studio-fab-filters');
   if (!grid) return;
 
-  if (filterRow) filterRow.style.display = state.fabrics.length >= 4 ? 'flex' : 'none';
+  if (filterRow) filterRow.style.display = getKurtaSayaFabrics().length >= 4 ? 'flex' : 'none';
   grid.innerHTML = '';
 
   const q = ($('studio-fab-search')?.value || '').trim().toLowerCase();
@@ -5235,10 +5218,8 @@ function selectCaptureIzarFabric(fabricId) {
 }
 
 function getIzarOrderedFabrics() {
-  // Put dedicated 'izar' fabrics first, followed by any other uploaded fabrics
-  const izarOnly = state.fabrics.filter(f => f.category === 'izar');
-  const others = state.fabrics.filter(f => f.category !== 'izar');
-  return [...izarOnly, ...others];
+  // Strictly show ONLY Izar / Lower Bottom fabrics (never Kurta/Saya fabrics)
+  return getIzarFabrics();
 }
 
 function renderCaptureIzarFabrics() {
@@ -5317,11 +5298,28 @@ function renderIzarFabricGrid() {
       <div class="name"></div>
       <div class="meta-tag"></div>
       ${item.notes ? '<div class="meta-note"></div>' : ''}
+      <span class="emb-del" title="Remove Izar fabric">✕</span>
     `;
     card.querySelector('.name').textContent = item.name;
     card.querySelector('.meta-tag').textContent = shortFabricCat(item.category);
     if (item.notes) card.querySelector('.meta-note').textContent = item.notes;
-    card.onclick = () => pickIzarFabric(item.id);
+    card.onclick = e => {
+      if (e.target.classList.contains('emb-del')) return;
+      pickIzarFabric(item.id);
+    };
+    card.querySelector('.emb-del').onclick = async e => {
+      e.stopPropagation();
+      if (!confirm(`Remove Izar fabric "${item.name}"?`)) return;
+      try {
+        await apiJson(`/api/gemini/fabrics/${item.id}`, { method: 'DELETE' });
+        if (state.selectedIzarFabricId === item.id) state.selectedIzarFabricId = '';
+        if (state.captureIzarFabricId === item.id) state.captureIzarFabricId = '';
+        await loadFabrics();
+        toast('Izar fabric removed');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
     grid.appendChild(card);
   }
 }
@@ -5500,14 +5498,20 @@ async function applyCustomization(focusAfter = null, force = false) {
   const reqId = ++customizeSeq;
   state.customizing = true;
 
-  const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
-  const izarFab = state.fabrics.find(x => x.id === state.selectedIzarFabricId);
+  const fab = getKurtaSayaFabrics().find(x => x.id === state.selectedFabricId);
+  const izarFab = getIzarFabrics().find(x => x.id === state.selectedIzarFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
   const izarInfo = getIzarInfo(state.selectedIzarStyle);
   const topiInfo = getTopiInfo(state.selectedTopiStyle);
-  const topiItem = (state.selectedTopiStyle === 'topi' || state.selectedTopiStyle === 'pagri')
+  const topiItem = isUploadableHeadwear(state.selectedTopiStyle)
     ? getHeadwearItem(state.selectedTopiItemId)
     : null;
+  const effectiveTopiStyle = (isUploadableHeadwear(state.selectedTopiStyle) && !topiItem)
+    ? state.initialTopiStyle
+    : (state.selectedTopiStyle || 'original');
+  const effectiveTopiItemId = isUploadableHeadwear(effectiveTopiStyle)
+    ? (topiItem ? topiItem.id : (effectiveTopiStyle === state.initialTopiStyle ? state.initialTopiItemId : ''))
+    : '';
 
   $('loading-title').textContent = force ? 'Refreshing Your Look…' : 'Updating Your Look…';
   $('loading-sub').textContent = [
@@ -5528,8 +5532,8 @@ async function applyCustomization(focusAfter = null, force = false) {
     const fd = new FormData();
     fd.append('view', state.currentView);
     fd.append('outfit_mode', state.selectedOutfitMode || 'kurta_saya');
-    fd.append('topi_style', state.selectedTopiStyle || 'original');
-    fd.append('topi_item_id', (state.selectedTopiStyle === 'topi' || state.selectedTopiStyle === 'pagri') ? (state.selectedTopiItemId || '') : '');
+    fd.append('topi_style', effectiveTopiStyle || 'original');
+    fd.append('topi_item_id', effectiveTopiItemId || '');
     fd.append('fabric_id', state.selectedFabricId);
     fd.append('izar_style', state.selectedIzarStyle || 'original');
     fd.append('izar_fabric_id', state.selectedIzarStyle === 'original' ? '' : (state.selectedIzarFabricId || ''));
@@ -5571,18 +5575,18 @@ async function applyCustomization(focusAfter = null, force = false) {
 }
 
 function updateSummary() {
-  const fab = state.fabrics.find(x => x.id === state.selectedFabricId);
-  const izarFab = state.fabrics.find(x => x.id === state.selectedIzarFabricId);
+  const fab = getKurtaSayaFabrics().find(x => x.id === state.selectedFabricId);
+  const izarFab = getIzarFabrics().find(x => x.id === state.selectedIzarFabricId);
   const emb = state.embroideries.find(x => x.id === state.selectedEmbroideryId);
   const izarInfo = getIzarInfo(state.selectedIzarStyle);
   const topiInfo = getTopiInfo(state.selectedTopiStyle);
-  const topiItem = (state.selectedTopiStyle === 'topi' || state.selectedTopiStyle === 'pagri')
+  const topiItem = isUploadableHeadwear(state.selectedTopiStyle)
     ? getHeadwearItem(state.selectedTopiItemId)
     : null;
   if ($('sum-outfit')) $('sum-outfit').textContent = state.selectedOutfitMode === 'kurta_only' ? 'Kurta Only' : 'Kurta & Saya';
   if ($('sum-topi')) {
     const baseTopi = topiInfo ? topiInfo.label : 'Keep Original';
-    $('sum-topi').textContent = topiItem ? `${baseTopi} · ${topiItem.name}` : (state.selectedTopiStyle === 'pheta' ? 'Pheta · Golden Zari' : baseTopi);
+    $('sum-topi').textContent = topiItem ? `${baseTopi} · ${topiItem.name}` : baseTopi;
   }
   if ($('sum-fabric')) $('sum-fabric').textContent = fab ? fab.name : 'Original White';
   if ($('sum-izar')) {
