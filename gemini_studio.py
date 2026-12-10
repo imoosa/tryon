@@ -115,70 +115,72 @@ def _normalize_outfit_mode(mode: Optional[str]) -> str:
 
 KURTA_LENGTHS: dict[str, dict[str, str]] = {
     "short": {
-        "label": "Short (Mid-Thigh)",
+        "label": "Short (Upper Thigh)",
         "short": "Short",
-        "desc": "Short kurta ending clearly at mid-thigh, well above the knees.",
-        "prompt": "SHORT mid-thigh length (the kurta bottom hem ends cleanly at mid-thigh, clearly well above the kneecaps)",
+        "desc": "Very short kurta ending at upper thigh / hip level, well above the knees.",
+        "prompt": "VERY SHORT upper-thigh / hip length (the kurta's horizontal bottom hem ends high at upper-thigh level, clearly ~18–22 cm ABOVE the knees, clearly exposing the thighs and knees of the trousers/izar below)",
     },
     "above_knee": {
         "label": "Above Knee",
         "short": "Above Knee",
-        "desc": "Slightly shorter kurta ending neatly above the kneecaps.",
-        "prompt": "ABOVE-KNEE length (the kurta bottom hem ends neatly about 6–8 cm above the kneecaps)",
+        "desc": "Short kurta ending clearly above the kneecaps.",
+        "prompt": "SHORT above-knee length (the kurta's horizontal bottom hem ends clearly ~8–10 cm ABOVE the kneecaps, exposing the knees and lower legs of the trousers/izar below)",
     },
     "standard": {
         "label": "Standard (Knee)",
         "short": "Standard",
         "desc": "Classic traditional knee-length Bohra kurta.",
-        "prompt": "STANDARD knee length (the classic traditional Bohra kurta hem falling cleanly right at knee level)",
+        "prompt": "STANDARD knee length (the classic traditional Bohra kurta horizontal bottom hem falling cleanly RIGHT AT the center of the knees)",
     },
     "below_knee": {
         "label": "Below Knee",
         "short": "Below Knee",
-        "desc": "Slightly longer kurta extending just below the knees.",
-        "prompt": "BELOW-KNEE length (the kurta bottom hem extends cleanly about 8–10 cm below the knees into the upper calf)",
+        "desc": "Longer kurta extending clearly below the knees.",
+        "prompt": "LONG below-knee length (the kurta's horizontal bottom hem extends clearly ~10–12 cm BELOW the knees to mid-upper calf level, covering the knees completely)",
     },
     "long": {
-        "label": "Long (Mid-Calf)",
+        "label": "Long (Lower Calf)",
         "short": "Long",
-        "desc": "Extended long kurta reaching down to mid-calf.",
-        "prompt": "LONG mid-calf length (the kurta bottom hem extends generously down to mid-calf level)",
+        "desc": "Extra-long kurta reaching down to lower calf.",
+        "prompt": "EXTRA-LONG lower-calf length (the kurta's horizontal bottom hem extends far downward to lower-calf level, ~12–15 cm above the ankles/shoes, covering almost the entire calves)",
     },
 }
+KURTA_LENGTH_ORDER = list(KURTA_LENGTHS.keys())
 DEFAULT_KURTA_LENGTH = "standard"
 
 SAYA_LENGTHS: dict[str, dict[str, str]] = {
     "short": {
-        "label": "Short (Knee)",
+        "label": "Short (Above Knee)",
         "short": "Short",
-        "desc": "Shorter outer robe/coat ending cleanly right at knee level.",
-        "prompt": "SHORT knee length (the outer garment bottom hem ends cleanly right at knee level, showing the full lower legs/trousers below the knees)",
+        "desc": "Shorter outer robe/coat ending just above the knees.",
+        "prompt": "SHORT above-knee length (the outer garment bottom hem ends cleanly ~5 cm ABOVE the kneecaps, exposing the full knees and lower legs/trousers below)",
     },
     "above_calf": {
-        "label": "Below Knee",
-        "short": "Below Knee",
-        "desc": "Slightly shorter outer robe/coat ending just below the knees.",
-        "prompt": "BELOW-KNEE / upper-calf length (the outer garment bottom hem ends neatly just below the knees at upper calf level)",
+        "label": "Knee Length",
+        "short": "Knee",
+        "desc": "Slightly shorter outer robe/coat ending right at knee level.",
+        "prompt": "KNEE length (the outer garment bottom hem ends cleanly RIGHT AT knee level, showing the full calves and ankles below)",
     },
     "standard": {
         "label": "Standard (Mid-Calf)",
         "short": "Standard",
         "desc": "Classic traditional mid-calf length.",
-        "prompt": "STANDARD mid-calf length (the classic traditional hem falling cleanly at mid-calf)",
+        "prompt": "STANDARD mid-calf length (the classic traditional hem falling cleanly at mid-calf, halfway between knees and ankles)",
     },
     "below_calf": {
         "label": "Lower Calf",
         "short": "Lower Calf",
         "desc": "Longer hem extending down to the lower calf.",
-        "prompt": "LOWER-CALF length (the outer garment bottom hem extends down to the lower calf, about 10 cm above the ankles)",
+        "prompt": "LONG lower-calf length (the outer garment bottom hem extends down to the lower calf, about 8–10 cm above the ankles)",
     },
     "long": {
         "label": "Long (Ankle)",
         "short": "Ankle Long",
         "desc": "Full long flowing hem reaching right near the ankles.",
-        "prompt": "LONG full ankle length (the flowing bottom hem reaches cleanly down right near the ankles / just above the shoes)",
+        "prompt": "EXTRA-LONG full ankle length (the flowing bottom hem reaches all the way down to ankle level, just barely above the tops of the shoes)",
     },
 }
+SAYA_LENGTH_ORDER = list(SAYA_LENGTHS.keys())
 DEFAULT_SAYA_LENGTH = "standard"
 
 
@@ -323,6 +325,11 @@ def _headwear_ref_path(style: str) -> Optional[Path]:
 
 def _pheta_secondary_ref_path() -> Optional[Path]:
     p = _master_path("headwear_pheta_top")
+    return p if p.is_file() else None
+
+
+def _pagri_fit_ref_path() -> Optional[Path]:
+    p = _master_path("headwear_pagri_fit")
     return p if p.is_file() else None
 
 ALLOWED_MODELS = {
@@ -990,6 +997,7 @@ MASTER_ASSET_MAP = {
     "makhi_back": "makhi_back_ref.jpg",
     "headwear_topi": "headwear_topi_ref.jpg",
     "headwear_pagri": "headwear_pagri_ref.jpg",
+    "headwear_pagri_fit": "headwear_pagri_fit_ref.jpg",
     "headwear_pheta": "headwear_pheta_ref.jpg",
     "headwear_pheta_top": "headwear_pheta_top_ref.jpg",
 }
@@ -1101,67 +1109,79 @@ def _build_headwear_clause(
 
     if topi == "topi":
         if headwear_name and topi_ref_img_num:
-            ref_note = (
-                f" Look closely at the EXACT cylindrical flat-topped Dawoodi Bohra Topi pattern, weave, colors, border band, and rim trim "
-                f"in Image {topi_ref_img_num} ('{headwear_name}'{note_suffix}). Reproduce THAT EXACT Topi design and colors on the customer's head "
-                f"(use Image {topi_ref_img_num} ONLY as the Topi design reference — never copy any background, text, or extra caps from it)."
-            )
+            design_ref = f"Image {topi_ref_img_num} ('{headwear_name}'{note_suffix})"
         elif topi_ref_img_num:
-            ref_note = (
-                f" Match the authentic flat-topped cylindrical white-and-antique-gold Dawoodi Bohra crocheted topi silhouette and geometric gold border "
-                f"style shown in Image {topi_ref_img_num} (render ONE single neatly fitted topi on the customer's head)."
-            )
+            design_ref = f"Image {topi_ref_img_num}"
         else:
-            ref_note = ""
+            design_ref = "traditional Dawoodi Bohra crocheted white-and-gold topi"
+
         if view == "front":
             return (
-                "HEADWEAR / TOPI (DAWOODI BOHRA TOPI): Dress the top of the customer's head in ONE authentic traditional flat-topped cylindrical "
-                "Dawoodi Bohra TOPI (a structured round crocheted/embroidered Bohra cap with neat crisp sides and decorative woven band, "
-                f"sitting snugly and naturally on the crown above the forehead and ears).{ref_note} "
-                "Replace any bare hair or existing cap/turban cleanly with this Bohra Topi while keeping the customer's exact face, eyes, expression, "
-                "glasses, beard, ears, skin tone, and natural lighting 100% unchanged from Image 1."
+                "HEADWEAR / TOPI (DAWOODI BOHRA TOPI — STRICTLY PRESERVE CUSTOMER'S EXISTING WEARING STYLE): "
+                "CRITICAL WEARING-STYLE RULE: First check whether the customer in Image 1 is ALREADY wearing a Topi (cap) on their head. "
+                "• IF THE CUSTOMER IN IMAGE 1 IS ALREADY WEARING A TOPI: DO NOT change their wearing style, silhouette, height, width, tilt/angle, "
+                "forehead rim line, ear clearance, or how the Topi sits on their head! Keep the EXACT outer shape, size, angle, position, and wearing fit "
+                f"of the customer's existing Topi from Image 1 100% IDENTICAL, and ONLY change/re-skin the surface embroidery/crochet DESIGN, weave pattern, "
+                f"decorative border band, scalloped rim trim, and thread colors onto that EXACT Topi silhouette to match {design_ref}! "
+                "• ONLY IF THE CUSTOMER IN IMAGE 1 IS BARE-HEADED (no topi) or wearing a turban/pagri/pheta: place ONE naturally fitted flat-topped cylindrical "
+                f"Dawoodi Bohra Topi matching {design_ref}'s exact pattern, weave, border band, and colors snugly on the crown above the forehead and ears. "
+                f"Use {design_ref} STRICTLY for the Topi's surface embroidery/crochet pattern and colors (never copy its camera angle, extra height, background, or extra caps). "
+                "Keep the customer's exact face, eyes, expression, glasses, beard, hair visible below the rim, ears, skin tone, and natural lighting 100% unchanged from Image 1."
             )
         return (
-            "HEADWEAR / TOPI (DAWOODI BOHRA TOPI — BACK VIEW): Dress the back of the customer's head in ONE authentic traditional flat-topped cylindrical "
-            f"Dawoodi Bohra TOPI fitting neatly on the crown above the back of the neck and ears.{ref_note} "
-            "Keep the neck, ears, shoulders, posture, and background 100% unchanged from Image 1."
+            "HEADWEAR / TOPI (DAWOODI BOHRA TOPI — BACK VIEW — STRICTLY PRESERVE CUSTOMER'S EXISTING WEARING STYLE): "
+            "CRITICAL WEARING-STYLE RULE: If the customer in Image 1 is ALREADY wearing a Topi from behind, keep the EXACT silhouette, height, width, tilt, "
+            f"and wearing position of their existing Topi from Image 1 100% IDENTICAL, and ONLY change the surface crochet/embroidery DESIGN, pattern, border, "
+            f"and colors on that exact Topi to match {design_ref}! "
+            f"ONLY if the customer in Image 1 is bare-headed or wearing a turban/pagri/pheta, place ONE naturally fitted Bohra Topi matching {design_ref} neatly on the crown. "
+            "Keep the neck, hair below the rim, ears, shoulders, posture, and background 100% unchanged from Image 1."
         )
 
     if topi == "pagri":
-        if headwear_name and topi_ref_img_num:
-            ref_note = (
-                f" Look closely at Image {topi_ref_img_num} ('{headwear_name}'{note_suffix}) STRICTLY for the Pagri's exact cloth color, "
-                f"subtle sheen, and fabric weave/design — reproduce that exact Pagri fabric color and finish while ALWAYS setting it onto the "
-                f"customer's head in the exact snug, ear-to-ear arched Dawoodi Bohra Pagri fit described above (never copy any other person or "
-                f"background from Image {topi_ref_img_num}, and do NOT add an exposed patterned/green topi dome sticking out of the top)."
+        design_label = f"Image {topi_ref_img_num} ('{headwear_name}'{note_suffix})" if (headwear_name and topi_ref_img_num) else (f"Image {topi_ref_img_num}" if topi_ref_img_num else "traditional Dawoodi Bohra Pagri")
+        if topi_ref2_img_num:
+            fit_clause_front = (
+                f"EXACT PAGRI WEARING-STYLE & HEAD-FIT TEMPLATE (CRITICAL — FOLLOW Image {topi_ref2_img_num} EXACTLY): "
+                f"Look closely at Image {topi_ref2_img_num} which shows the EXACT authentic way a Dawoodi Bohra Pagri is worn on the head! "
+                f"Match THAT EXACT head-fit, silhouette, proportion, and wrap structure from Image {topi_ref2_img_num}: "
+                "(1) A smooth, crisp, plump rounded outer Pagri roll arching symmetrically from RIGHT AT THE TOP EDGE OF THE LEFT EAR, smoothly up and over the ENTIRE CROWN "
+                "(completely enclosing the crown smoothly — NOT perched high like a floating ring and NOT exposing any green/patterned topi dome sticking out of the top), "
+                "and curving cleanly down to RIGHT AT THE TOP EDGE OF THE RIGHT EAR; "
+                "(2) Tucked neatly inside the front of the outer arch, a taut, flat, finely horizontally pleated/folded inner cloth forehead wrap curving cleanly across the upper forehead above the eyebrows/glasses! "
+                f"Use Image {topi_ref2_img_num} STRICTLY for the Pagri's exact wearing style, shape, low ear-to-ear fit, and inner forehead wrap structure (NEVER copy any skin, ears, or background from Image {topi_ref2_img_num}). "
+                f"Use {design_label} STRICTLY for the Pagri's fabric COLOR, weave, sheen, and surface design applied onto that exact wearing silhouette from Image {topi_ref2_img_num}!"
             )
-        elif topi_ref_img_num:
-            ref_note = (
-                f" Match the exact Pagri cloth color and texture shown in Image {topi_ref_img_num} while seating it in this exact snug, "
-                f"ear-to-ear arched Dawoodi Bohra Pagri fit (never copy any other person or background)."
+            fit_clause_back = (
+                f"Match the exact low, snug, ear-to-ear arched Dawoodi Bohra Pagri wearing style and smooth rounded crown silhouette of Image {topi_ref2_img_num} from the back view "
+                f"(enclosing the entire crown cleanly down to just above the nape and upper ear edges — NOT perched high and NOT with a protruding topi dome), "
+                f"tailored in the exact Pagri cloth color, sheen, and texture from {design_label}!"
             )
         else:
-            ref_note = ""
+            fit_clause_front = (
+                "EXACT PAGRI CONSTRUCTION & FIT: "
+                "(1) OUTER ARCHED PAGRI ROLL: A smooth, crisp, plump, tautly wrapped rounded outer turban roll arching continuously and symmetrically from "
+                "RIGHT AT THE TOP EDGE OF THE LEFT EAR, smoothly up and over the ENTIRE CROWN (cleanly enclosing the top of the head in a smooth rounded dome — "
+                "NEVER perched high on top of the forehead and NEVER with a protruding green/patterned topi dome sticking out of the top), "
+                "and curving cleanly down to RIGHT AT THE TOP EDGE OF THE RIGHT EAR, hugging both temples snugly. "
+                "(2) INNER FOREHEAD WRAP: Tucked neatly inside the front of the outer arch is a smooth, taut, finely horizontally pleated/folded matching inner cloth wrap "
+                "resting cleanly in a gentle curve across the upper forehead just above the eyebrows and glasses. "
+                f"Use {design_label} STRICTLY for the Pagri's cloth color, sheen, and fabric texture applied onto this exact Dawoodi Bohra Pagri fit!"
+            )
+            fit_clause_back = (
+                "Seated LOW, SNUG, and SYMMETRICALLY from ear to ear around the back of the head just above the nape and upper ear edges, with the smooth, crisp, "
+                "plump rounded outer turban roll cleanly enclosing the entire crown from behind (NOT perched high and NOT with an exposed topi dome sticking out of the top), "
+                f"in the exact cloth color and texture from {design_label}!"
+            )
         if view == "front":
             return (
                 "HEADWEAR / PAGRI (AUTHENTIC DAWOODI BOHRA PAGRI — EXACT SNUG EAR-TO-EAR SETTING): "
-                "Dress the customer's head in an authentic traditional Dawoodi Bohra PAGRI seated LOW, SNUG, and SYMMETRICALLY around the upper head — "
-                "NEVER perched high on top of the forehead like a floating ring/halo and NEVER with a protruding green or patterned topi dome sticking out of the top! "
-                "EXACT PAGRI CONSTRUCTION & FIT: "
-                "(1) OUTER ARCHED PAGRI ROLL: A smooth, crisp, plump, tautly wrapped rounded outer turban roll arching continuously and symmetrically from "
-                "RIGHT AT THE TOP EDGE OF THE LEFT EAR, smoothly up and over the ENTIRE CROWN (cleanly enclosing the top of the head in a smooth rounded dome), "
-                "and curving cleanly down to RIGHT AT THE TOP EDGE OF THE RIGHT EAR, hugging both temples snugly without any gaps. "
-                "(2) INNER FOREHEAD WRAP: Tucked neatly inside the front of the outer arch is a smooth, taut, finely horizontally pleated/folded matching inner cloth wrap "
-                "resting cleanly in a gentle curve across the upper forehead just above the eyebrows and glasses (cleanly covering the hairline and crown)."
-                f"{ref_note} "
-                "Blend with realistic studio lighting and soft natural shadow along the forehead edge. "
+                f"Dress the customer's head in an authentic Dawoodi Bohra PAGRI. {fit_clause_front} "
+                "Blend naturally with the customer's studio lighting and a soft realistic shadow along the forehead edge. "
                 "Keep the customer's exact face, eyes, expression, glasses, eyebrows, beard, ears, skin tone, and background 100% unchanged from Image 1."
             )
         return (
-            "HEADWEAR / PAGRI (AUTHENTIC DAWOODI BOHRA PAGRI — BACK VIEW): Dress the back of the customer's head in that exact authentic Dawoodi Bohra PAGRI — "
-            "seated LOW, SNUG, and SYMMETRICALLY from ear to ear around the back of the head just above the nape and upper ear edges, with the smooth, crisp, "
-            "plump rounded outer turban roll cleanly enclosing the entire crown from behind (NOT perched high and NOT with an exposed topi dome sticking out of the top)."
-            f"{ref_note} Keep the neck, ears, shoulders, posture, and background 100% unchanged from Image 1."
+            "HEADWEAR / PAGRI (AUTHENTIC DAWOODI BOHRA PAGRI — BACK VIEW): Dress the back of the customer's head in that exact authentic Dawoodi Bohra PAGRI. "
+            f"{fit_clause_back} Keep the neck, ears, shoulders, posture, and background 100% unchanged from Image 1."
         )
 
     # topi == "pheta"
@@ -1233,7 +1253,7 @@ def _build_dress_prompt(
     izar_note_str = f" ({izar_fabric_notes})" if izar_fabric_notes else ""
     topi = _normalize_topi_style(topi_style)
     use_topi_ref = bool(has_topi_ref and topi != "original")
-    use_topi_ref2 = bool(has_topi_ref2 and use_topi_ref and topi == "pheta")
+    use_topi_ref2 = bool(has_topi_ref2 and use_topi_ref and topi == "pagri")
 
     next_img = 3
     fabric_img_num = None
@@ -1538,14 +1558,21 @@ def _build_customize_prompt(
     saya_length: str = DEFAULT_SAYA_LENGTH,
     kurta_length_changed: bool = False,
     saya_length_changed: bool = False,
+    initial_kurta_length: str = DEFAULT_KURTA_LENGTH,
+    initial_saya_length: str = DEFAULT_SAYA_LENGTH,
+    has_orig_legs_ref: bool = False,
 ) -> str:
     mode = _normalize_outfit_mode(outfit_mode)
     is_kurta_only = mode == "kurta_only"
     is_sherwani = mode == "sherwani"
     k_len = _normalize_kurta_length(kurta_length)
     s_len = _normalize_saya_length(saya_length)
+    init_k_len = _normalize_kurta_length(initial_kurta_length)
+    init_s_len = _normalize_saya_length(initial_saya_length)
     k_len_prompt = KURTA_LENGTHS[k_len]["prompt"]
     s_len_prompt = SAYA_LENGTHS[s_len]["prompt"]
+    k_delta = KURTA_LENGTH_ORDER.index(k_len) - KURTA_LENGTH_ORDER.index(init_k_len)
+    s_delta = SAYA_LENGTH_ORDER.index(s_len) - SAYA_LENGTH_ORDER.index(init_s_len)
     has_length_change = bool(
         (kurta_length_changed and mode in ("kurta_saya", "kurta_only"))
         or (saya_length_changed and mode in ("kurta_saya", "sherwani"))
@@ -1557,10 +1584,10 @@ def _build_customize_prompt(
     has_izar_change = bool(izar_style_change) or has_izar_fabric
     has_topi_change = bool(topi_style_change)
     use_topi_ref = bool(has_topi_ref and topi_style_change and topi_style_change != "original")
-    use_topi_ref2 = bool(has_topi_ref2 and use_topi_ref and topi_style_change == "pheta")
+    use_topi_ref2 = bool(has_topi_ref2 and use_topi_ref and topi_style_change == "pagri")
     need_orig_ref = bool(
-        has_orig_pants_ref
-        and (izar_style_change == "original" or topi_style_change == "original")
+        (has_orig_pants_ref and (izar_style_change == "original" or topi_style_change == "original"))
+        or (has_orig_legs_ref and has_length_change)
     )
     color_label = (
         f"{makhi_color_name} ({makhi_color})" if makhi_color_name else (makhi_color or "")
@@ -1652,36 +1679,72 @@ def _build_customize_prompt(
     def _length_adjustment_instruction(v: str) -> Optional[str]:
         if not has_length_change:
             return None
+        legs_hint = (
+            f" Wherever raising/shortening the hem exposes more of the customer's legs, reveal the customer's exact original trousers/jeans from Image {orig_photo_img_num} naturally underneath."
+            if (orig_photo_img_num and has_orig_legs_ref)
+            else " Wherever raising/shortening the hem exposes more of the customer's legs, continue the customer's exact trousers/izar cleanly and naturally underneath."
+        )
         if is_sherwani:
+            direction = (
+                "SIGNIFICANTLY SHORTEN / RAISE the Sherwani's bottom hem UPWARD (do NOT keep the old hem height from Image 1!)"
+                if s_delta < 0
+                else ("SIGNIFICANTLY LENGTHEN / EXTEND the Sherwani's bottom hem DOWNWARD (do NOT keep the shorter hem from Image 1!)" if s_delta > 0 else "Set the Sherwani's bottom hem")
+            )
             return (
-                f"GARMENT LENGTH ADJUSTMENT (SHERWANI LENGTH — CRITICAL): Adjust the bottom hem length of the Sherwani coat strictly to {s_len_prompt} "
-                "(cleanly raising/shortening the hem to reveal more of the lower trousers/izar below, OR smoothly extending/lengthening the hem downward as required). "
-                "Keep the upper Sherwani tailoring, shoulders, collar, face, lower trousers/izar style, shoes, and floor/background 100% consistent with Image 1."
+                f"GARMENT LENGTH ADJUSTMENT (SHERWANI LENGTH — CRITICAL): {direction} strictly to {s_len_prompt}.{legs_hint} "
+                "Keep the upper Sherwani tailoring, shoulders, collar, face, shoes, and floor/background 100% consistent with Image 1."
             )
         if is_kurta_only:
+            direction = (
+                "SIGNIFICANTLY SHORTEN / RAISE the Kurta's horizontal bottom hem UPWARD (do NOT keep the old long hem from Image 1!)"
+                if k_delta < 0
+                else ("SIGNIFICANTLY LENGTHEN / EXTEND the Kurta's horizontal bottom hem DOWNWARD (do NOT keep the shorter hem from Image 1!)" if k_delta > 0 else "Set the Kurta's bottom hem")
+            )
             return (
-                f"GARMENT LENGTH ADJUSTMENT (KURTA LENGTH — CRITICAL): Adjust the bottom hem length of the Bohra Kurta strictly to {k_len_prompt} "
-                "(cleanly raising/shortening the kurta hem to reveal more of the trousers/izar below, OR smoothly extending/lengthening the kurta hem downward as required). "
-                "Keep the collar, placket, sleeves, face, trousers/izar style, shoes, and background 100% consistent with Image 1."
+                f"GARMENT LENGTH ADJUSTMENT (KURTA LENGTH — CRITICAL): {direction} strictly to {k_len_prompt}.{legs_hint} "
+                "Make the new Kurta hem height unmistakably visible relative to the customer's knees and thighs! "
+                "Keep the collar, placket, sleeves, face, shoes, and background 100% consistent with Image 1."
             )
         if v == "front":
-            len_parts = []
-            if saya_length_changed:
-                len_parts.append(f"adjust the OUTER open-front Saya robe bottom hem strictly to {s_len_prompt}")
+            clauses = []
             if kurta_length_changed:
-                len_parts.append(f"adjust the INNER Kurta bottom hem (visible through the open front of the Saya) strictly to {k_len_prompt}")
-            joined = " and ".join(len_parts)
-            joined_cap = joined[0].upper() + joined[1:] if joined else ""
+                k_dir = (
+                    "SIGNIFICANTLY SHORTEN / RAISE the INNER KURTA's horizontal bottom hem (visible down the center front opening between the left and right outer Saya panels) UPWARD"
+                    if k_delta < 0
+                    else "SIGNIFICANTLY LENGTHEN / EXTEND the INNER KURTA's horizontal bottom hem (visible down the center front opening between the left and right outer Saya panels) DOWNWARD"
+                )
+                clauses.append(
+                    f"(1) INNER KURTA HEM (MUST CLEARLY MOVE!): {k_dir} strictly to {k_len_prompt}! "
+                    "Do NOT leave the inner Kurta hem at the old height from Image 1 — make the inner Kurta's horizontal bottom hem line clearly and unmistakably visible at that exact target height inside the open front of the Saya (clearly revealing the trousers/izar inside the center front opening below a shorter Kurta hem, or extending the inner Kurta cleanly down to the target height when lengthened)!"
+                )
+            if saya_length_changed:
+                s_dir = (
+                    "SIGNIFICANTLY SHORTEN / RAISE the OUTER SAYA robe's bottom hem (left and right open-front panels) UPWARD"
+                    if s_delta < 0
+                    else "SIGNIFICANTLY LENGTHEN / EXTEND the OUTER SAYA robe's bottom hem (left and right open-front panels) DOWNWARD"
+                )
+                clauses.append(
+                    f"(2) OUTER SAYA HEM (MUST CLEARLY MOVE!): {s_dir} strictly to {s_len_prompt}! "
+                    "Do NOT leave the outer Saya hem at the old height from Image 1."
+                )
+            elif kurta_length_changed:
+                clauses.append(
+                    "(2) OUTER SAYA HEM: Keep the outer open-front Saya robe hem at its exact length from Image 1 so the difference between the adjusted INNER Kurta hem and the outer Saya hem is clearly visible inside the front opening."
+                )
             return (
-                f"GARMENT LENGTH ADJUSTMENT (CRITICAL — KURTA & SAYA HEM LENGTH): {joined_cap}. "
-                "Cleanly shorten/raise or lengthen/extend ONLY the bottom hem(s) to the exact specified anatomical height, adjusting the visible lower trousers/izar naturally below the hem. "
-                "Keep the customer's face, body proportions, posture, sleeves, collar, shoes, and floor/background 100% unchanged from Image 1."
+                "GARMENT LENGTH ADJUSTMENT (CRITICAL — MUST CLEARLY CHANGE HEM POSITION): "
+                + " ".join(clauses)
+                + f"{legs_hint} Keep the customer's face, body proportions, posture, sleeves, collar, shoes, and floor/background 100% unchanged from Image 1."
             )
         if not saya_length_changed:
             return None
+        s_dir = (
+            "SIGNIFICANTLY SHORTEN / RAISE the back bottom hem of the outer Saya robe UPWARD (do NOT keep the old hem height from Image 1!)"
+            if s_delta < 0
+            else "SIGNIFICANTLY LENGTHEN / EXTEND the back bottom hem of the outer Saya robe DOWNWARD (do NOT keep the old hem height from Image 1!)"
+        )
         return (
-            f"GARMENT LENGTH ADJUSTMENT (CRITICAL — BACK SAYA HEM LENGTH): Adjust the back bottom hem length of the outer Saya robe strictly to {s_len_prompt} "
-            "(cleanly shortening/raising the hem to show more of the trousers/izar below, OR smoothly extending/lengthening the hem downward). "
+            f"GARMENT LENGTH ADJUSTMENT (CRITICAL — BACK SAYA HEM LENGTH): {s_dir} strictly to {s_len_prompt}.{legs_hint} "
             "Keep the customer's head, shoulders, sleeves, shoes, and floor/background 100% unchanged from Image 1."
         )
 
@@ -1792,12 +1855,17 @@ def _build_customize_prompt(
         else ("traditional Dawoodi Bohra Kurta" if is_kurta_only else "traditional Dawoodi Bohra Kurta Saya")
     )
 
+    folds_keep_phrase = (
+        "the entire room/wall/floor background, and lighting 100% IDENTICAL to Image 1."
+        if (has_length_change or outfit_mode_changed)
+        else "the entire room/wall/floor background, lighting, and natural cloth folds 100% IDENTICAL to Image 1."
+    )
     if view == "front":
         parts = [
             f"Image 1 is a full-length FRONT photograph of a customer wearing a {garment_desc}.",
             f"Edit Image 1 ONLY on the designated {edit_zones_word}. "
             f"Keep the customer's face, glasses, {keep_topi_front_word}beard, hands, body shape, posture, {keep_trousers_word}shoes/feet, "
-            "the entire room/wall/floor background, lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
+            f"{folds_keep_phrase}",
         ]
         if outfit_part:
             parts.append(outfit_part)
@@ -1906,8 +1974,7 @@ def _build_customize_prompt(
     parts = [
         f"Image 1 is a full-length BACK photograph of a customer wearing a {back_garment}.",
         f"Edit Image 1 ONLY on the designated {edit_zones_word}. "
-        f"Keep the customer's {keep_head_back_word}posture, arms, hands, {keep_trousers_word}shoes/feet, the entire room/wall/floor background, "
-        "lighting, and natural cloth folds 100% IDENTICAL to Image 1.",
+        f"Keep the customer's {keep_head_back_word}posture, arms, hands, {keep_trousers_word}shoes/feet, {folds_keep_phrase}",
     ]
     if outfit_part:
         parts.append(outfit_part)
@@ -3134,11 +3201,11 @@ async def create_dressed_session(
     hasher.update(f"|MODE:{mode}".encode("utf-8"))
     if not skip_ai_dress:
         if k_len != DEFAULT_KURTA_LENGTH:
-            hasher.update(f"|KLEN:{k_len}".encode("utf-8"))
+            hasher.update(f"|KLEN2:{k_len}".encode("utf-8"))
         if s_len != DEFAULT_SAYA_LENGTH:
-            hasher.update(f"|SLEN:{s_len}".encode("utf-8"))
+            hasher.update(f"|SLEN2:{s_len}".encode("utf-8"))
         if topi != DEFAULT_TOPI_STYLE:
-            hasher.update(f"|TOPI3:{topi}".encode("utf-8"))
+            hasher.update(f"|TOPI4:{topi}".encode("utf-8"))
             if hw_id:
                 hasher.update(f"|TOPIITEM:{hw_id}".encode("utf-8"))
         if fab_id:
@@ -3196,6 +3263,10 @@ async def create_dressed_session(
             izar_fabric_im = Image.open(FABRICS_DIR / iz_fab_item["filename"]).convert("RGB")
         if topi != "original" and hw_item:
             topi_ref_im = Image.open(HEADWEAR_DIR / hw_item["filename"]).convert("RGB")
+            if topi == "pagri":
+                pfit = _pagri_fit_ref_path()
+                if pfit is not None:
+                    topi_ref2_im = Image.open(pfit).convert("RGB")
     else:
         master_back_path = _master_path("back")
         master_front_im = None
@@ -3505,9 +3576,14 @@ async def customize_session(
     reset_to_white = bool(not fab_id and initial_fabric_id)
     active_fab_path = (FABRICS_DIR / fab_item["filename"]) if fab_item else None
     orig_photo_path = sdir / f"original_{view}.jpg"
+    use_orig_legs_ref = bool(orig_photo_path.is_file() and need_length_change and izar == "original")
     use_orig_photo_ref = bool(
         orig_photo_path.is_file()
-        and ((need_izar_change and izar == "original") or (need_topi_change and topi == "original"))
+        and (
+            (need_izar_change and izar == "original")
+            or (need_topi_change and topi == "original")
+            or use_orig_legs_ref
+        )
     )
     izar_change_arg = izar if need_izar_change else None
     topi_change_arg = topi if need_topi_change else None
@@ -3518,8 +3594,10 @@ async def customize_session(
             lbl = TOPI_STYLES[topi]["label"]
             raise HTTPException(400, f"Please upload and select a {lbl} design image first (or choose Keep Original).")
         topi_ref_path = HEADWEAR_DIR / hw_item["filename"]
+        if topi == "pagri":
+            topi_ref2_path = _pagri_fit_ref_path()
     use_topi_ref = bool(topi_ref_path and topi_ref_path.is_file())
-    use_topi_ref2 = False
+    use_topi_ref2 = bool(use_topi_ref and topi_ref2_path and topi_ref2_path.is_file())
     use_izar_fab = bool(need_izar_change and iz_fab_item and izar != "original")
 
     model = _get_model()
@@ -3532,8 +3610,8 @@ async def customize_session(
     if not color:
         plain_ver = "PLAIN_EMB_V5" if emb_id else "PLAIN_FAB_V3"
         mode_tag = f"|MODE:{mode}" if outfit_mode_changed or mode != DEFAULT_OUTFIT_MODE else ""
-        len_tag = f"|KL:{k_len}|SL:{s_len}" if (need_length_change or k_len != DEFAULT_KURTA_LENGTH or s_len != DEFAULT_SAYA_LENGTH) else ""
-        topi_tag = f"|TOPI3:{topi}|TI:{hw_id}" if need_topi_change else ""
+        len_tag = f"|KL2:{k_len}|SL2:{s_len}" if (need_length_change or k_len != DEFAULT_KURTA_LENGTH or s_len != DEFAULT_SAYA_LENGTH) else ""
+        topi_tag = f"|TOPI4:{topi}|TI:{hw_id}" if need_topi_change else ""
         izar_tag = f"|IZAR:{izar}|IFAB:{iz_fab_id}" if need_izar_change else ""
         cache_src = f"{plain_ver}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{model}|{size}{mode_tag}{len_tag}{topi_tag}{izar_tag}"
         render_key = hashlib.sha256(cache_src.encode("utf-8")).hexdigest()[:20]
@@ -3598,6 +3676,9 @@ async def customize_session(
                 saya_length=s_len,
                 kurta_length_changed=kurta_len_changed,
                 saya_length_changed=saya_len_changed,
+                initial_kurta_length=initial_kurta_length,
+                initial_saya_length=initial_saya_length,
+                has_orig_legs_ref=use_orig_legs_ref,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
@@ -3638,8 +3719,8 @@ async def customize_session(
 
     km_ver_tag = "KEYMASTER_V5" if emb_id else "KEYMASTER_V3"
     mode_tag = f"|MODE:{mode}" if outfit_mode_changed or mode != DEFAULT_OUTFIT_MODE else ""
-    len_tag = f"|KL:{k_len}|SL:{s_len}" if (need_length_change or k_len != DEFAULT_KURTA_LENGTH or s_len != DEFAULT_SAYA_LENGTH) else ""
-    topi_tag = f"|TOPI3:{topi}|TI:{hw_id}" if need_topi_change else ""
+    len_tag = f"|KL2:{k_len}|SL2:{s_len}" if (need_length_change or k_len != DEFAULT_KURTA_LENGTH or s_len != DEFAULT_SAYA_LENGTH) else ""
+    topi_tag = f"|TOPI4:{topi}|TI:{hw_id}" if need_topi_change else ""
     izar_tag = f"|IZAR:{izar}|IFAB:{iz_fab_id}" if need_izar_change else ""
     km_src = f"{km_ver_tag}|{session_id}|{view}|{initial_fabric_id}|{fab_id}|{emb_id}|{key_info['channel']}|{model}|{size}|{int(use_makhi_ref)}{mode_tag}{len_tag}{topi_tag}{izar_tag}"
     km_key = hashlib.sha256(km_src.encode("utf-8")).hexdigest()[:20]
@@ -3695,6 +3776,9 @@ async def customize_session(
                 saya_length=s_len,
                 kurta_length_changed=kurta_len_changed,
                 saya_length_changed=saya_len_changed,
+                initial_kurta_length=initial_kurta_length,
+                initial_saya_length=initial_saya_length,
+                has_orig_legs_ref=use_orig_legs_ref,
             )
             ar = _closest_aspect_ratio(base_im.width, base_im.height)
             return _call_gemini_image(prompt, imgs, aspect_ratio=ar, model=model, image_size=size)
